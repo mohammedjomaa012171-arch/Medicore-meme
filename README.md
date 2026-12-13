@@ -1,6 +1,10 @@
-# Libre CMMS
+# MediCore
 
-**Open-source Computerized Maintenance Management System for hospitals and medical equipment service.**
+**Innovative Solutions for Better Healthcare**
+
+MediCore is a branded healthcare technology management workspace for medical equipment inventory, maintenance, service requests, compliance evidence and reporting. This edition is based on the open-source Libre CMMS platform; upstream licensing and copyright notices remain in force.
+
+**Brand identity:** MediCore · Healthcare Technology Management
 
 Copyright © 2026 **CreativeMed LLC**. Licensed under the [GNU AGPL v3.0 or later](LICENSE). See [NOTICE](NOTICE).
 
