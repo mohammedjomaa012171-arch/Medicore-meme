@@ -230,6 +230,23 @@ const UI_TEXT = {
     "Add ": "إضافة "
   }
 };
+UI_TEXT.ar["My Work"] = "مهامي";
+UI_TEXT.ar["My open tasks"] = "مهامي المفتوحة";
+UI_TEXT.ar["Overdue"] = "متأخر";
+UI_TEXT.ar["In progress"] = "قيد التنفيذ";
+UI_TEXT.ar["All tasks"] = "كل المهام";
+UI_TEXT.ar["Team queue"] = "قائمة الفريق";
+UI_TEXT.ar["Overdue · "] = "متأخر · ";
+UI_TEXT.ar["Due today · "] = "مستحق اليوم · ";
+UI_TEXT.ar["Due · "] = "الاستحقاق · ";
+UI_TEXT.ar["Open work order →"] = "فتح أمر العمل ←";
+UI_TEXT.ar["No tasks in this view"] = "لا توجد مهام في هذا العرض";
+UI_TEXT.ar["Assigned work and tasks in your team queue will appear here."] = "ستظهر هنا المهام المسندة إليك والمهام الموجودة في قائمة فريقك.";
+UI_TEXT.ar["Your assigned work orders and team queue"] = "أوامر العمل المسندة إليك وقائمة فريقك";
+UI_TEXT.ar["Scan QR / Barcode"] = "مسح QR / باركود";
+UI_TEXT.ar["Refresh"] = "تحديث";
+UI_TEXT.ar["Filter work orders"] = "تصفية أوامر العمل";
+
 function currentUiLanguage() {
   return localStorage.getItem(UI_LANGUAGE_KEY) === 'ar' ? 'ar' : 'en';
 }
@@ -530,6 +547,7 @@ async function startApp() {
   const side = h('nav', { class: 'side' },
     h('div', { class: 'brand' }, h('img', { src: '/icon.svg', alt: '' }), h('div', {}, 'MediCore', h('small', {}, `MEME · ${S.meta.org_name}`))),
     S.user.role !== 'requester' ? h('a', { href: '#/dashboard' }, 'Dashboard') : null,
+    S.user.role !== 'requester' ? h('a', { href: '#/my-work' }, 'My Work') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/scan' }, 'Scan / Find Asset') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/inventory' }, 'Inventory Mode') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/lookup' }, 'Device Lookup') : null,
@@ -608,6 +626,7 @@ async function route() {
   window.scrollTo(0, 0);
   try {
     if (!parts.length || parts[0] === 'dashboard') return await viewDashboard(content);
+    if (parts[0] === 'my-work') return await viewMyWork(content, params);
     if (parts[0] === 'list') return await viewList(content, parts[1], params);
     if (parts[0] === 'reports') return await viewReports(content, parts[1], params);
     if (parts[0] === 'audit') return await viewAudit(content, params);
@@ -678,6 +697,62 @@ async function viewDashboard(el) {
         h('div', {}, d.by_priority.length ? d.by_priority.map(p => h('span', { style: 'margin-right:.75rem' }, pill(p.priority), ' ', p.n)) : h('span', { class: 'muted' }, 'None')),
         h('h3', {}, 'Open work by type'),
         h('div', {}, d.by_type.length ? d.by_type.map(p => h('span', { style: 'margin-right:.75rem' }, h('span', { class: 'pill' }, p.type), ' ', p.n)) : h('span', { class: 'muted' }, 'None')))));
+}
+
+// ======================================================================
+// Technician workspace — mobile-first view over existing work-order APIs
+// ======================================================================
+async function viewMyWork(el, params = {}) {
+  const data = await api('GET', '/api/dashboard');
+  const rows = Array.isArray(data.my_work) ? data.my_work : [];
+  const now = today();
+  const state = { filter: params.filter || 'all' };
+  const summary = h('div', { class: 'tech-summary' },
+    h('div', { class: 'tech-stat' }, h('strong', {}, rows.length), h('span', {}, 'My open tasks')),
+    h('div', { class: 'tech-stat danger' }, h('strong', {}, rows.filter(w => w.due_date && w.due_date < now).length), h('span', {}, 'Overdue')),
+    h('div', { class: 'tech-stat' }, h('strong', {}, rows.filter(w => w.status === 'In Progress').length), h('span', {}, 'In progress')));
+  const list = h('div', { class: 'tech-work-list' });
+  const filters = [['all', 'All tasks'], ['overdue', 'Overdue'], ['progress', 'In progress'], ['queued', 'Team queue']];
+  const filterBar = h('div', { class: 'tech-filter-bar', role: 'group', 'aria-label': 'Filter work orders' },
+    filters.map(([key, label]) => h('button', { type: 'button', class: 'btn small' + (state.filter === key ? ' primary' : ''),
+      'aria-pressed': state.filter === key ? 'true' : 'false',
+      onclick: () => { state.filter = key; render(); } }, label)));
+  const render = () => {
+    const visible = rows.filter(w => {
+      if (state.filter === 'overdue') return !!w.due_date && w.due_date < now;
+      if (state.filter === 'progress') return w.status === 'In Progress';
+      if (state.filter === 'queued') return !w.assigned_to && !!w.team;
+      return true;
+    });
+    list.replaceChildren(...(visible.length ? visible.map(w => {
+      const overdue = !!w.due_date && w.due_date < now;
+      const dueToday = w.due_date === now;
+      return h('a', { class: 'tech-work-card', href: '#/work_orders/' + w.id },
+        h('div', { class: 'tech-work-top' },
+          h('strong', {}, w.wo_number || ('WO #' + w.id)),
+          h('span', { class: 'pill ' + (overdue ? 'bad' : w.priority === 'Emergency' || w.priority === 'Urgent' ? 'warn' : '') }, w.priority || 'Normal')),
+        h('div', { class: 'tech-work-asset' }, w.asset || 'Asset details unavailable'),
+        h('div', { class: 'tech-work-meta' },
+          h('span', {}, w.type || 'Work order'),
+          h('span', { class: 'pill' }, w.status || 'Open'),
+          w.due_date ? h('span', { class: overdue ? 'tech-due overdue' : dueToday ? 'tech-due today' : 'tech-due' }, (overdue ? 'Overdue · ' : dueToday ? 'Due today · ' : 'Due · ') + w.due_date) : null),
+        !w.assigned_to && w.team ? h('div', { class: 'small muted' }, 'Team queue: ' + w.team) : null,
+        h('div', { class: 'tech-card-action' }, 'Open work order →'));
+    }) : [h('div', { class: 'card tech-empty' }, h('strong', {}, 'No tasks in this view'), h('p', { class: 'muted' }, 'Assigned work and tasks in your team queue will appear here.'))]));
+    [...filterBar.querySelectorAll('button')].forEach((b, i) => {
+      const active = filters[i][0] === state.filter;
+      b.classList.toggle('primary', active);
+      b.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  };
+  el.replaceChildren(
+    h('div', { class: 'page-head tech-page-head' },
+      h('div', {}, h('h1', {}, 'My Work'), h('div', { class: 'muted' }, 'Your assigned work orders and team queue')),
+      h('div', { class: 'actions' },
+        h('a', { class: 'btn primary', href: '#/scan' }, 'Scan QR / Barcode'),
+        h('button', { class: 'btn', type: 'button', onclick: () => route() }, 'Refresh'))),
+    summary, filterBar, list);
+  render();
 }
 
 // ======================================================================
