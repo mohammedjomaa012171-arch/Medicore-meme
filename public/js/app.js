@@ -165,9 +165,9 @@ async function boot() {
 
 function authShell(title, ...kids) {
   $('#app').replaceChildren(h('div', { class: 'auth' }, h('div', { class: 'card stack' },
-    h('div', { class: 'logo' }, h('img', { src: '/icon.svg', alt: '' }), h('div', {}, h('h1', {}, 'Libre CMMS'), h('div', { class: 'muted small' }, title))),
+    h('div', { class: 'logo' }, h('img', { src: '/icon.svg', alt: '' }), h('div', {}, h('h1', {}, 'MediCore MEME'), h('div', { class: 'muted small' }, 'Innovative solutions for better healthcare'), h('div', { class: 'muted small' }, title))),
     ...kids,
-    h('div', { class: 'muted small' }, 'Libre - open-source CMMS. Copyright © 2026 CreativeMed LLC.'))));
+    h('div', { class: 'muted small' }, 'MediCore MEME is built on Libre CMMS. Copyright © 2026 CreativeMed LLC.'))));
 }
 
 function showLogin(org, st = {}, notice = null) {
@@ -304,13 +304,13 @@ async function logout() {
 // ======================================================================
 async function startApp() {
   S.meta = await api('GET', '/api/meta');
-  document.title = `${S.meta.org_name} - Libre CMMS`;
+  document.title = `${S.meta.org_name} - MediCore MEME`;
   const groups = {};
   for (const e of Object.values(S.meta.entities)) if (e.group) (groups[e.group] = groups[e.group] || []).push(e);
   const order = ['Maintenance', 'Equipment', 'Help Desk', 'Inventory', 'Vendors & Contracts', 'Compliance', 'Knowledge', 'People', 'Organization'];
   const isMgr = ['admin', 'supervisor'].includes(S.user.role);
   const side = h('nav', { class: 'side' },
-    h('div', { class: 'brand' }, h('img', { src: '/icon.svg', alt: '' }), h('div', {}, 'Libre', h('small', {}, S.meta.org_name))),
+    h('div', { class: 'brand' }, h('img', { src: '/icon.svg', alt: '' }), h('div', {}, 'MediCore', h('small', {}, `MEME · ${S.meta.org_name}`))),
     S.user.role !== 'requester' ? h('a', { href: '#/dashboard' }, 'Dashboard') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/scan' }, 'Scan / Find Asset') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/inventory' }, 'Inventory Mode') : null,
@@ -320,7 +320,7 @@ async function startApp() {
     S.user.role !== 'requester' ? [h('div', { class: 'grp' }, 'Analysis'), h('a', { href: '#/reports' }, 'Reports & KPIs')] : null,
     isMgr ? h('a', { href: '#/audit' }, 'Audit Trail') : null,
     S.user.role === 'admin' ? [h('div', { class: 'grp' }, 'Administration'), h('a', { href: '#/settings' }, 'Settings & Backups')] : null,
-    h('div', { class: 'grp' }, 'Help'), h('a', { href: '/portal', target: '_blank' }, 'Service Request Portal'), h('a', { href: '#/about' }, 'About Libre'));
+    h('div', { class: 'grp' }, 'Help'), h('a', { href: '/portal', target: '_blank' }, 'Service Request Portal'), h('a', { href: '#/about' }, 'About MediCore MEME'));
   const searchBox = h('input', { type: 'search', placeholder: 'Search assets, work orders, models, documents…' });
   const results = h('div', { class: 'dropdown', style: 'display:none; left:0; right:auto; width:100%' });
   searchBox.addEventListener('input', debounce(async () => {
@@ -2409,10 +2409,10 @@ async function viewLabels(el, params) {
 }
 
 function viewAbout(el) {
-  el.replaceChildren(h('div', { class: 'card', style: 'max-width:720px' }, h('h1', {}, 'Libre CMMS'), h('p', {}, `Version ${S.meta.version}`),
-    h('p', {}, 'Libre is an open-source computerized maintenance management system for hospital and medical equipment (healthcare technology management).'),
+  el.replaceChildren(h('div', { class: 'card', style: 'max-width:720px' }, h('h1', {}, 'MediCore MEME'), h('p', {}, `Version ${S.meta.version}`),
+    h('p', {}, 'MediCore MEME is a medical equipment management ecosystem for healthcare technology management, built on the Libre CMMS codebase.'),
     h('p', {}, 'Copyright © 2026 CreativeMed LLC. Licensed under the GNU Affero General Public License v3.0 or later. This program comes with ABSOLUTELY NO WARRANTY. The source code is available to all users of this server under the terms of the AGPL.'),
-    h('p', { class: 'muted small' }, 'Libre supports documentation for regulatory and accreditation programs but does not by itself establish compliance with any standard. Results, signatures and AI or automated recommendations must be reviewed by qualified personnel.')));
+    h('p', { class: 'muted small' }, 'MediCore MEME supports documentation for regulatory and accreditation programs but does not by itself establish compliance with any standard. Results, signatures and AI or automated recommendations must be reviewed by qualified personnel. Upstream Libre CMMS notices and AGPL-3.0-or-later licensing terms remain applicable.')));
 }
 
 // A reset link pasted into a tab that is showing the sign-in page.
