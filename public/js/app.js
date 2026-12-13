@@ -310,7 +310,7 @@ async function startApp() {
   for (const e of Object.values(S.meta.entities)) if (e.group) (groups[e.group] = groups[e.group] || []).push(e);
   const order = ['Maintenance', 'Equipment', 'Help Desk', 'Inventory', 'Vendors & Contracts', 'Compliance', 'Knowledge', 'People', 'Organization'];
   const isMgr = ['admin', 'supervisor'].includes(S.user.role);
-  const side = h('nav', { class: 'side' },
+  const side = h('nav', { class: 'side', id: 'main-nav', 'aria-label': 'Main navigation' },
     h('div', { class: 'brand' }, h('img', { src: '/medicore-logo-light.svg', alt: 'MediCore — Innovative Solutions for Better Healthcare' })),
     S.user.role !== 'requester' ? h('a', { href: '#/dashboard' }, 'Dashboard') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/scan' }, 'Scan / Find Asset') : null,
@@ -344,12 +344,51 @@ async function startApp() {
     if (r === 'pw') showChangePassword(false);
     if (r === 'out') logout();
   } }, S.user.full_name);
-  const menuBtn = h('button', { class: 'icon-btn menu-btn', onclick: () => side.classList.toggle('open') }, '☰');
+  let closeMobileNav = () => {};
+  const menuBtn = h('button', {
+    class: 'icon-btn menu-btn', type: 'button', title: 'Menu',
+    'aria-label': 'Open navigation', 'aria-controls': 'main-nav', 'aria-expanded': 'false',
+    onclick: () => {
+      const open = !side.classList.contains('open');
+      side.classList.toggle('open', open);
+      menuBtn.setAttribute('aria-expanded', String(open));
+      menuBtn.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+      document.body.classList.toggle('nav-open', open);
+    },
+  }, '☰');
+  const scrim = h('button', {
+    class: 'side-scrim', type: 'button', 'aria-label': 'Close navigation',
+    onclick: () => closeMobileNav(),
+  });
+  closeMobileNav = () => {
+    side.classList.remove('open');
+    menuBtn.setAttribute('aria-expanded', 'false');
+    menuBtn.setAttribute('aria-label', 'Open navigation');
+    document.body.classList.remove('nav-open');
+  };
   const top = h('header', { class: 'top' }, menuBtn, h('div', { class: 'search' }, searchBox, results), h('div', { class: 'spacer' }), bell, userBtn);
   const content = h('main', { class: 'content', id: 'content' });
-  $('#app').replaceChildren(h('div', { class: 'shell' }, side, h('div', { class: 'main' }, top, content)));
-  side.addEventListener('click', e => { if (e.target.tagName === 'A') side.classList.remove('open'); });
-  window.onhashchange = route;
+  const mobileItems = S.user.role === 'requester'
+    ? [
+      { href: '#/list/service_requests', label: 'Requests', icon: '▤' },
+      { href: '#/about', label: 'About', icon: 'ⓘ' },
+    ]
+    : [
+      { href: '#/dashboard', label: 'Home', icon: '⌂' },
+      { href: '#/scan', label: 'Scan', icon: '⌕' },
+      { href: '#/inventory', label: 'Inventory', icon: '▦' },
+      { href: '#/list/work_orders', label: 'Work Orders', icon: '⚙' },
+    ];
+  const mobileNav = h('nav', {
+    class: 'mobile-nav' + (S.user.role === 'requester' ? ' requester' : ''),
+    'aria-label': 'Quick navigation',
+  }, ...mobileItems.map(item => h('a', { href: item.href },
+    h('span', { class: 'mobile-nav-icon', 'aria-hidden': 'true' }, item.icon),
+    h('span', {}, item.label))));
+  $('#app').replaceChildren(h('div', { class: 'shell' }, side, scrim, h('div', { class: 'main' }, top, content, mobileNav)));
+  side.addEventListener('click', e => { if (e.target.closest('a')) closeMobileNav(); });
+  window.onkeydown = e => { if (e.key === 'Escape') closeMobileNav(); };
+  window.onhashchange = () => { closeMobileNav(); route(); };
   pollNotifications(bell);
   setInterval(() => pollNotifications(bell), 60000);
   if (!location.hash || location.hash === '#/') location.hash = S.user.role === 'requester' ? '#/list/service_requests' : '#/dashboard';
@@ -386,7 +425,7 @@ async function route() {
   const [path, query] = location.hash.slice(1).split('?');
   const parts = path.split('/').filter(Boolean);
   const params = Object.fromEntries(new URLSearchParams(query || ''));
-  $$('.side a').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + path || (parts[0] !== 'list' && a.getAttribute('href') === `#/list/${parts[0]}`)));
+  $('.side a, .mobile-nav a').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + path || (parts[0] !== 'list' && a.getAttribute('href') === `#/list/${parts[0]}`)));
   content.replaceChildren(h('div', { class: 'muted' }, 'Loading…'));
   window.scrollTo(0, 0);
   try {
