@@ -27,6 +27,5 @@ jobs:
           node --check public/js/app.js
           node --check public/js/portal.js
           node --check public/js/pwa.js
-          node --check public/js/pwa.js
       - name: Run automated tests
         run: node --test
