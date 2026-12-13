@@ -453,3 +453,12 @@ html[dir="rtl"] #portal input,
 html[dir="rtl"] #portal select,
 html[dir="rtl"] #portal textarea { text-align:start; }
 html[dir="rtl"] #portal .btn { direction:rtl; }
+
+html[dir="rtl"] #portal .portal-tools { justify-content:flex-start; }
+html[dir="rtl"] #portal .form .grid { direction:rtl; }
+html[dir="rtl"] #portal .form .btn { align-self:flex-start; }
+html[dir="rtl"] #portal details summary { cursor:pointer; }
+@media (max-width:600px) {
+  #portal .portal-tools .btn { min-height:40px; }
+  #portal .form .btn { width:100%; justify-content:center; }
+}
