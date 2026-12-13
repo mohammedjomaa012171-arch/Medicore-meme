@@ -159,15 +159,16 @@ async function boot() {
     if (S.user.must_change_password) return showChangePassword(true);
     await startApp();
   } catch (e) {
-    if (e.status !== 428) $('#app').innerHTML = `<div class="boot">Cannot reach the Libre server: ${esc(e.message)}</div>`;
+    if (e.status !== 428) $('#app').innerHTML = `<div class="boot">Cannot reach the MediCore server: ${esc(e.message)}</div>`;
   }
 }
 
 function authShell(title, ...kids) {
   $('#app').replaceChildren(h('div', { class: 'auth' }, h('div', { class: 'card stack' },
-    h('div', { class: 'logo' }, h('img', { src: '/icon.svg', alt: '' }), h('div', {}, h('h1', {}, 'Libre CMMS'), h('div', { class: 'muted small' }, title))),
+    h('div', { class: 'logo' }, h('img', { src: '/medicore-logo.svg', alt: 'MediCore — Innovative Solutions for Better Healthcare' })),
+    h('h1', { class: 'auth-title' }, title),
     ...kids,
-    h('div', { class: 'muted small' }, 'Libre - open-source CMMS. Copyright © 2026 CreativeMed LLC.'))));
+    h('div', { class: 'muted small legal-note' }, 'MediCore is a branded edition based on Libre CMMS. Original Libre CMMS copyright © 2026 CreativeMed LLC. Licensed under AGPL-3.0-or-later.'))));
 }
 
 function showLogin(org, st = {}, notice = null) {
@@ -304,13 +305,13 @@ async function logout() {
 // ======================================================================
 async function startApp() {
   S.meta = await api('GET', '/api/meta');
-  document.title = `${S.meta.org_name} - Libre CMMS`;
+  document.title = `${S.meta.org_name} - MediCore`; 
   const groups = {};
   for (const e of Object.values(S.meta.entities)) if (e.group) (groups[e.group] = groups[e.group] || []).push(e);
   const order = ['Maintenance', 'Equipment', 'Help Desk', 'Inventory', 'Vendors & Contracts', 'Compliance', 'Knowledge', 'People', 'Organization'];
   const isMgr = ['admin', 'supervisor'].includes(S.user.role);
   const side = h('nav', { class: 'side' },
-    h('div', { class: 'brand' }, h('img', { src: '/icon.svg', alt: '' }), h('div', {}, 'Libre', h('small', {}, S.meta.org_name))),
+    h('div', { class: 'brand' }, h('img', { src: '/medicore-logo-light.svg', alt: 'MediCore — Innovative Solutions for Better Healthcare' })),
     S.user.role !== 'requester' ? h('a', { href: '#/dashboard' }, 'Dashboard') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/scan' }, 'Scan / Find Asset') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/inventory' }, 'Inventory Mode') : null,
@@ -320,7 +321,7 @@ async function startApp() {
     S.user.role !== 'requester' ? [h('div', { class: 'grp' }, 'Analysis'), h('a', { href: '#/reports' }, 'Reports & KPIs')] : null,
     isMgr ? h('a', { href: '#/audit' }, 'Audit Trail') : null,
     S.user.role === 'admin' ? [h('div', { class: 'grp' }, 'Administration'), h('a', { href: '#/settings' }, 'Settings & Backups')] : null,
-    h('div', { class: 'grp' }, 'Help'), h('a', { href: '/portal', target: '_blank' }, 'Service Request Portal'), h('a', { href: '#/about' }, 'About Libre'));
+    h('div', { class: 'grp' }, 'Help'), h('a', { href: '/portal', target: '_blank' }, 'Service Request Portal'), h('a', { href: '#/about' }, 'About MediCore'));
   const searchBox = h('input', { type: 'search', placeholder: 'Search assets, work orders, models, documents…' });
   const results = h('div', { class: 'dropdown', style: 'display:none; left:0; right:auto; width:100%' });
   searchBox.addEventListener('input', debounce(async () => {
@@ -2409,10 +2410,11 @@ async function viewLabels(el, params) {
 }
 
 function viewAbout(el) {
-  el.replaceChildren(h('div', { class: 'card', style: 'max-width:720px' }, h('h1', {}, 'Libre CMMS'), h('p', {}, `Version ${S.meta.version}`),
-    h('p', {}, 'Libre is an open-source computerized maintenance management system for hospital and medical equipment (healthcare technology management).'),
-    h('p', {}, 'Copyright © 2026 CreativeMed LLC. Licensed under the GNU Affero General Public License v3.0 or later. This program comes with ABSOLUTELY NO WARRANTY. The source code is available to all users of this server under the terms of the AGPL.'),
-    h('p', { class: 'muted small' }, 'Libre supports documentation for regulatory and accreditation programs but does not by itself establish compliance with any standard. Results, signatures and AI or automated recommendations must be reviewed by qualified personnel.')));
+  el.replaceChildren(h('div', { class: 'card', style: 'max-width:720px' }, h('h1', {}, 'MediCore'), h('p', { class: 'muted' }, 'Innovative Solutions for Better Healthcare'),
+    h('p', {}, `Version ${S.meta.version}`),
+    h('p', {}, 'MediCore provides a clear, branded workspace for healthcare technology management and medical equipment service.'),
+    h('p', {}, 'This edition is based on Libre CMMS. Copyright © 2026 CreativeMed LLC. Licensed under the GNU Affero General Public License v3.0 or later. This program comes with ABSOLUTELY NO WARRANTY. The source code is available to all users of this server under the terms of the AGPL.'),
+    h('p', { class: 'muted small' }, 'The underlying platform supports regulatory documentation but does not by itself establish compliance with any standard. Results, signatures and automated recommendations must be reviewed by qualified personnel.')));
 }
 
 // A reset link pasted into a tab that is showing the sign-in page.
