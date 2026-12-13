@@ -14,16 +14,20 @@
 This is the first bilingual increment, not a completed translation of every screen.
 
 - Text that is not in the translation dictionary remains in English.
-- The public service-request portal is still English-only.
-- Some server-generated messages, report content and validation errors have not yet been translated.
-- Date, number and currency localization has not yet been standardized.
+- The public service-request portal now shares the browser language preference and translates its main request, status, and feedback flows into Arabic.
+- Some server-generated validation errors, report content and organization-provided department/facility names remain in their original language.
+- Portal submission dates use the browser's selected language; date, number and currency formatting elsewhere has not yet been standardized.
 - Mixed Arabic and English model numbers, serial numbers and asset tags need dedicated cross-browser verification.
 
-## Next language work
+## Portal behavior
+
+The public service-request portal reads the same `medicore.ui.language` browser preference as the staff application. Its language button can switch English and Arabic without changing the request number, access token, department records or submitted data. Arabic uses right-to-left layout. User-entered department/facility names and server-provided validation errors remain unchanged.
+
+## Language switch draft preservation\n\nWhen switching languages on the new-request form, current field values are held temporarily in session storage for the page reload and restored immediately. The draft is removed after restoration and is not sent to the server until the requester submits the form.\n\n## Next language work
 
 1. Inventory untranslated strings in high-frequency workflows.
-2. Translate asset lookup, work-order execution, guided tests, PM completion and service requests.
-3. Translate the public requester portal and key validation / server messages.
+2. Translate asset lookup, work-order execution, guided tests and PM completion.
+3. Translate remaining server-generated validation messages and report content used by requesters.
 4. Verify RTL tables, menus, dialogs, charts, mixed identifiers and print layouts on phones and desktop.
 5. Add automated checks for language switching and key translation coverage where practical.
 
