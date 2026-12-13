@@ -19,6 +19,10 @@ This is the first bilingual increment, not a completed translation of every scre
 - Portal submission dates use the browser's selected language; date, number and currency formatting elsewhere has not yet been standardized.
 - Mixed Arabic and English model numbers, serial numbers and asset tags need dedicated cross-browser verification.
 
+## Portal behavior
+
+The public service-request portal reads the same `medicore.ui.language` browser preference as the staff application. Its language button can switch English and Arabic without changing the request number, access token, department records or submitted data. Arabic uses right-to-left layout. User-entered department/facility names and server-provided validation errors remain unchanged.
+
 ## Next language work
 
 1. Inventory untranslated strings in high-frequency workflows.
