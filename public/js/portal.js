@@ -167,7 +167,8 @@
     if (params.get('num') && params.get('token')) showStatus(info, params.get('num'), params.get('token'));
     else showForm(info);
   }).catch(e => {
-    root.innerHTML = `<div class="banner bad">Cannot reach server: ${esc(e.message)}</div>`;
+    const prefix = portalLanguage() === 'ar' ? 'تعذر الاتصال بالخادم:' : 'Cannot reach server:';
+    root.innerHTML = `<div class="banner bad">${prefix} ${esc(e.message)}</div>`;
     applyPortalLanguage();
   });
 })();
