@@ -20,6 +20,25 @@ h3 { font-size: 1rem; margin: 1rem 0 .5rem; }
 .nowrap { white-space: nowrap; }
 .pre { white-space: pre-wrap; }
 
+/* MediCore identity and bilingual layout */
+.logo { display: flex; justify-content: center; margin-bottom: .35rem; }
+.logo img { display: block; width: min(100%, 390px); height: auto; max-height: 112px; object-fit: contain; }
+.auth-tools { display: flex; justify-content: flex-end; }
+.auth-subtitle { text-align: center; }
+.language-toggle { flex: 0 0 auto; }
+html[dir="rtl"] body { direction: rtl; }
+html[dir="rtl"] .shell { direction: rtl; }
+html[dir="rtl"] .side a { border-left: 0; border-right: 3px solid transparent; padding: .38rem 1.2rem .38rem 1rem; text-align: right; }
+html[dir="rtl"] .side a.active { border-right-color: #5fd0e3; }
+html[dir="rtl"] .side .brand { flex-direction: row; }
+html[dir="rtl"] .top, html[dir="rtl"] .toolbar, html[dir="rtl"] .page-head, html[dir="rtl"] .filters { direction: rtl; }
+html[dir="rtl"] th, html[dir="rtl"] td { text-align: right; }
+html[dir="rtl"] td.num, html[dir="rtl"] .right { text-align: left; }
+html[dir="rtl"] .field .k { text-align: right; }
+html[dir="rtl"] input, html[dir="rtl"] select, html[dir="rtl"] textarea { text-align: start; }
+html[dir="rtl"] .modal header, html[dir="rtl"] .modal .body { text-align: right; }
+html[dir="rtl"] .side { text-align: right; }
+html[dir="rtl"] .badge-dot { right: auto; left: -4px; }
 /* layout */
 .shell { display: grid; grid-template-columns: 236px 1fr; min-height: 100vh; }
 .side { background: #102f3d; color: #cfe3e8; padding: .75rem 0 2rem; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
@@ -289,3 +308,13 @@ tr.selected td { background: #eef8fb; }
 .dept-chips .chip { display: flex; gap: .45rem; align-items: flex-start; padding: .45rem .65rem; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
 .dept-chips .chip.on { border-color: var(--brand); box-shadow: 0 0 0 2px rgba(11, 110, 127, .18); }
 .dept-chips .chip .click { cursor: pointer; }
+
+html[dir="rtl"] .side a { text-align: right; }
+html[dir="rtl"] .side .grp { text-align: right; letter-spacing: 0; }
+html[dir="rtl"] .pager { justify-content: flex-start; }
+html[dir="rtl"] .dept-chips .chip { text-align: right; }
+@media (max-width: 520px) {
+  .logo img { width: min(100%, 320px); max-height: 96px; }
+  .top { gap: .4rem; padding-inline: .6rem; }
+  .language-toggle { padding-inline: .45rem; }
+}
