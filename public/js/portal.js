@@ -62,7 +62,7 @@
     const nodes = [];
     while (walker.nextNode()) nodes.push(walker.currentNode);
     for (const node of nodes) {
-      const match = node.nodeValue.match(/^(\\s*)([\\s\\S]*?)(\\s*)$/);
+      const match = node.nodeValue.match(/^(\s*)([\s\S]*?)(\s*)$/);
       if (!match) continue;
       const translated = dictionary[match[2]];
       if (translated) node.nodeValue = match[1] + translated + match[3];
@@ -104,6 +104,7 @@
       </form>
       <details><summary class="small">Check the status of an existing request</summary>
         <form class="toolbar" id="chk" style="margin-top:.5rem"><input type="text" name="num" placeholder="Request # (SR-...)"><input type="text" name="token" placeholder="Access code"><button class="btn">Check</button></form></details>` + footer;
+    applyPortalLanguage();
     const asset = document.getElementById('asset');
     const lookup = async () => {
       const v = asset.value.trim(); const infoEl = document.getElementById('assetinfo');
@@ -113,7 +114,9 @@
         infoEl.textContent = `✔ ${a.asset_tag}: ${a.description || ''}`;
         if (a.department_id) document.getElementById('dept').value = a.department_id;
         if (a.room && !document.getElementById('room').value) document.getElementById('room').value = a.room;
-      } catch { infoEl.textContent = 'Not found in inventory - that is OK, describe the equipment in the problem field.'; }
+      } catch { infoEl.textContent = portalLanguage() === 'ar'
+      ? PORTAL_TEXT.ar['Not found in inventory - that is OK, describe the equipment in the problem field.']
+      : 'Not found in inventory - that is OK, describe the equipment in the problem field.'; }
     };
     asset.addEventListener('change', lookup);
     if (params.get('asset')) { asset.value = params.get('asset'); lookup(); }
@@ -139,11 +142,11 @@
         (fresh ? `<div class="banner ok"><strong>Request submitted.</strong> Your request number is <strong>${esc(s.request_number)}</strong>. Bookmark this page or save the link below to check its status.</div>` : '') +
         `<div class="fields"><div class="field"><div class="k">Request #</div><div class="v">${esc(s.request_number)}</div></div>
           <div class="field"><div class="k">Status</div><div class="v"><span class="pill">${esc(s.status)}</span></div></div>
-          <div class="field"><div class="k">Submitted</div><div class="v">${esc(new Date(s.submitted).toLocaleString())}</div></div>
+          <div class="field"><div class="k">Submitted</div><div class="v">${esc(new Date(s.submitted).toLocaleString(portalLanguage() === 'ar' ? 'ar' : 'en'))}</div></div>
           ${s.work_order ? `<div class="field"><div class="k">Work order</div><div class="v">${esc(s.work_order.number)} - ${esc(s.work_order.status)}</div></div>` : ''}
           <div class="field wide"><div class="k">Problem</div><div class="v pre">${esc(s.problem)}</div></div>
           ${s.response ? `<div class="field wide"><div class="k">Response from Clinical Engineering</div><div class="v pre">${esc(s.response)}</div></div>` : ''}</div>
-        <div class="small muted">Status link (access code ${esc(token)}): <a href="${esc(link)}">${esc(link)}</a></div>` +
+        <div class="small muted">${portalLanguage() === 'ar' ? 'رابط متابعة الحالة (رمز الوصول' : 'Status link (access code'} ${esc(token)}): <a href="${esc(link)}">${esc(link)}</a></div>` +
         (s.can_rate ? `<form class="form stack" id="fb"><h3>How did we do?</h3><select name="satisfaction"><option value="5">5 - Excellent</option><option value="4">4 - Good</option><option value="3">3 - OK</option><option value="2">2 - Poor</option><option value="1">1 - Very poor</option></select><textarea name="feedback" placeholder="Comments (optional)"></textarea><button class="btn primary">Send feedback</button></form>` : '') +
         '<a class="btn" href="/portal">Submit another request</a>' + footer;
       applyPortalLanguage();
