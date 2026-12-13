@@ -1,0 +1,23 @@
+{
+  "host": "0.0.0.0",
+  "port": 8080,
+  "dataDir": "/data",
+  "trustProxy": true,
+  "sessionHours": 12,
+  "maxUploadMB": 50,
+  "https": {
+    "enabled": false,
+    "certFile": "",
+    "keyFile": "",
+    "redirectHttpPort": 0
+  },
+  "backup": {
+    "enabled": true,
+    "hour": 2,
+    "keep": 14,
+    "dir": "backups"
+  },
+  "lookup": {
+    "openFdaApiKey": ""
+  }
+}
