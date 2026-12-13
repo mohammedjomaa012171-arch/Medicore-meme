@@ -24,8 +24,8 @@ MediCore is a responsive web application with an installable Progressive Web App
 
 ## Offline behavior and data safety
 
-The service worker caches only the application shell and static assets to make the interface load more reliably. API requests, credentials, patient/facility data, work orders and all authenticated responses are deliberately excluded from caching. Live functions require a connection to the MediCore server.
+The service worker caches the application shell and local static assets, including dedicated 192×192, 512×512 and maskable SVG app icons. Navigated pages are cached under their own URLs so visiting the public service portal cannot accidentally replace the cached application home page. API requests, credentials, patient/facility data, work orders and all authenticated responses are deliberately excluded from caching. Live functions require a connection to the MediCore server.
 
 ## Current deployment status
 
-This repository does not contain a public production server URL or a signed Android APK. A working install link can be shared only after the server is deployed to an HTTPS domain and its database is initialized.
+This repository does not contain a public production server URL or a signed Android APK. A working install link can be shared only after the server is deployed to an HTTPS domain and its database is initialized. The PWA files are configuration and installability groundwork; final installation behavior still needs verification on real Android and iOS devices after deployment.
