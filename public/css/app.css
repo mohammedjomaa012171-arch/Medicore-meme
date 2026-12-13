@@ -373,3 +373,67 @@ tr.selected td { background: #eef8fb; }
   .shell { grid-template-columns: 210px minmax(0, 1fr); }
   .content { padding: 1rem; }
 }
+
+
+/* MediCore Arabic / RTL layout */
+.language-toggle { flex: 0 0 auto; }
+.auth-tools { display: flex; justify-content: flex-end; margin: -.25rem 0 .25rem; }
+html[dir="rtl"] body { direction: rtl; }
+html[dir="rtl"] .shell { direction: rtl; }
+html[dir="rtl"] .side { text-align: right; }
+html[dir="rtl"] .side a {
+  border-left: 0; border-right: 3px solid transparent;
+  padding: .38rem 1.2rem .38rem 1rem; text-align: right;
+}
+html[dir="rtl"] .side a.active { border-right-color: #5fd0e3; }
+html[dir="rtl"] .side .grp { text-align: right; letter-spacing: 0; }
+html[dir="rtl"] .top, html[dir="rtl"] .toolbar, html[dir="rtl"] .page-head,
+html[dir="rtl"] .filters, html[dir="rtl"] .mobile-nav { direction: rtl; }
+html[dir="rtl"] th, html[dir="rtl"] td { text-align: right; }
+html[dir="rtl"] td.num, html[dir="rtl"] .right { text-align: left; }
+html[dir="rtl"] .field .k { text-align: right; }
+html[dir="rtl"] input, html[dir="rtl"] select, html[dir="rtl"] textarea { text-align: start; }
+html[dir="rtl"] .modal header, html[dir="rtl"] .modal .body { text-align: right; }
+html[dir="rtl"] .badge-dot { right: auto; left: -4px; }
+html[dir="rtl"] .pager { justify-content: flex-start; }
+html[dir="rtl"] .dept-chips .chip { text-align: right; }
+@media (max-width: 900px) {
+  html[dir="rtl"] .side { right: 0; left: auto; transform: translateX(105%); }
+  html[dir="rtl"] .side.open { transform: translateX(0); }
+}
+@media (max-width: 520px) {
+  .language-toggle { padding-inline: .45rem; }
+}
+
+/* Technician workspace — touch-first task cards */
+.tech-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.75rem; margin:0 0 1rem; }
+.tech-stat { display:flex; flex-direction:column; gap:.2rem; padding:1rem; background:var(--panel); border:1px solid var(--line); border-radius:10px; min-width:0; }
+.tech-stat strong { font-size:1.65rem; line-height:1.2; color:var(--brand); }
+.tech-stat span { color:var(--muted); font-size:.85rem; }
+.tech-stat.danger strong { color:var(--bad); }
+.tech-filter-bar { display:flex; flex-wrap:wrap; gap:.45rem; margin:0 0 1rem; }
+.tech-work-list { display:grid; gap:.7rem; }
+.tech-work-card { display:block; min-width:0; padding:1rem; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:10px; box-shadow:var(--shadow); text-decoration:none; transition:border-color .15s,transform .15s; }
+.tech-work-card:hover { border-color:var(--brand-2); text-decoration:none; transform:translateY(-1px); }
+.tech-work-top,.tech-work-meta { display:flex; flex-wrap:wrap; align-items:center; gap:.55rem; }
+.tech-work-top { justify-content:space-between; }
+.tech-work-asset { margin:.65rem 0; font-size:1.02rem; font-weight:650; overflow-wrap:anywhere; }
+.tech-work-meta { color:var(--muted); font-size:.85rem; }
+.tech-due { color:var(--muted); }
+.tech-due.overdue { color:var(--bad); font-weight:700; }
+.tech-due.today { color:var(--warn); font-weight:700; }
+.tech-card-action { margin-top:.75rem; color:var(--brand-2); font-weight:650; font-size:.9rem; }
+.tech-empty { padding:1.5rem; }
+@media (max-width:700px) {
+  .tech-summary { gap:.45rem; }
+  .tech-stat { padding:.75rem .6rem; border-radius:8px; }
+  .tech-stat strong { font-size:1.35rem; }
+  .tech-stat span { font-size:.75rem; line-height:1.3; }
+  .tech-page-head { gap:.65rem; }
+  .tech-page-head .actions { width:100%; }
+  .tech-page-head .actions .btn { flex:1; justify-content:center; }
+  .tech-work-card { padding:.85rem; }
+  .tech-work-asset { font-size:.98rem; }
+}
+html[dir="rtl"] .tech-work-top, html[dir="rtl"] .tech-work-meta { direction:rtl; }
+html[dir="rtl"] .tech-card-action { text-align:left; }
