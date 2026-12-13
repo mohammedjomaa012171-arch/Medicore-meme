@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 140" role="img" aria-labelledby="title desc">
+  <title id="title">MediCore</title>
+  <desc id="desc">Innovative Solutions for Better Healthcare</desc>
+  <defs><linearGradient id="mark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0c3c47"/><stop offset="1" stop-color="#168a9a"/></linearGradient></defs>
+  <rect x="5" y="9" width="116" height="116" rx="30" fill="url(#mark)"/>
+  <path d="M20 68h19l10-25 18 52 13-37 9 10h17" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M77 22v17M68.5 30.5h17" fill="none" stroke="#7ce0e7" stroke-width="4.5" stroke-linecap="round"/>
+  <text x="148" y="83" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="68" font-weight="750" letter-spacing="-2.5" fill="#0c3c47">Medi<tspan fill="#168a9a">Core</tspan></text>
+  <text x="153" y="111" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="15" font-weight="650" letter-spacing="2.05" fill="#607783">INNOVATIVE SOLUTIONS FOR BETTER HEALTHCARE</text>
+</svg>
