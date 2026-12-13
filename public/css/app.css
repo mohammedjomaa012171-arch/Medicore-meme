@@ -278,6 +278,7 @@ tr.selected td { background: #eef8fb; }
   .print-only { display: block; }
 }
 @media (max-width: 900px) {
+  body.nav-open { overflow: hidden; }
   .shell { grid-template-columns: minmax(0, 1fr); }
   .side {
     position: fixed; inset: 0 auto 0 0; width: min(84vw, 300px); max-width: 300px; z-index: 45;
