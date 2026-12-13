@@ -37,7 +37,8 @@ test('service worker shell cache references existing local assets only', () => {
   const worker = readPublic('sw.js');
   const match = worker.match(/const SHELL = (\[[\s\S]*?\]);/);
   assert.ok(match, 'shell asset list is declared');
-  const shell = JSON.parse(match[1]);
+  // SHELL is a JavaScript string array (single-quoted), not JSON.
+  const shell = Array.from(match[1].matchAll(/'([^']+)'/g), item => item[1]);
   assert.ok(shell.includes('/manifest.webmanifest'));
   assert.ok(shell.includes('/icon-192.svg'));
   assert.ok(shell.includes('/icon-512.svg'));
