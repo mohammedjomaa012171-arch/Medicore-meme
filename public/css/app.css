@@ -437,3 +437,28 @@ html[dir="rtl"] .dept-chips .chip { text-align: right; }
 }
 html[dir="rtl"] .tech-work-top, html[dir="rtl"] .tech-work-meta { direction:rtl; }
 html[dir="rtl"] .tech-card-action { text-align:left; }
+
+/* MediCore bilingual public service portal */
+.portal-tools { display:flex; justify-content:flex-end; margin-bottom:.25rem; }
+html[dir="rtl"] #portal { direction:rtl; text-align:right; }
+html[dir="rtl"] #portal .portal-tools { direction:ltr; }
+html[dir="rtl"] #portal .portal-brand { direction:ltr; }
+html[dir="rtl"] #portal .grid,
+html[dir="rtl"] #portal .toolbar,
+html[dir="rtl"] #portal .fields { direction:rtl; }
+html[dir="rtl"] #portal label,
+html[dir="rtl"] #portal .field .k,
+html[dir="rtl"] #portal details { text-align:right; }
+html[dir="rtl"] #portal input,
+html[dir="rtl"] #portal select,
+html[dir="rtl"] #portal textarea { text-align:start; }
+html[dir="rtl"] #portal .btn { direction:rtl; }
+
+html[dir="rtl"] #portal .portal-tools { justify-content:flex-start; }
+html[dir="rtl"] #portal .form .grid { direction:rtl; }
+html[dir="rtl"] #portal .form .btn { align-self:flex-start; }
+html[dir="rtl"] #portal details summary { cursor:pointer; }
+@media (max-width:600px) {
+  #portal .portal-tools .btn { min-height:40px; }
+  #portal .form .btn { width:100%; justify-content:center; }
+}
