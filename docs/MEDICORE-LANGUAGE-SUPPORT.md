@@ -14,9 +14,9 @@
 This is the first bilingual increment, not a completed translation of every screen.
 
 - Text that is not in the translation dictionary remains in English.
-- The public service-request portal is still English-only.
-- Some server-generated messages, report content and validation errors have not yet been translated.
-- Date, number and currency localization has not yet been standardized.
+- The public service-request portal now shares the browser language preference and translates its main request, status, and feedback flows into Arabic.
+- Some server-generated validation errors, report content and organization-provided department/facility names remain in their original language.
+- Portal submission dates use the browser's selected language; date, number and currency formatting elsewhere has not yet been standardized.
 - Mixed Arabic and English model numbers, serial numbers and asset tags need dedicated cross-browser verification.
 
 ## Next language work
