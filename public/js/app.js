@@ -352,6 +352,7 @@ async function startApp() {
       const open = !side.classList.contains('open');
       side.classList.toggle('open', open);
       menuBtn.setAttribute('aria-expanded', String(open));
+      menuBtn.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
       document.body.classList.toggle('nav-open', open);
     },
   }, '☰');
@@ -362,6 +363,7 @@ async function startApp() {
   closeMobileNav = () => {
     side.classList.remove('open');
     menuBtn.setAttribute('aria-expanded', 'false');
+    menuBtn.setAttribute('aria-label', 'Open navigation');
     document.body.classList.remove('nav-open');
   };
   const top = h('header', { class: 'top' }, menuBtn, h('div', { class: 'search' }, searchBox, results), h('div', { class: 'spacer' }), bell, userBtn);
