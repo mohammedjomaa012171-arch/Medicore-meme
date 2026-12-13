@@ -1,0 +1,30 @@
+# MediCore Arabic and English support
+
+## Implemented in this phase
+
+- A language switch is available on the sign-in screens and in the application header.
+- The choice is stored in the current browser profile using the key `medicore.ui.language`.
+- Arabic sets the document language to `ar` and switches the application to right-to-left layout.
+- English restores left-to-right layout.
+- The client element builder applies an initial Arabic dictionary to common navigation, authentication, equipment, maintenance, work-order and dashboard labels.
+- The technician “My Work” view includes initial Arabic labels.
+
+## Current limitations
+
+This is the first bilingual increment, not a completed translation of every screen.
+
+- Text that is not in the translation dictionary remains in English.
+- The public service-request portal is still English-only.
+- Some server-generated messages, report content and validation errors have not yet been translated.
+- Date, number and currency localization has not yet been standardized.
+- Mixed Arabic and English model numbers, serial numbers and asset tags need dedicated cross-browser verification.
+
+## Next language work
+
+1. Inventory untranslated strings in high-frequency workflows.
+2. Translate asset lookup, work-order execution, guided tests, PM completion and service requests.
+3. Translate the public requester portal and key validation / server messages.
+4. Verify RTL tables, menus, dialogs, charts, mixed identifiers and print layouts on phones and desktop.
+5. Add automated checks for language switching and key translation coverage where practical.
+
+English remains the default language. The application does not modify stored equipment identifiers or database values when the user changes the interface language.
