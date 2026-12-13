@@ -25,9 +25,9 @@ function h(tag, attrs = {}, ...kids) {
     if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
     else if (k === 'html') el.innerHTML = v;
     else if (k === 'class') el.className = v;
-    else el.setAttribute(k, v === true ? '' : v);
+    else el.setAttribute(k, ['placeholder', 'title', 'aria-label', 'alt'].includes(k) ? translateUiText(String(v)) : (v === true ? '' : v));
   }
-  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid instanceof Node ? kid : document.createTextNode(translateUiText(String(kid))));
   return el;
 }
 const debounce = (fn, ms = 250) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
@@ -38,6 +38,95 @@ const dt = v => v ? new Date(v).toLocaleString(undefined, { dateStyle: 'medium',
 const qs = o => new URLSearchParams(Object.entries(o).filter(([, v]) => v != null && v !== '')).toString();
 
 const S = { meta: null, user: null };
+
+const UI_LANGUAGE_KEY = 'medicore.ui.language';
+const UI_TEXT = {
+  ar: {
+    'Innovative solutions for better healthcare':'حلول مبتكرة لرعاية صحية أفضل',
+    'MediCore MEME — Innovative solutions for better healthcare':'MediCore MEME — حلول مبتكرة لرعاية صحية أفضل',
+    'Dashboard':'لوحة التحكم','Scan / Find Asset':'مسح / البحث عن جهاز','Inventory Mode':'وضع الجرد',
+    'Device Lookup':'البحث عن الأجهزة','Maintenance':'الصيانة','Equipment':'الأجهزة الطبية','Help Desk':'مكتب طلبات الخدمة',
+    'Inventory':'المخزون','Vendors & Contracts':'الموردون والعقود','Compliance':'الامتثال','Knowledge':'المعرفة',
+    'People':'الفريق','Organization':'المؤسسة','Analysis':'التحليلات','Reports & KPIs':'التقارير ومؤشرات الأداء',
+    'Audit Trail':'سجل التدقيق','Administration':'الإدارة','Settings & Backups':'الإعدادات والنسخ الاحتياطي',
+    'Help':'المساعدة','Service Request Portal':'بوابة طلب الخدمة','About MediCore MEME':'حول MediCore MEME',
+    'Search assets, work orders, models, documents…':'ابحث عن الأجهزة وأوامر العمل والطرازات والمستندات…',
+    'Notifications':'الإشعارات','Switch language to Arabic':'التبديل إلى العربية','Switch language to English':'التبديل إلى الإنجليزية',
+    'Username':'اسم المستخدم','Password':'كلمة المرور','Sign in':'تسجيل الدخول','Forgot password?':'نسيت كلمة المرور؟',
+    'Request equipment service without an account →':'طلب صيانة جهاز دون حساب ←','Back to sign in':'العودة إلى تسجيل الدخول',
+    'Forgot password':'استعادة كلمة المرور','Reset password':'إعادة تعيين كلمة المرور',
+    'Please contact your Libre administrator (or Clinical Engineering) to reset your password.':'يرجى التواصل مع مسؤول النظام أو قسم الهندسة الطبية لإعادة تعيين كلمة المرور.',
+    'Resetting a password by email is not available on this server. An administrator can turn it on by setting up email and the Public URL under Settings.':'إعادة التعيين عبر البريد غير مفعّلة على هذا الخادم. يمكن للمسؤول تفعيلها من إعدادات البريد والرابط العام.',
+    'Email me a reset link':'أرسل رابط إعادة التعيين','User name or email':'اسم المستخدم أو البريد الإلكتروني',
+    'Enter your user name or the email address on your account. We will email you a link to choose a new password.':'أدخل اسم المستخدم أو البريد المرتبط بالحساب لإرسال رابط اختيار كلمة مرور جديدة.',
+    'Request a new link':'طلب رابط جديد','New password':'كلمة المرور الجديدة','Confirm new password':'تأكيد كلمة المرور الجديدة',
+    'Set new password':'حفظ كلمة المرور الجديدة','Passwords do not match':'كلمتا المرور غير متطابقتين',
+    'At least 10 characters with letters and numbers.':'يجب أن تتكون من 10 أحرف على الأقل وتحتوي على حروف وأرقام.',
+    'First-time setup':'الإعداد لأول مرة','Create the administrator account for this Libre server.':'أنشئ حساب المسؤول لهذا النظام.',
+    'Organization name':'اسم المؤسسة','Your full name':'الاسم الكامل','Administrator username':'اسم مستخدم المسؤول',
+    'Email':'البريد الإلكتروني','Required. Used for Unable To Locate and PM progress emails.':'مطلوب لإشعارات الأجهزة غير الموجودة وتقارير الصيانة الوقائية.',
+    'Confirm password':'تأكيد كلمة المرور','Load demonstration data (fictional hospital, equipment and procedures)':'تحميل بيانات تجريبية (مستشفى وأجهزة وإجراءات افتراضية)',
+    'Create administrator':'إنشاء حساب المسؤول','Current password':'كلمة المرور الحالية','Change password':'تغيير كلمة المرور',
+    'You must set a new password before continuing.':'يجب تعيين كلمة مرور جديدة قبل المتابعة.','Sign out':'تسجيل الخروج',
+    'Password changed':'تم تغيير كلمة المرور','Cancel':'إلغاء','Save':'حفظ','OK':'موافق','Done':'تم',
+    'Search':'بحث','Export CSV':'تصدير CSV','Import CSV':'استيراد CSV','No records.':'لا توجد سجلات.',
+    'Loading…':'جارٍ التحميل…','Page not found.':'الصفحة غير موجودة.','No notifications':'لا توجد إشعارات',
+    'Nothing assigned to you. ':'لا توجد مهام مسندة إليك. ','Active assets':'الأجهزة النشطة',
+    'Open work orders':'أوامر العمل المفتوحة','Overdue work orders':'أوامر العمل المتأخرة',
+    'Overdue PM schedules':'خطط الصيانة الوقائية المتأخرة','Equipment out of service':'أجهزة خارج الخدمة',
+    'Unassigned work':'مهام غير مسندة','New service requests':'طلبات خدمة جديدة',
+    'Awaiting supervisor sign-off':'بانتظار اعتماد المشرف','Parts at reorder point':'قطع وصلت حد إعادة الطلب',
+    'My open work':'مهامي المفتوحة','Scheduled PM completion by month':'إنجاز الصيانة الوقائية المجدول شهرياً',
+    'Open work by priority':'الأعمال المفتوحة حسب الأولوية','Open work by type':'الأعمال المفتوحة حسب النوع',
+    'Active':'نشط','In Service':'في الخدمة','Out of Service':'خارج الخدمة','Awaiting Parts':'بانتظار قطع الغيار',
+    'Loaned Out':'معار','Retired':'مُحال للتقاعد','Disposed':'مستبعد','Low':'منخفض','Medium':'متوسط',
+    'High':'مرتفع','Life Support':'دعم الحياة','Normal':'عادي','Urgent':'عاجل','Emergency':'طارئ',
+    'Open':'مفتوح','Assigned':'مسند','In Progress':'قيد التنفيذ','On Hold':'معلق','Completed':'مكتمل',
+    'Closed':'مغلق','Cancelled':'ملغى','Pass':'ناجح','Fail':'فاشل','Approved':'معتمد','Rejected':'مرفوض',
+    'Corrective':'تصحيحية','Preventive':'وقائية','Inspection':'فحص','Calibration':'معايرة',
+    'Safety Inspection':'فحص سلامة','Acceptance Test':'اختبار قبول','Upgrade / Modification':'تحديث / تعديل',
+    'Recall / FCA':'استدعاء / إجراء تصحيحي','Incident Investigation':'تحقيق حادثة','Decommission':'إخراج من الخدمة',
+    'Cybersecurity':'الأمن السيبراني','Asset':'جهاز','Assets':'الأجهزة','Equipment Model':'طراز جهاز',
+    'Equipment Models':'طرازات الأجهزة','Facility':'منشأة','Facilities':'المنشآت','Department':'قسم',
+    'Departments':'الأقسام','Customer':'عميل','Customers':'العملاء','Work Order':'أمر عمل',
+    'Work Orders':'أوامر العمل','PM Schedule':'خطة صيانة وقائية','PM Schedules':'خطط الصيانة الوقائية',
+    'Procedure':'إجراء','Procedures':'الإجراءات','Test Run':'جلسة اختبار','Test Runs':'جلسات الاختبار',
+    'Part':'قطعة غيار','Parts':'قطع الغيار','Vendor':'مورد','Vendors':'الموردون','Contract':'عقد',
+    'Contracts':'العقود','User':'مستخدم','Users':'المستخدمون','Team':'فريق','Teams':'الفرق',
+    'Service Request':'طلب خدمة','Service Requests':'طلبات الخدمة','Recall':'استدعاء','Recalls':'الاستدعاءات',
+    'Report':'تقرير','Reports':'التقارير','Documents':'المستندات','Document':'مستند',
+    'Scan Asset':'مسح جهاز','Print labels':'طباعة الملصقات','Generate due PMs':'إنشاء الصيانة المستحقة',
+    'Choose a facility…':'اختر المنشأة…','Choose a department…':'اختر القسم…','Choose a department':'اختر القسم',
+    'New ':'جديد ','Edit ':'تعديل ','Add ':'إضافة ','Select':'اختيار',
+    'WO #':'رقم أمر العمل','Type':'النوع','Asset':'الجهاز','Priority':'الأولوية','Status':'الحالة','Due':'تاريخ الاستحقاق',
+    'My teams\' queue':'قائمة فريقي','All records':'كل السجلات','No matches':'لا توجد نتائج',
+    'Request equipment service':'طلب صيانة جهاز','Save & add asset':'حفظ وإضافة جهاز',
+    'Save to equipment models':'حفظ في طرازات الأجهزة','About Libre':'حول MediCore MEME'
+  }
+};
+function currentUiLanguage() {
+  return localStorage.getItem(UI_LANGUAGE_KEY) === 'ar' ? 'ar' : 'en';
+}
+function translateUiText(value) {
+  if (typeof value !== 'string' || currentUiLanguage() !== 'ar') return value;
+  return UI_TEXT.ar[value] ?? value;
+}
+function applyUiLanguage() {
+  const language = currentUiLanguage();
+  document.documentElement.lang = language;
+  document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
+}
+function toggleUiLanguage() {
+  localStorage.setItem(UI_LANGUAGE_KEY, currentUiLanguage() === 'ar' ? 'en' : 'ar');
+  location.reload();
+}
+function languageButton(extraClass = '') {
+  const target = currentUiLanguage() === 'ar' ? 'English' : 'العربية';
+  return h('button', { class: 'btn small language-toggle ' + extraClass, type: 'button',
+    title: currentUiLanguage() === 'ar' ? 'Switch language to English' : 'Switch language to Arabic',
+    onclick: toggleUiLanguage }, target);
+}
+
 
 class ApiError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 async function api(method, url, body, opts = {}) {
@@ -149,6 +238,7 @@ const go = hash => { location.hash = hash; };
 // Auth screens
 // ======================================================================
 async function boot() {
+  applyUiLanguage();
   try {
     const st = await api('GET', '/api/setup/status');
     if (st.needsSetup) return showSetup(st);
@@ -165,7 +255,9 @@ async function boot() {
 
 function authShell(title, ...kids) {
   $('#app').replaceChildren(h('div', { class: 'auth' }, h('div', { class: 'card stack' },
-    h('div', { class: 'logo' }, h('img', { src: '/icon.svg', alt: '' }), h('div', {}, h('h1', {}, 'MediCore MEME'), h('div', { class: 'muted small' }, 'Innovative solutions for better healthcare'), h('div', { class: 'muted small' }, title))),
+    h('div', { class: 'logo' }, h('img', { src: '/medicore-logo.svg', alt: 'MediCore MEME — Innovative solutions for better healthcare' })),
+    h('div', { class: 'auth-tools' }, languageButton()),
+    h('div', { class: 'muted small auth-subtitle' }, title),
     ...kids,
     h('div', { class: 'muted small' }, 'MediCore MEME is built on Libre CMMS. Copyright © 2026 CreativeMed LLC.'))));
 }
@@ -344,7 +436,7 @@ async function startApp() {
     if (r === 'out') logout();
   } }, S.user.full_name);
   const menuBtn = h('button', { class: 'icon-btn menu-btn', onclick: () => side.classList.toggle('open') }, '☰');
-  const top = h('header', { class: 'top' }, menuBtn, h('div', { class: 'search' }, searchBox, results), h('div', { class: 'spacer' }), bell, userBtn);
+  const top = h('header', { class: 'top' }, menuBtn, h('div', { class: 'search' }, searchBox, results), h('div', { class: 'spacer' }), languageButton(), bell, userBtn);
   const content = h('main', { class: 'content', id: 'content' });
   $('#app').replaceChildren(h('div', { class: 'shell' }, side, h('div', { class: 'main' }, top, content)));
   side.addEventListener('click', e => { if (e.target.tagName === 'A') side.classList.remove('open'); });
@@ -2417,4 +2509,5 @@ function viewAbout(el) {
 
 // A reset link pasted into a tab that is showing the sign-in page.
 window.addEventListener('hashchange', () => { if (!S.user && location.hash.startsWith('#/reset-password')) boot(); });
+applyUiLanguage();
 boot();
