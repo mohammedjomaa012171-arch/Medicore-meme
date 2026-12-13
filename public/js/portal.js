@@ -12,8 +12,8 @@
     return data;
   }
   const params = new URLSearchParams(location.search);
-  const header = org => `<div class="logo"><img src="/icon.svg" alt=""><div><h1>Equipment Service Request</h1><div class="muted small">${esc(org)}</div></div></div>`;
-  const footer = '<div class="muted small">Powered by Libre CMMS · © 2026 CreativeMed LLC · <a href="/">Staff sign in</a></div>';
+  const header = org => `<div class="portal-brand"><img src="/medicore-logo.svg" alt="MediCore — Innovative Solutions for Better Healthcare"></div><h1>Equipment Service Request</h1><div class="muted small" style="margin-bottom:1rem">${esc(org)}</div>`;
+  const footer = '<div class="muted small">Powered by MediCore · Based on Libre CMMS · © 2026 CreativeMed LLC · <a href="/">Staff sign in</a></div>';
 
   async function showForm(info) {
     if (!info.portal_enabled) { root.innerHTML = header(info.org_name) + '<div class="banner warn">The online request portal is disabled. Please call Clinical Engineering.</div>' + footer; return; }
@@ -89,7 +89,7 @@
   }
 
   api('GET', '/api/public/info').then(info => {
-    document.title = `Service Request - ${info.org_name}`;
+    document.title = `Service Request - ${info.org_name} | MediCore`; 
     if (params.get('num') && params.get('token')) showStatus(info, params.get('num'), params.get('token'));
     else showForm(info);
   }).catch(e => { root.innerHTML = `<div class="banner bad">Cannot reach server: ${esc(e.message)}</div>`; });
