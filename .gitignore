@@ -2,6 +2,7 @@ data/
 dist/
 node_modules/
 config/libre.config.json
+.env
 *.db
 *.db-wal
 *.db-shm
