@@ -35,6 +35,11 @@ On Windows you can double-click `start-libre.cmd`. To install as a service, see 
 | [docs/INSTALL.md](docs/INSTALL.md) | Windows and Linux installation, configuration, upgrades, backup/restore, troubleshooting |
 | [docs/REMOTE-ACCESS.md](docs/REMOTE-ACCESS.md) | VPN, tunnels, reverse proxy (Caddy/nginx), built-in HTTPS |
 | [docs/USER-GUIDE.md](docs/USER-GUIDE.md) | Day-to-day use by role |
+| [docs/MEDICORE-BRANDING.md](docs/MEDICORE-BRANDING.md) | MediCore identity and upstream attribution |
+| [docs/MEDICORE-MOBILE-UX.md](docs/MEDICORE-MOBILE-UX.md) | Mobile navigation and responsive behavior |
+| [docs/MEDICORE_PRODUCT_VISION.md](docs/MEDICORE_PRODUCT_VISION.md) | MediCore product scope and design principles |
+| [docs/MEDICORE_IMPLEMENTATION_ROADMAP.md](docs/MEDICORE_IMPLEMENTATION_ROADMAP.md) | Phased delivery plan and current progress |
+| [docs/MEDICORE-LANGUAGE-SUPPORT.md](docs/MEDICORE-LANGUAGE-SUPPORT.md) | Arabic/English support and known translation gaps |
 | [docs/FEATURES.md](docs/FEATURES.md) | Feature coverage and roadmap |
 | [docs/API.md](docs/API.md) | REST API for integrations |
 

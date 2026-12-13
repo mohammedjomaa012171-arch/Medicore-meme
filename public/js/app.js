@@ -25,9 +25,9 @@ function h(tag, attrs = {}, ...kids) {
     if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
     else if (k === 'html') el.innerHTML = v;
     else if (k === 'class') el.className = v;
-    else el.setAttribute(k, v === true ? '' : v);
+    else el.setAttribute(k, ['placeholder', 'title', 'aria-label', 'alt'].includes(k) ? translateUiText(String(v)) : (v === true ? '' : v));
   }
-  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid instanceof Node ? kid : document.createTextNode(translateUiText(String(kid))));
   return el;
 }
 const debounce = (fn, ms = 250) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
@@ -38,6 +38,261 @@ const dt = v => v ? new Date(v).toLocaleString(undefined, { dateStyle: 'medium',
 const qs = o => new URLSearchParams(Object.entries(o).filter(([, v]) => v != null && v !== '')).toString();
 
 const S = { meta: null, user: null };
+
+const UI_LANGUAGE_KEY = 'medicore.ui.language';
+const UI_TEXT = {
+  ar: {
+    'Innovative solutions for better healthcare':'حلول مبتكرة لرعاية صحية أفضل',
+    'MediCore MEME — Innovative solutions for better healthcare':'MediCore MEME — حلول مبتكرة لرعاية صحية أفضل',
+    'Dashboard':'لوحة التحكم','Scan / Find Asset':'مسح / البحث عن جهاز','Inventory Mode':'وضع الجرد',
+    'Device Lookup':'البحث عن الأجهزة','Maintenance':'الصيانة','Equipment':'الأجهزة الطبية','Help Desk':'مكتب طلبات الخدمة',
+    'Inventory':'المخزون','Vendors & Contracts':'الموردون والعقود','Compliance':'الامتثال','Knowledge':'المعرفة',
+    'People':'الفريق','Organization':'المؤسسة','Analysis':'التحليلات','Reports & KPIs':'التقارير ومؤشرات الأداء',
+    'Audit Trail':'سجل التدقيق','Administration':'الإدارة','Settings & Backups':'الإعدادات والنسخ الاحتياطي',
+    'Help':'المساعدة','Service Request Portal':'بوابة طلب الخدمة','About MediCore MEME':'حول MediCore MEME',
+    'Search assets, work orders, models, documents…':'ابحث عن الأجهزة وأوامر العمل والطرازات والمستندات…',
+    'Notifications':'الإشعارات','Switch language to Arabic':'التبديل إلى العربية','Switch language to English':'التبديل إلى الإنجليزية',
+    'Username':'اسم المستخدم','Password':'كلمة المرور','Sign in':'تسجيل الدخول','Forgot password?':'نسيت كلمة المرور؟',
+    'Request equipment service without an account →':'طلب صيانة جهاز دون حساب ←','Back to sign in':'العودة إلى تسجيل الدخول',
+    'Forgot password':'استعادة كلمة المرور','Reset password':'إعادة تعيين كلمة المرور',
+    'Please contact your Libre administrator (or Clinical Engineering) to reset your password.':'يرجى التواصل مع مسؤول النظام أو قسم الهندسة الطبية لإعادة تعيين كلمة المرور.',
+    'Resetting a password by email is not available on this server. An administrator can turn it on by setting up email and the Public URL under Settings.':'إعادة التعيين عبر البريد غير مفعّلة على هذا الخادم. يمكن للمسؤول تفعيلها من إعدادات البريد والرابط العام.',
+    'Email me a reset link':'أرسل رابط إعادة التعيين','User name or email':'اسم المستخدم أو البريد الإلكتروني',
+    'Enter your user name or the email address on your account. We will email you a link to choose a new password.':'أدخل اسم المستخدم أو البريد المرتبط بالحساب لإرسال رابط اختيار كلمة مرور جديدة.',
+    'Request a new link':'طلب رابط جديد','New password':'كلمة المرور الجديدة','Confirm new password':'تأكيد كلمة المرور الجديدة',
+    'Set new password':'حفظ كلمة المرور الجديدة','Passwords do not match':'كلمتا المرور غير متطابقتين',
+    'At least 10 characters with letters and numbers.':'يجب أن تتكون من 10 أحرف على الأقل وتحتوي على حروف وأرقام.',
+    'First-time setup':'الإعداد لأول مرة','Create the administrator account for this Libre server.':'أنشئ حساب المسؤول لهذا النظام.',
+    'Organization name':'اسم المؤسسة','Your full name':'الاسم الكامل','Administrator username':'اسم مستخدم المسؤول',
+    'Email':'البريد الإلكتروني','Required. Used for Unable To Locate and PM progress emails.':'مطلوب لإشعارات الأجهزة غير الموجودة وتقارير الصيانة الوقائية.',
+    'Confirm password':'تأكيد كلمة المرور','Load demonstration data (fictional hospital, equipment and procedures)':'تحميل بيانات تجريبية (مستشفى وأجهزة وإجراءات افتراضية)',
+    'Create administrator':'إنشاء حساب المسؤول','Current password':'كلمة المرور الحالية','Change password':'تغيير كلمة المرور',
+    'You must set a new password before continuing.':'يجب تعيين كلمة مرور جديدة قبل المتابعة.','Sign out':'تسجيل الخروج',
+    'Password changed':'تم تغيير كلمة المرور','Cancel':'إلغاء','Save':'حفظ','OK':'موافق','Done':'تم',
+    'Search':'بحث','Export CSV':'تصدير CSV','Import CSV':'استيراد CSV','No records.':'لا توجد سجلات.',
+    'Loading…':'جارٍ التحميل…','Page not found.':'الصفحة غير موجودة.','No notifications':'لا توجد إشعارات',
+    'Nothing assigned to you. ':'لا توجد مهام مسندة إليك. ','Active assets':'الأجهزة النشطة',
+    'Open work orders':'أوامر العمل المفتوحة','Overdue work orders':'أوامر العمل المتأخرة',
+    'Overdue PM schedules':'خطط الصيانة الوقائية المتأخرة','Equipment out of service':'أجهزة خارج الخدمة',
+    'Unassigned work':'مهام غير مسندة','New service requests':'طلبات خدمة جديدة',
+    'Awaiting supervisor sign-off':'بانتظار اعتماد المشرف','Parts at reorder point':'قطع وصلت حد إعادة الطلب',
+    'My open work':'مهامي المفتوحة','Scheduled PM completion by month':'إنجاز الصيانة الوقائية المجدول شهرياً',
+    'Open work by priority':'الأعمال المفتوحة حسب الأولوية','Open work by type':'الأعمال المفتوحة حسب النوع',
+    'Active':'نشط','In Service':'في الخدمة','Out of Service':'خارج الخدمة','Awaiting Parts':'بانتظار قطع الغيار',
+    'Loaned Out':'معار','Retired':'مُحال للتقاعد','Disposed':'مستبعد','Low':'منخفض','Medium':'متوسط',
+    'High':'مرتفع','Life Support':'دعم الحياة','Normal':'عادي','Urgent':'عاجل','Emergency':'طارئ',
+    'Open':'مفتوح','Assigned':'مسند','In Progress':'قيد التنفيذ','On Hold':'معلق','Completed':'مكتمل',
+    'Closed':'مغلق','Cancelled':'ملغى','Pass':'ناجح','Fail':'فاشل','Approved':'معتمد','Rejected':'مرفوض',
+    'Corrective':'تصحيحية','Preventive':'وقائية','Inspection':'فحص','Calibration':'معايرة',
+    'Safety Inspection':'فحص سلامة','Acceptance Test':'اختبار قبول','Upgrade / Modification':'تحديث / تعديل',
+    'Recall / FCA':'استدعاء / إجراء تصحيحي','Incident Investigation':'تحقيق حادثة','Decommission':'إخراج من الخدمة',
+    'Cybersecurity':'الأمن السيبراني','Asset':'جهاز','Assets':'الأجهزة','Equipment Model':'طراز جهاز',
+    'Equipment Models':'طرازات الأجهزة','Facility':'منشأة','Facilities':'المنشآت','Department':'قسم',
+    'Departments':'الأقسام','Customer':'عميل','Customers':'العملاء','Work Order':'أمر عمل',
+    'Work Orders':'أوامر العمل','PM Schedule':'خطة صيانة وقائية','PM Schedules':'خطط الصيانة الوقائية',
+    'Procedure':'إجراء','Procedures':'الإجراءات','Test Run':'جلسة اختبار','Test Runs':'جلسات الاختبار',
+    'Part':'قطعة غيار','Parts':'قطع الغيار','Vendor':'مورد','Vendors':'الموردون','Contract':'عقد',
+    'Contracts':'العقود','User':'مستخدم','Users':'المستخدمون','Team':'فريق','Teams':'الفرق',
+    'Service Request':'طلب خدمة','Service Requests':'طلبات الخدمة','Recall':'استدعاء','Recalls':'الاستدعاءات',
+    'Report':'تقرير','Reports':'التقارير','Documents':'المستندات','Document':'مستند',
+    'Scan Asset':'مسح جهاز','Print labels':'طباعة الملصقات','Generate due PMs':'إنشاء الصيانة المستحقة',
+    'Choose a facility…':'اختر المنشأة…','Choose a department…':'اختر القسم…','Choose a department':'اختر القسم',
+    'New ':'جديد ','Edit ':'تعديل ','Add ':'إضافة ','Select':'اختيار',
+    'WO #':'رقم أمر العمل','Type':'النوع','Asset':'الجهاز','Priority':'الأولوية','Status':'الحالة','Due':'تاريخ الاستحقاق',
+    'My teams\' queue':'قائمة فريقي','All records':'كل السجلات','No matches':'لا توجد نتائج',
+    'Request equipment service':'طلب صيانة جهاز','Save & add asset':'حفظ وإضافة جهاز',
+    'Save to equipment models':'حفظ في طرازات الأجهزة','About Libre':'حول MediCore MEME'
+,
+    "About MediCore MEME": "حول MediCore MEME",
+    "PM Planner": "مخطط الصيانة الوقائية",
+    "Analysis": "التحليلات",
+    "Administration": "الإدارة",
+    "Help": "المساعدة",
+    "My profile": "ملفي الشخصي",
+    "Profile": "الملف الشخصي",
+    "My account": "حسابي",
+    "No matches": "لا توجد نتائج",
+    "Loading…": "جارٍ التحميل…",
+    "No notifications": "لا توجد إشعارات",
+    "No records": "لا توجد سجلات",
+    "Choose…": "اختر…",
+    "Save changes": "حفظ التغييرات",
+    "Mark all read": "تحديد الكل كمقروء",
+    "Mark as read": "تحديد كمقروء",
+    "Work orders": "أوامر العمل",
+    "PM schedules": "خطط الصيانة الوقائية",
+    "Preventive maintenance": "الصيانة الوقائية",
+    "Corrective maintenance": "الصيانة التصحيحية",
+    "Equipment management": "إدارة الأجهزة الطبية",
+    "Settings": "الإعدادات",
+    "Backups": "النسخ الاحتياطي",
+    "Facility name": "اسم المنشأة",
+    "Department name": "اسم القسم",
+    "Location": "الموقع",
+    "Serial number": "الرقم التسلسلي",
+    "Manufacturer": "الشركة المصنعة",
+    "Model": "الطراز",
+    "Category": "الفئة",
+    "Asset ID": "معرّف الجهاز",
+    "Next due": "موعد الاستحقاق القادم",
+    "Last service": "آخر صيانة",
+    "Assigned to": "مسند إلى",
+    "Created at": "تاريخ الإنشاء",
+    "Updated at": "تاريخ التحديث",
+    "Description": "الوصف",
+    "Notes": "ملاحظات",
+    "Attachments": "المرفقات",
+    "Measurements": "القياسات",
+    "Checklist": "قائمة التحقق",
+    "Sign off": "اعتماد",
+    "Technician": "الفني",
+    "Supervisor": "المشرف",
+    "Admin": "مسؤول النظام",
+    "Requester": "مقدم الطلب",
+    "Total": "الإجمالي",
+    "Cost": "التكلفة",
+    "Quantity": "الكمية",
+    "Unit": "الوحدة",
+    "Supplier": "المورّد",
+    "Purchase order": "أمر شراء",
+    "Warranty": "الضمان",
+    "Maintenance history": "سجل الصيانة",
+    "Asset history": "سجل الجهاز",
+    "Create work order": "إنشاء أمر عمل",
+    "New work order": "أمر عمل جديد",
+    "Add asset": "إضافة جهاز",
+    "New asset": "جهاز جديد",
+    "Edit asset": "تعديل الجهاز",
+    "Save work order": "حفظ أمر العمل",
+    "Start work": "بدء العمل",
+    "Complete work": "إكمال العمل",
+    "Close work order": "إغلاق أمر العمل",
+    "Return to service": "إعادة إلى الخدمة",
+    "Out of service": "خارج الخدمة",
+    "Due date": "تاريخ الاستحقاق",
+    "Start date": "تاريخ البدء",
+    "End date": "تاريخ الانتهاء",
+    "Last updated": "آخر تحديث",
+    "All": "الكل",
+    "All statuses": "كل الحالات",
+    "All priorities": "كل الأولويات",
+    "Apply filters": "تطبيق التصفية",
+    "Clear filters": "مسح التصفية",
+    "Reset": "إعادة ضبط",
+    "Print": "طباعة",
+    "Download": "تنزيل",
+    "Upload": "رفع ملف",
+    "Browse": "استعراض",
+    "Select file": "اختيار ملف",
+    "No file selected": "لم يتم اختيار ملف",
+    "Are you sure?": "هل أنت متأكد؟",
+    "Confirm": "تأكيد",
+    "Delete": "حذف",
+    "Archive": "أرشفة",
+    "Yes": "نعم",
+    "No": "لا",
+    "Close": "إغلاق",
+    "Back": "رجوع",
+    "Next": "التالي",
+    "Previous": "السابق",
+    "View details": "عرض التفاصيل",
+    "Open details": "فتح التفاصيل",
+    "More": "المزيد",
+    "Actions": "الإجراءات",
+    "Quick actions": "إجراءات سريعة",
+    "Overview": "نظرة عامة",
+    "Summary": "ملخص",
+    "Details": "التفاصيل",
+    "Today": "اليوم",
+    "This week": "هذا الأسبوع",
+    "This month": "هذا الشهر",
+    "Overdue": "متأخر",
+    "Due today": "مستحق اليوم",
+    "Due soon": "مستحق قريباً",
+    "Never": "أبداً",
+    "Unknown": "غير معروف",
+    "Inactive": "غير نشط",
+    "Enabled": "مفعّل",
+    "Disabled": "معطّل",
+    "Critical": "حرج",
+    "Pending": "قيد الانتظار",
+    "Waiting": "بانتظار",
+    "Draft": "مسودة",
+    "Phone": "الهاتف",
+    "First name": "الاسم الأول",
+    "Last name": "اسم العائلة",
+    "Full name": "الاسم الكامل",
+    "Parts Inventory": "مخزون قطع الغيار",
+    "My teams' queue": "قائمة فريقي",
+    "Actions": "الإجراءات",
+    "New ": "جديد ",
+    "Edit ": "تعديل ",
+    "Add ": "إضافة "
+  }
+};
+UI_TEXT.ar["My Work"] = "مهامي";
+UI_TEXT.ar["My open tasks"] = "مهامي المفتوحة";
+UI_TEXT.ar["Overdue"] = "متأخر";
+UI_TEXT.ar["In progress"] = "قيد التنفيذ";
+UI_TEXT.ar["All tasks"] = "كل المهام";
+UI_TEXT.ar["Team queue"] = "قائمة الفريق";
+UI_TEXT.ar["Overdue · "] = "متأخر · ";
+UI_TEXT.ar["Due today · "] = "مستحق اليوم · ";
+UI_TEXT.ar["Due · "] = "الاستحقاق · ";
+UI_TEXT.ar["Open work order →"] = "فتح أمر العمل ←";
+UI_TEXT.ar["No tasks in this view"] = "لا توجد مهام في هذا العرض";
+UI_TEXT.ar["Assigned work and tasks in your team queue will appear here."] = "ستظهر هنا المهام المسندة إليك والمهام الموجودة في قائمة فريقك.";
+UI_TEXT.ar["Your assigned work orders and team queue"] = "أوامر العمل المسندة إليك وقائمة فريقك";
+UI_TEXT.ar["Scan QR / Barcode"] = "مسح QR / باركود";
+UI_TEXT.ar["Refresh"] = "تحديث";
+UI_TEXT.ar["Filter work orders"] = "تصفية أوامر العمل";
+
+
+UI_TEXT.ar["About MediCore"] = "حول MediCore";
+UI_TEXT.ar["My Work"] = "مهامي";
+UI_TEXT.ar["Your assigned work orders and team queue"] = "أوامر العمل المسندة إليك وقائمة فريقك";
+UI_TEXT.ar["My open tasks"] = "مهامي المفتوحة";
+UI_TEXT.ar["All tasks"] = "كل المهام";
+UI_TEXT.ar["Team queue"] = "قائمة الفريق";
+UI_TEXT.ar["Filter work orders"] = "تصفية أوامر العمل";
+UI_TEXT.ar["No tasks in this view"] = "لا توجد مهام في هذا العرض";
+UI_TEXT.ar["Assigned work and tasks in your team queue will appear here."] = "ستظهر هنا الأعمال المسندة إليك والمهام الموجودة في قائمة فريقك.";
+UI_TEXT.ar["Scan QR / Barcode"] = "مسح QR / الباركود";
+UI_TEXT.ar["Refresh"] = "تحديث";
+UI_TEXT.ar["Open work order →"] = "فتح أمر العمل ←";
+UI_TEXT.ar["Due today · "] = "مستحق اليوم · ";
+UI_TEXT.ar["Overdue · "] = "متأخر · ";
+UI_TEXT.ar["Due · "] = "الاستحقاق · ";
+UI_TEXT.ar["My Work"] = "مهامي";
+UI_TEXT.ar["In progress"] = "قيد التنفيذ";
+UI_TEXT.ar["All"] = "الكل";
+UI_TEXT.ar["Overdue"] = "متأخر";
+
+function currentUiLanguage() {
+  return localStorage.getItem(UI_LANGUAGE_KEY) === 'ar' ? 'ar' : 'en';
+}
+function translateUiText(value) {
+  if (typeof value !== 'string' || currentUiLanguage() !== 'ar') return value;
+  return UI_TEXT.ar[value] ?? value;
+}
+function applyUiLanguage() {
+  const language = currentUiLanguage();
+  document.documentElement.lang = language;
+  document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
+}
+function toggleUiLanguage() {
+  localStorage.setItem(UI_LANGUAGE_KEY, currentUiLanguage() === 'ar' ? 'en' : 'ar');
+  location.reload();
+}
+function languageButton(extraClass = '') {
+  const target = currentUiLanguage() === 'ar' ? 'English' : 'العربية';
+  return h('button', { class: 'btn small language-toggle ' + extraClass, type: 'button',
+    title: currentUiLanguage() === 'ar' ? 'Switch language to English' : 'Switch language to Arabic',
+    onclick: toggleUiLanguage }, target);
+}
+
+
+
 
 class ApiError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 async function api(method, url, body, opts = {}) {
@@ -149,6 +404,7 @@ const go = hash => { location.hash = hash; };
 // Auth screens
 // ======================================================================
 async function boot() {
+  applyUiLanguage();
   try {
     const st = await api('GET', '/api/setup/status');
     if (st.needsSetup) return showSetup(st);
@@ -166,6 +422,7 @@ async function boot() {
 function authShell(title, ...kids) {
   $('#app').replaceChildren(h('div', { class: 'auth' }, h('div', { class: 'card stack' },
     h('div', { class: 'logo' }, h('img', { src: '/medicore-logo.svg', alt: 'MediCore — Innovative Solutions for Better Healthcare' })),
+    h('div', { class: 'auth-tools' }, languageButton()),
     h('h1', { class: 'auth-title' }, title),
     ...kids,
     h('div', { class: 'muted small legal-note' }, 'MediCore is a branded edition based on Libre CMMS. Original Libre CMMS copyright © 2026 CreativeMed LLC. Licensed under AGPL-3.0-or-later.'))));
@@ -310,9 +567,10 @@ async function startApp() {
   for (const e of Object.values(S.meta.entities)) if (e.group) (groups[e.group] = groups[e.group] || []).push(e);
   const order = ['Maintenance', 'Equipment', 'Help Desk', 'Inventory', 'Vendors & Contracts', 'Compliance', 'Knowledge', 'People', 'Organization'];
   const isMgr = ['admin', 'supervisor'].includes(S.user.role);
-  const side = h('nav', { class: 'side' },
+  const side = h('nav', { class: 'side', id: 'main-nav', 'aria-label': 'Main navigation' },
     h('div', { class: 'brand' }, h('img', { src: '/medicore-logo-light.svg', alt: 'MediCore — Innovative Solutions for Better Healthcare' })),
     S.user.role !== 'requester' ? h('a', { href: '#/dashboard' }, 'Dashboard') : null,
+    S.user.role !== 'requester' ? h('a', { href: '#/my-work' }, 'My Work') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/scan' }, 'Scan / Find Asset') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/inventory' }, 'Inventory Mode') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/lookup' }, 'Device Lookup') : null,
@@ -344,12 +602,51 @@ async function startApp() {
     if (r === 'pw') showChangePassword(false);
     if (r === 'out') logout();
   } }, S.user.full_name);
-  const menuBtn = h('button', { class: 'icon-btn menu-btn', onclick: () => side.classList.toggle('open') }, '☰');
-  const top = h('header', { class: 'top' }, menuBtn, h('div', { class: 'search' }, searchBox, results), h('div', { class: 'spacer' }), bell, userBtn);
+  let closeMobileNav = () => {};
+  const menuBtn = h('button', {
+    class: 'icon-btn menu-btn', type: 'button', title: 'Menu',
+    'aria-label': 'Open navigation', 'aria-controls': 'main-nav', 'aria-expanded': 'false',
+    onclick: () => {
+      const open = !side.classList.contains('open');
+      side.classList.toggle('open', open);
+      menuBtn.setAttribute('aria-expanded', String(open));
+      menuBtn.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+      document.body.classList.toggle('nav-open', open);
+    },
+  }, '☰');
+  const scrim = h('button', {
+    class: 'side-scrim', type: 'button', 'aria-label': 'Close navigation',
+    onclick: () => closeMobileNav(),
+  });
+  closeMobileNav = () => {
+    side.classList.remove('open');
+    menuBtn.setAttribute('aria-expanded', 'false');
+    menuBtn.setAttribute('aria-label', 'Open navigation');
+    document.body.classList.remove('nav-open');
+  };
+  const top = h('header', { class: 'top' }, menuBtn, h('div', { class: 'search' }, searchBox, results), h('div', { class: 'spacer' }), languageButton(), bell, userBtn);
   const content = h('main', { class: 'content', id: 'content' });
-  $('#app').replaceChildren(h('div', { class: 'shell' }, side, h('div', { class: 'main' }, top, content)));
-  side.addEventListener('click', e => { if (e.target.tagName === 'A') side.classList.remove('open'); });
-  window.onhashchange = route;
+  const mobileItems = S.user.role === 'requester'
+    ? [
+      { href: '#/list/service_requests', label: 'Requests', icon: '▤' },
+      { href: '#/about', label: 'About', icon: 'ⓘ' },
+    ]
+    : [
+      { href: '#/dashboard', label: 'Home', icon: '⌂' },
+      { href: '#/scan', label: 'Scan', icon: '⌕' },
+      { href: '#/inventory', label: 'Inventory', icon: '▦' },
+      { href: '#/my-work', label: 'My Work', icon: '✓' },
+    ];
+  const mobileNav = h('nav', {
+    class: 'mobile-nav' + (S.user.role === 'requester' ? ' requester' : ''),
+    'aria-label': 'Quick navigation',
+  }, ...mobileItems.map(item => h('a', { href: item.href },
+    h('span', { class: 'mobile-nav-icon', 'aria-hidden': 'true' }, item.icon),
+    h('span', {}, item.label))));
+  $('#app').replaceChildren(h('div', { class: 'shell' }, side, scrim, h('div', { class: 'main' }, top, content, mobileNav)));
+  side.addEventListener('click', e => { if (e.target.closest('a')) closeMobileNav(); });
+  window.onkeydown = e => { if (e.key === 'Escape') closeMobileNav(); };
+  window.onhashchange = () => { closeMobileNav(); route(); };
   pollNotifications(bell);
   setInterval(() => pollNotifications(bell), 60000);
   if (!location.hash || location.hash === '#/') location.hash = S.user.role === 'requester' ? '#/list/service_requests' : '#/dashboard';
@@ -386,11 +683,12 @@ async function route() {
   const [path, query] = location.hash.slice(1).split('?');
   const parts = path.split('/').filter(Boolean);
   const params = Object.fromEntries(new URLSearchParams(query || ''));
-  $$('.side a').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + path || (parts[0] !== 'list' && a.getAttribute('href') === `#/list/${parts[0]}`)));
+  $('.side a, .mobile-nav a').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + path || (parts[0] !== 'list' && a.getAttribute('href') === `#/list/${parts[0]}`)));
   content.replaceChildren(h('div', { class: 'muted' }, 'Loading…'));
   window.scrollTo(0, 0);
   try {
     if (!parts.length || parts[0] === 'dashboard') return await viewDashboard(content);
+    if (parts[0] === 'my-work') return await viewMyWork(content, params);
     if (parts[0] === 'list') return await viewList(content, parts[1], params);
     if (parts[0] === 'reports') return await viewReports(content, parts[1], params);
     if (parts[0] === 'audit') return await viewAudit(content, params);
@@ -461,6 +759,59 @@ async function viewDashboard(el) {
         h('div', {}, d.by_priority.length ? d.by_priority.map(p => h('span', { style: 'margin-right:.75rem' }, pill(p.priority), ' ', p.n)) : h('span', { class: 'muted' }, 'None')),
         h('h3', {}, 'Open work by type'),
         h('div', {}, d.by_type.length ? d.by_type.map(p => h('span', { style: 'margin-right:.75rem' }, h('span', { class: 'pill' }, p.type), ' ', p.n)) : h('span', { class: 'muted' }, 'None')))));
+}
+
+async function viewMyWork(el, params = {}) {
+  const data = await api('GET', '/api/dashboard');
+  const rows = Array.isArray(data.my_work) ? data.my_work : [];
+  const now = today();
+  const state = { filter: params.filter || 'all' };
+  const summary = h('div', { class: 'tech-summary' },
+    h('div', { class: 'tech-stat' }, h('strong', {}, rows.length), h('span', {}, 'My open tasks')),
+    h('div', { class: 'tech-stat danger' }, h('strong', {}, rows.filter(w => w.due_date && w.due_date < now).length), h('span', {}, 'Overdue')),
+    h('div', { class: 'tech-stat' }, h('strong', {}, rows.filter(w => w.status === 'In Progress').length), h('span', {}, 'In progress')));
+  const list = h('div', { class: 'tech-work-list' });
+  const filters = [['all', 'All tasks'], ['overdue', 'Overdue'], ['progress', 'In progress'], ['queued', 'Team queue']];
+  const filterBar = h('div', { class: 'tech-filter-bar', role: 'group', 'aria-label': 'Filter work orders' },
+    filters.map(([key, label]) => h('button', { type: 'button', class: 'btn small' + (state.filter === key ? ' primary' : ''),
+      'aria-pressed': state.filter === key ? 'true' : 'false',
+      onclick: () => { state.filter = key; render(); } }, label)));
+  const render = () => {
+    const visible = rows.filter(w => {
+      if (state.filter === 'overdue') return !!w.due_date && w.due_date < now;
+      if (state.filter === 'progress') return w.status === 'In Progress';
+      if (state.filter === 'queued') return !w.assigned_to && !!w.team;
+      return true;
+    });
+    list.replaceChildren(...(visible.length ? visible.map(w => {
+      const overdue = !!w.due_date && w.due_date < now;
+      const dueToday = w.due_date === now;
+      return h('a', { class: 'tech-work-card', href: '#/work_orders/' + w.id },
+        h('div', { class: 'tech-work-top' },
+          h('strong', {}, w.wo_number || ('WO #' + w.id)),
+          h('span', { class: 'pill ' + (overdue ? 'bad' : w.priority === 'Emergency' || w.priority === 'Urgent' ? 'warn' : '') }, w.priority || 'Normal')),
+        h('div', { class: 'tech-work-asset' }, w.asset || 'Asset details unavailable'),
+        h('div', { class: 'tech-work-meta' },
+          h('span', {}, w.type || 'Work order'),
+          h('span', { class: 'pill' }, w.status || 'Open'),
+          w.due_date ? h('span', { class: overdue ? 'tech-due overdue' : dueToday ? 'tech-due today' : 'tech-due' }, (overdue ? 'Overdue · ' : dueToday ? 'Due today · ' : 'Due · ') + w.due_date) : null),
+        !w.assigned_to && w.team ? h('div', { class: 'small muted' }, 'Team queue: ' + w.team) : null,
+        h('div', { class: 'tech-card-action' }, 'Open work order →'));
+    }) : [h('div', { class: 'card tech-empty' }, h('strong', {}, 'No tasks in this view'), h('p', { class: 'muted' }, 'Assigned work and tasks in your team queue will appear here.'))]));
+    [...filterBar.querySelectorAll('button')].forEach((b, i) => {
+      const active = filters[i][0] === state.filter;
+      b.classList.toggle('primary', active);
+      b.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  };
+  el.replaceChildren(
+    h('div', { class: 'page-head tech-page-head' },
+      h('div', {}, h('h1', {}, 'My Work'), h('div', { class: 'muted' }, 'Your assigned work orders and team queue')),
+      h('div', { class: 'actions' },
+        h('a', { class: 'btn primary', href: '#/scan' }, 'Scan QR / Barcode'),
+        h('button', { class: 'btn', type: 'button', onclick: () => route() }, 'Refresh'))),
+    summary, filterBar, list);
+  render();
 }
 
 // ======================================================================
