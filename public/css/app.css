@@ -1,6 +1,6 @@
 /* Libre CMMS - Copyright (C) 2026 CreativeMed LLC - AGPL-3.0-or-later */
 :root {
-  --brand: #0f5e6e; --brand-2: #137a8e; --brand-ink: #ffffff;
+  --brand: #0c5360; --brand-2: #168a9a; --brand-ink: #ffffff;
   --bg: #f4f6f8; --panel: #ffffff; --ink: #1d2733; --muted: #66727f; --line: #dfe4ea;
   --ok: #1f7a3a; --ok-bg: #e5f4ea; --bad: #b42318; --bad-bg: #fdecea; --warn: #9a5b00; --warn-bg: #fff4e0;
   --info-bg: #e8f2f8; --radius: 8px; --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
@@ -23,9 +23,8 @@ h3 { font-size: 1rem; margin: 1rem 0 .5rem; }
 /* layout */
 .shell { display: grid; grid-template-columns: 236px 1fr; min-height: 100vh; }
 .side { background: #0c3c47; color: #cfe3e8; padding: .75rem 0 2rem; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
-.side .brand { display: flex; align-items: center; gap: .6rem; padding: .25rem 1rem 1rem; color: #fff; font-weight: 700; font-size: 1.15rem; }
-.side .brand img { width: 30px; height: 30px; }
-.side .brand small { display: block; font-weight: 400; font-size: .72rem; color: #9cc3cc; }
+.side .brand { display: block; padding: .7rem .85rem 1.1rem; }
+.side .brand img { display: block; width: 100%; max-width: 210px; height: auto; margin: 0 auto; }
 .side .grp { text-transform: uppercase; font-size: .68rem; letter-spacing: .08em; color: #7fa9b3; padding: .9rem 1rem .3rem; }
 .side a { display: block; color: #d9ebef; padding: .38rem 1rem .38rem 1.2rem; border-left: 3px solid transparent; }
 .side a:hover { background: rgba(255,255,255,.06); text-decoration: none; }
@@ -154,8 +153,12 @@ tr.selected td { background: #eef8fb; }
 /* auth */
 .auth { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1rem; background: linear-gradient(160deg, #0c3c47, #137a8e); }
 .auth .card { width: 100%; max-width: 420px; padding: 1.75rem; }
-.auth .logo { display: flex; align-items: center; gap: .6rem; margin-bottom: 1rem; }
-.auth .logo img { width: 40px; }
+.auth .logo { display: flex; align-items: center; justify-content: center; margin: 0 auto .55rem; width: 100%; }
+.auth .logo img { display: block; width: min(100%, 330px); height: auto; }
+.auth .auth-title { text-align: center; font-size: 1.2rem; margin: 0 0 .8rem; color: #244b55; }
+.auth .legal-note { line-height: 1.5; text-align: center; }
+.portal-brand { display: flex; justify-content: center; margin: 0 auto 1rem; }
+.portal-brand img { display: block; width: min(100%, 360px); height: auto; }
 .stack > * + * { margin-top: .8rem; }
 
 /* test runner */
