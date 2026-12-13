@@ -26,8 +26,8 @@ The public service-request portal reads the same `medicore.ui.language` browser 
 ## Next language work
 
 1. Inventory untranslated strings in high-frequency workflows.
-2. Translate asset lookup, work-order execution, guided tests, PM completion and service requests.
-3. Translate the public requester portal and key validation / server messages.
+2. Translate asset lookup, work-order execution, guided tests and PM completion.
+3. Translate remaining server-generated validation messages and report content used by requesters.
 4. Verify RTL tables, menus, dialogs, charts, mixed identifiers and print layouts on phones and desktop.
 5. Add automated checks for language switching and key translation coverage where practical.
 
