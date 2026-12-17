@@ -42,16 +42,19 @@ Initial deployment should be one independent instance and database per hospital/
 - [x] Confirmed the source repository is readable but not writable by the connected account.
 - [x] Created branch `feature/medicore-ai-manager` from `main`.
 - [x] Added the initial AI architecture, governance, agent specification and handoff documents.
-- [ ] Inspect actual server routes, authorization middleware, DB schema, audit events and automated tests.
+- [x] Inspected package.json: Node.js engine is >=22.13.0, runtime dependencies are empty, and tests run with `node --test`.
+- [x] Inspected server/server.js startup: Node HTTP/HTTPS server, SQLite DB module, auth, CRUD, logic, reports, inventory, device lookup, PM planner, email/report modules; authorization helper `auth.can` is used when building role-filtered metadata.
+- [x] Reviewed docs/API.md as the documented API contract: read surfaces include dashboard, workload, search, entity reads, reports, audit, notifications, PM forecast/plan/progress, asset flags and recall records. This is documentation-level mapping; exact route handlers and authorization behavior still require code inspection.
+- [ ] Inspect exact route handlers, authorization middleware, DB schema, audit events and automated tests.
 - [ ] Run baseline tests and record results.
-- [ ] Map real CMMS services to a minimal read-only AI tool registry.
+- [ ] Verify each candidate read endpoint in the actual server route handlers and map it to a minimal read-only AI tool registry.
 - [ ] Implement the first manager briefing and asset/work-order lookup.
 - [ ] Add grounded document search and report drafting.
 - [ ] Add pending approval workflow for selected draft actions.
 - [ ] Security, tenant-isolation, prompt-injection, Arabic/English and regression testing.
 
 ## Exact next step
-Continue on `feature/medicore-ai-manager`. First inspect the repository tree and the real server/API/auth/database/test modules. Produce a verified integration map before writing runtime AI code. Do not guess route names or database tables from documentation. Run the existing test suite before and after each change.
+Continue on `feature/medicore-ai-manager`. Next inspect the actual server route handlers, auth module, schema, DB and tests (not only API.md). Produce a verified integration map before writing runtime AI code. Do not guess route names or database tables from documentation. Run the existing test suite before and after each change.
 
 ## Session update template
 At the end of each work session update:
