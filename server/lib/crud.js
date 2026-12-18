@@ -456,6 +456,24 @@ function uniqueCheck(ctx, e, merged, id) {
   }
 }
 
+function guardFounderAccountMutation(ctx, ename, id, operation, data = {}) {
+  if (ctx.internal || ename !== 'users') return;
+  const table = ctx.db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'medicore_owner_identity'").get();
+  if (!table) return;
+  const owner = ctx.db.prepare('SELECT user_id FROM medicore_owner_identity WHERE id = 1').get();
+  if (!owner || Number(owner.user_id) !== Number(id)) return;
+  if (operation === 'delete') {
+    throw new HttpError(403, 'The Founder account cannot be deleted. Use a separately reviewed ownership-transfer and recovery procedure.');
+  }
+  if (!ctx.user || Number(ctx.user.id) !== Number(id)) {
+    throw new HttpError(403, 'Only the Founder may update non-security profile details on the Founder account.');
+  }
+  const protectedFields = ['username', 'role', 'active', 'facility_scope_all', 'password_hash'];
+  if (protectedFields.some(field => Object.prototype.hasOwnProperty.call(data, field))) {
+    throw new HttpError(403, 'Founder identity, login name, role and global access cannot be changed through ordinary user management.');
+  }
+}
+
 function create(ctx, ename, input) {
   const e = entity(ename);
   if (!ctx.internal && (e.readonlyApi || !can(ctx.user, e, 'write'))) throw new HttpError(403, 'Not permitted');
@@ -483,6 +501,7 @@ function update(ctx, ename, id, input) {
   const old = getRaw(ctx.db, ename, id);
   if (!old || !dataScope.visible(ctx, e, id)) throw new HttpError(404, 'Not found');
   const data = prepareData(ctx, e, input, false);
+  guardFounderAccountMutation(ctx, ename, id, 'update', data);
   for (const h of hooks.beforeSave[ename] || []) h(ctx, data, old);
   const merged = { ...old, ...data };
   validate(ctx, e, merged);
@@ -509,6 +528,7 @@ function remove(ctx, ename, id) {
   if (!ctx.internal && !can(ctx.user, e, 'delete')) throw new HttpError(403, 'Not permitted');
   const old = getRaw(ctx.db, ename, id);
   if (!old || !dataScope.visible(ctx, e, id)) throw new HttpError(404, 'Not found');
+  guardFounderAccountMutation(ctx, ename, id, 'delete');
   for (const h of hooks.beforeDelete[ename] || []) h(ctx, old);
   // Refuse to orphan records that reference this one.
   for (const other of Object.values(entities)) {
