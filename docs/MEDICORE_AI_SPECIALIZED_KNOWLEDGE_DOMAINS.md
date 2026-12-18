@@ -197,14 +197,15 @@ The current branch contains an initial, deliberately limited vertical slice:
 
 - A version-controlled registry of 18 biomedical/HTM domains with English/Arabic keyword-assisted routing. These are domain categories, not 18 independent trained agents.
 - SQLite tables for facility/department-scoped knowledge-source metadata and extracted text chunks, with source references, revision metadata, page/section anchors and SHA-256 content fingerprints.
-- Source lifecycle controls: quarantined, under review, approved, superseded and rejected. A different authorized reviewer must approve the source; approval requires a permitted-use statement and at least one staged text chunk.
+- Source lifecycle controls: quarantined, under review, approved, superseded and rejected. A different authorized reviewer must approve the source; approval requires verified permitted-use metadata, at least one staged text chunk and a written reviewer rationale.
 - Only the original source submitter may stage extracted text; the independent reviewer cannot modify the submitted chunks before approving them.
 - Manual text-chunk intake through an authenticated API. The current branch does not parse PDF/DOCX files, perform OCR, crawl external websites or refresh sources automatically.
 - Approved-only lexical search across the routed domains. Results include source title, publisher, revision, document reference, page and section citations. Search is not vector/embedding retrieval.
-- Facility and department access filtering, audit events, request-size limits on text intake, and basic rejection of obvious patient-identifier patterns before storing extracted text. This heuristic is not a guarantee of anonymization or a substitute for hospital privacy review.
-- MediCore AI can include approved excerpts in its answer context. External AI remains opt-in per request; the full question and assembled context are checked for common patient identifiers before any external request.
+- A deterministic 36-case routing regression set covers one Arabic and one English routing question for each of the 18 domains. It validates routing coverage only, not the factual accuracy of biomedical answers or the source content.
+- Facility and department access filtering, audit events, request-size limits on text intake, an AI-request rate limit applied before retrieval, and basic rejection of obvious patient-identifier patterns before storing extracted text. This heuristic is not a guarantee of anonymization or a substitute for hospital privacy review.
+- MediCore AI can include approved excerpts in its answer context. External AI remains opt-in per request; the full question and assembled context are checked for common patient identifiers before any external request. Only the excerpt and human-readable citation anchors are shared with the provider; internal document URLs, document references and content hashes remain inside MediCore.
 
 ### Not yet delivered
 
-The branch does not yet include a PDF/DOCX parser, OCR, automatic source discovery/update jobs, semantic vector retrieval, a visual founder review dashboard, autonomous specialist agents, model fine-tuning, or a full 20-question evaluation pack for every domain. These must be built and verified separately before any domain is represented as operational or before the product is used as a regulated technical reference.
+The branch does not yet include a PDF/DOCX parser, OCR, automatic source discovery/update jobs, semantic vector retrieval, a visual founder review dashboard, autonomous specialist agents, model fine-tuning, or the required 20-question factual-answer evaluation pack for every domain. These must be built and verified separately before any domain is represented as operational or before the product is used as a regulated technical reference.
 
