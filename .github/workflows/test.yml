@@ -44,3 +44,35 @@ jobs:
           }
       - name: Run automated tests
         run: node --test
+      - name: Build and inspect Windows release packages
+        shell: pwsh
+        run: |
+          ./scripts/build-release.ps1 -SkipTests
+          Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $archives = @(
+            "dist/libre-$version.zip",
+            "dist/libre-$version-source.zip",
+            "dist/libre-demo-$version.zip"
+          )
+          foreach ($archive in $archives) {
+            if (-not (Test-Path $archive) -or (Get-Item $archive).Length -le 0) {
+              throw "Expected Windows release archive was not created: $archive"
+            }
+            $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $archive))
+            try {
+              $shellLaunchers = @($zip.Entries | Where-Object { $_.FullName -match '(^|/)[^/]+\.sh
+ })
+              if ($shellLaunchers.Count -gt 0) {
+                throw "Windows release contains non-Windows shell launchers: $($shellLaunchers.FullName -join ', ')"
+              }
+              if ($archive -like '*demo*' -and -not ($zip.Entries | Where-Object { $_.FullName.EndsWith('/start-demo.cmd') })) {
+                throw "Demo archive is missing its Windows launcher: $archive"
+              }
+            } finally {
+              $zip.Dispose()
+            }
+          }
+          if (-not (Test-Path 'dist/SHA256SUMS.txt')) {
+            throw 'Release SHA256SUMS.txt was not generated.'
+          }
