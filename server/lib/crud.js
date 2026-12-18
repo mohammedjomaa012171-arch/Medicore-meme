@@ -264,6 +264,10 @@ function validate(ctx, e, merged) {
   if (e.name === 'users' && Number(merged.facility_scope_all) === 1 && merged.role !== 'admin') {
     throw new HttpError(400, 'Global facility access can only be granted to an administrator.');
   }
+  if (e.name === 'users' && Number(merged.facility_scope_all) === 1
+      && !ctx.internal && !dataScope.globalFacilityAdmin(ctx.user)) {
+    throw new HttpError(403, 'Only an existing global administrator can grant global facility access.');
+  }
   if (e.name === 'user_departments') {
     const assignedUser = getRaw(ctx.db, 'users', Number(merged.user_id));
     const department = getRaw(ctx.db, 'departments', Number(merged.department_id));
