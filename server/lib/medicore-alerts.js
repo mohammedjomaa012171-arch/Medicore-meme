@@ -3,6 +3,7 @@
 'use strict';
 
 const { HttpError } = require('./crud');
+const dataScope = require('./data-scope');
 
 const STAFF = ['admin', 'supervisor', 'technician'];
 
@@ -47,6 +48,7 @@ function recommendationFor(alert) {
 
 function list(ctx) {
   requireStaff(ctx);
+  const scoped = dataScope.roundScope(ctx, 'r');
   const rows = ctx.db.prepare(`
     SELECT
       i.id AS round_item_id,
@@ -113,6 +115,7 @@ function list(ctx) {
     LEFT JOIN models m ON m.id = a.model_id
     WHERE i.status <> 'Pending'
       AND (i.status IN ('Needs Attention', 'Out of Service') OR i.action_required = 1)
+      ${scoped ? 'AND ' + scoped.sql : ''}
       AND NOT EXISTS (
         SELECT 1
         FROM biomedical_round_items newer
@@ -133,7 +136,7 @@ function list(ctx) {
       CASE i.status WHEN 'Out of Service' THEN 1 WHEN 'Needs Attention' THEN 2 ELSE 3 END,
       r.round_date DESC, r.id DESC, a.asset_tag
     LIMIT 250
-  `).all();
+  `).all(...(scoped ? scoped.params : []));
 
   return rows.map(row => {
     const alert = { ...row };
