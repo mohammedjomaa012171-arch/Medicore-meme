@@ -303,7 +303,9 @@ Object.assign(UI_TEXT.ar, {
   'AI provider is configured. Each request sends only the selected equipment and maintenance evidence plus your question.': 'تم إعداد مزود الذكاء الاصطناعي. يرسل كل طلب بيانات الجهاز والصيانة المختارة وسؤالك فقط.',
   'AI assistance is not configured. An administrator must set MEDICORE_AI_API_KEY on the Windows server. No external AI request will be made until configured.': 'لم يتم إعداد مساعد الذكاء الاصطناعي. يجب على المسؤول ضبط MEDICORE_AI_API_KEY على خادم Windows. لن يتم إرسال أي طلب خارجي قبل الإعداد.',
   'Do not enter patient names, medical record numbers, clinical notes or other patient-identifiable information. AI advice is not a safety certification or authorization to return equipment to clinical use.': 'لا تدخل أسماء المرضى أو أرقام ملفاتهم أو الملاحظات السريرية أو أي بيانات تكشف هويتهم. توصيات الذكاء الاصطناعي ليست شهادة سلامة ولا تصريحاً بإعادة الجهاز للاستخدام السريري.',
-  'Evidence codes: ': 'رموز الأدلة: '
+  'Evidence codes: ': 'رموز الأدلة: ',
+  'Confirm external AI data sharing before sending.': 'يجب الموافقة على مشاركة البيانات مع مزود الذكاء الاصطناعي الخارجي قبل الإرسال.',
+  'I approve sending this equipment and maintenance context and my question to the configured external AI provider. I confirm that my question contains no patient-identifiable information.': 'أوافق على إرسال بيانات الجهاز والصيانة وسؤالي إلى مزود الذكاء الاصطناعي الخارجي المُعدّ. وأؤكد أن سؤالي لا يحتوي على معلومات تكشف هوية أي مريض.'
 });
 
 UI_TEXT.ar["My open tasks"] = "مهامي المفتوحة";
@@ -3135,7 +3137,9 @@ async function viewMediCoreAiAssistant(el) {
         [item.asset_tag, item.manufacturer, item.model, item.asset_description].filter(Boolean).join(' · '))));
     const question = h('textarea', { rows: 4, maxlength: 1500, placeholder: 'Example: Based on these findings, what inspection checks should a biomedical engineer perform first?' });
     const output = h('div', { class: 'stack' });
+    const consent = h('input', { type: 'checkbox', class: 'check' });
     const askButton = h('button', { class: 'btn primary', disabled: !status.enabled || !items.length, onclick: async () => {
+      if (!consent.checked) { toast('Confirm external AI data sharing before sending.', true); return; }
       if (!asset.value) { toast('Select equipment first.', true); return; }
       if (question.value.trim().length < 8) { toast('Enter a specific engineering question.', true); return; }
       askButton.disabled = true;
@@ -3156,6 +3160,7 @@ async function viewMediCoreAiAssistant(el) {
         askButton.textContent = 'Ask MediCore AI';
       }
     } }, 'Ask MediCore AI');
+    consent.addEventListener('change', () => { askButton.disabled = !status.enabled || !items.length || !consent.checked; });
     const configuration = status.enabled
       ? h('div', { class: 'banner ok' }, 'AI provider is configured. Each request sends only the selected equipment and maintenance evidence plus your question.')
       : h('div', { class: 'banner warn' }, 'AI assistance is not configured. An administrator must set MEDICORE_AI_API_KEY on the Windows server. No external AI request will be made until configured.');
@@ -3171,6 +3176,7 @@ async function viewMediCoreAiAssistant(el) {
         asset,
         h('label', {}, 'Engineering question'),
         question,
+        h('label', { class: 'check-row' }, consent, 'I approve sending this equipment and maintenance context and my question to the configured external AI provider. I confirm that my question contains no patient-identifiable information.'),
         askButton,
         output)
     );
