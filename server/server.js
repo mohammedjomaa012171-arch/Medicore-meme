@@ -12,6 +12,7 @@ const { entities, ROLES } = require('./schema');
 const dbm = require('./db');
 const auth = require('./lib/auth');
 const crud = require('./lib/crud');
+const dataScope = require('./lib/data-scope');
 const logic = require('./lib/logic');
 const reports = require('./lib/reports');
 const inventory = require('./lib/inventory');
@@ -345,6 +346,7 @@ route('GET', '/api/search', (ctx) => {
 route('GET', '/api/lookup/asset', (ctx) => {
   const a = logic.findAssetByText(db, ctx.query.code);
   if (!a) throw new HttpError(404, 'No asset matches that code');
+  crud.get(ctx, 'assets', a.id);
   return { id: a.id };
 });
 
@@ -457,13 +459,17 @@ route('POST', '/api/assets/:id/located', async (ctx, p) => {
   return { row: crud.getRaw(db, 'assets', Number(p.id)) };
 });
 route('POST', '/api/wo/bulk', async (ctx) => logic.bulkWorkOrders(ctx, await jsonBody(ctx.req)));
-route('GET', '/api/workload', (ctx) => { need(ctx.user.role !== 'requester'); return logic.workload(db); });
+route('GET', '/api/workload', (ctx) => { need(ctx.user.role !== 'requester'); return logic.workload(ctx); });
 route('GET', '/api/distinct/:entity/:field', (ctx, p) => {
   const e = entities[p.entity];
   if (!e || !auth.can(ctx.user, e, 'read')) throw new HttpError(404, 'Not found');
   const f = e.columns.find(c => c.name === p.field && ['text', 'select'].includes(c.type));
   if (!f) throw new HttpError(404, 'Not found');
-  return { values: db.prepare(`SELECT DISTINCT "${f.name}" v FROM "${e.name}" WHERE "${f.name}" IS NOT NULL AND "${f.name}" <> '' ORDER BY 1 LIMIT 500`).all().map(r => r.v) };
+  const scoped = dataScope.scopeSql(ctx.user, e);
+  const where = [`"${f.name}" IS NOT NULL`, `"${f.name}" <> ''`];
+  const params = [];
+  if (scoped) { where.push(scoped.sql); params.push(...scoped.params); }
+  return { values: db.prepare(`SELECT DISTINCT "${f.name}" v FROM "${e.name}" WHERE ${where.join(' AND ')} ORDER BY 1 LIMIT 500`).all(...params).map(r => r.v) };
 });
 route('POST', '/api/wo/:id/:action', async (ctx, p) => ({ row: logic.woAction(ctx, Number(p.id), p.action, await jsonBody(ctx.req)) }));
 route('POST', '/api/pm/generate', (ctx) => { need(isManager(ctx.user)); return { created: logic.generatePMs(ctx) }; });
@@ -479,9 +485,9 @@ route('POST', '/api/recalls/:id/match', (ctx, p) => { need(['admin', 'supervisor
 route('POST', '/api/recalls/:id/workorders', (ctx, p) => { need(['admin', 'supervisor', 'technician'].includes(ctx.user.role)); return { created: logic.recallWorkOrders(ctx, Number(p.id)) }; });
 route('POST', '/api/requests/:id/convert', async (ctx, p) => ({ row: logic.convertRequest(ctx, Number(p.id), await jsonBody(ctx.req)) }));
 route('POST', '/api/parts/:id/stock', async (ctx, p) => ({ row: logic.adjustStock(ctx, Number(p.id), await jsonBody(ctx.req)) }));
-route('POST', '/api/po/:id/approve', async (ctx, p) => ({ row: logic.approvePo(ctx, Number(p.id), await jsonBody(ctx.req)) }));
-route('GET', '/api/po/:id/approval', (ctx, p) => { const po = crud.getRaw(db, 'purchase_orders', Number(p.id)); if (!po) throw new HttpError(404, 'PO not found'); return logic.poApproval(db, po); });
-route('POST', '/api/po/:id/receive', (ctx, p) => ({ row: logic.receivePo(ctx, Number(p.id)) }));
+route('POST', '/api/po/:id/approve', async (ctx, p) => { crud.get(ctx, 'purchase_orders', Number(p.id)); return { row: logic.approvePo(ctx, Number(p.id), await jsonBody(ctx.req)) }; });
+route('GET', '/api/po/:id/approval', (ctx, p) => { crud.get(ctx, 'purchase_orders', Number(p.id)); const po = crud.getRaw(db, 'purchase_orders', Number(p.id)); if (!po) throw new HttpError(404, 'PO not found'); return logic.poApproval(db, po); });
+route('POST', '/api/po/:id/receive', (ctx, p) => { crud.get(ctx, 'purchase_orders', Number(p.id)); return { row: logic.receivePo(ctx, Number(p.id)) }; });
 
 // Reports
 route('GET', '/api/reports/:name', (ctx, p) => {
@@ -497,7 +503,7 @@ route('GET', '/api/audit', (ctx) => {
   const q = ctx.query;
   const recordScoped = q.entity && q.entity_id;
   if (recordScoped) crud.get(ctx, q.entity, Number(q.entity_id)); // permission check on the record
-  else need(isManager(ctx.user), 'Supervisor role required');
+  else need(dataScope.globalFacilityAdmin(ctx.user), 'Only a global administrator can view the unfiltered audit trail.');
   const w = []; const p = [];
   if (q.entity) { w.push('entity = ?'); p.push(q.entity); }
   if (q.entity_id) { w.push('entity_id = ?'); p.push(Number(q.entity_id)); }
@@ -549,6 +555,7 @@ route('GET', '/api/files/:id', (ctx, p) => {
 route('DELETE', '/api/files/:id', (ctx, p) => {
   const a = db.prepare('SELECT * FROM attachments WHERE id = ?').get(Number(p.id));
   if (!a) throw new HttpError(404, 'File not found');
+  attachmentPerm(ctx, a.entity, a.entity_id, 'read');
   need(isManager(ctx.user) || a.uploaded_by === ctx.user.username);
   db.prepare('DELETE FROM attachments WHERE id = ?').run(a.id);
   fs.rmSync(path.join(config.uploadDir, a.stored_name), { force: true });
