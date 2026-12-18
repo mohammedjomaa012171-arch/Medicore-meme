@@ -35,12 +35,24 @@ test('AI context includes technical evidence and excludes serial numbers and pat
     completed_work_order_count: 6,
     latest_completed_work_order_type: 'Corrective',
     latest_completed_work_order_at: '2026-12-10T10:00:00.000Z',
+    maintenance_trend: {
+      status: 'Pattern To Review',
+      method: 'Descriptive work-order trend indicators; not a predictive model or failure probability.',
+      recent_90_day_count: 3,
+      preceding_90_day_count: 1,
+      most_repeated_failure_code_365_days: 'Battery',
+      most_repeated_failure_code_count_365_days: 2,
+      signals: [{ code: 'REPEATED_RECORDED_FAILURE_CODE', label: 'Repeated recorded failure code', detail: 'Battery appears on 2 completed corrective work orders in the last 365 days.' }],
+    },
   });
   const serialized = JSON.stringify(context);
   assert.match(serialized, /PM_OVERDUE/);
   assert.match(serialized, /"total_count":8/);
   assert.match(serialized, /"completed_count":6/);
   assert.match(serialized, /"latest_completed_type":"Corrective"/);
+  assert.match(serialized, /REPEATED_RECORDED_FAILURE_CODE/);
+  assert.match(serialized, /"recent_90_day_count":3/);
+  assert.match(serialized, /not a predictive model/);
   assert.doesNotMatch(serialized, /SERIAL-SECRET|Battery alarm observed|Patient monitor/);
   assert.doesNotMatch(serialized, /work_order_number|work_order_id|requested_by|problem/);
   assert.doesNotMatch(serialized, /asset_tag|equipment_description|latest_inspection_findings/);
