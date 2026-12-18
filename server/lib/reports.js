@@ -107,6 +107,8 @@ const REPORTS = {
     title: 'Unable To Locate (UTL) Assets', filters: ['facility_id', 'department_id', 'utl_status', 'source', 'from', 'to'],
     run(db, q, user) {
       const w = []; const p = [];
+      const scoped = entityScope(user, 'utl_events', 'u');
+      if (scoped.sql !== '1 = 1') { w.push(scoped.sql); p.push(...scoped.params); }
       if (q.from) { w.push('substr(u.reported_at,1,10) >= ?'); p.push(q.from); }
       if (q.to) { w.push('substr(u.reported_at,1,10) <= ?'); p.push(q.to); }
       if (q.facility_id) { w.push('u.facility_id = ?'); p.push(Number(q.facility_id)); }
@@ -130,8 +132,10 @@ const REPORTS = {
     title: 'Unable To Locate Metrics by Department', filters: ['facility_id', 'from', 'to'],
     run(db, q) {
       const { from, to } = range(q);
-      const p = []; let fw = '';
-      if (q.facility_id) { fw = 'WHERE d.facility_id = ?'; p.push(Number(q.facility_id)); }
+      const p = []; const scoped = entityScope(user, 'departments', 'd'); const filters = [];
+      if (scoped.sql !== '1 = 1') { filters.push(scoped.sql); p.push(...scoped.params); }
+      if (q.facility_id) { filters.push('d.facility_id = ?'); p.push(Number(q.facility_id)); }
+      const fw = filters.length ? 'WHERE ' + filters.join(' AND ') : '';
       const rows = db.prepare(`SELECT f.name facility, d.name department, d.cost_center,
           (SELECT COUNT(*) FROM assets a WHERE a.department_id = d.id AND a.status NOT IN ('Retired','Disposed')) assets,
           (SELECT COUNT(*) FROM assets a WHERE a.department_id = d.id AND a.utl_since IS NOT NULL AND a.status NOT IN ('Retired','Disposed')) utl_now,
@@ -151,6 +155,8 @@ const REPORTS = {
     title: 'Inventory Red & Yellow Flags', filters: ['inventory_id', 'facility_id', 'department_id', 'flag', 'from', 'to'],
     run(db, q) {
       const w = ["i.status = 'Completed'"]; const p = [];
+      const scoped = entityScope(user, 'inventories', 'i');
+      if (scoped.sql !== '1 = 1') { w.push(scoped.sql); p.push(...scoped.params); }
       if (q.inventory_id) { w.push('i.id = ?'); p.push(Number(q.inventory_id)); } else {
         const { from, to } = range(q);
         w.push('substr(i.completed_at,1,10) BETWEEN ? AND ?'); p.push(from, to);
@@ -190,8 +196,11 @@ const REPORTS = {
     title: 'PM Compliance by Department', filters: ['facility_id', 'from', 'to'],
     run(db, q) {
       const { from, to } = range(q);
-      const p = [from, to]; let fw = '';
-      if (q.facility_id) { fw = 'AND a.facility_id = ?'; p.push(Number(q.facility_id)); }
+      const p = [from, to]; const filters = [];
+      const scoped = entityScope(user, 'work_orders', 'w');
+      if (scoped.sql !== '1 = 1') { filters.push(scoped.sql); p.push(...scoped.params); }
+      if (q.facility_id) { filters.push('a.facility_id = ?'); p.push(Number(q.facility_id)); }
+      const fw = filters.length ? 'AND ' + filters.join(' AND ') : '';
       const rows = db.prepare(`SELECT COALESCE(f.name,'(none)') facility, COALESCE(d.name,'(none)') department, COUNT(*) scheduled,
           SUM(CASE WHEN w.status IN ${DONE} THEN 1 ELSE 0 END) completed,
           SUM(CASE WHEN w.status IN ${DONE} AND substr(w.completed_at,1,10) <= date(w.due_date, '+' || COALESCE(s.grace_days,30) || ' days') THEN 1 ELSE 0 END) on_time,
