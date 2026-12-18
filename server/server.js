@@ -129,6 +129,9 @@ function meta(user) {
     labels: {
       code: dbm.getSetting(db, 'label_code', 'qr'), qr_content: dbm.getSetting(db, 'label_qr_content', 'url'),
       size: dbm.getSetting(db, 'label_size', 'standard'), public_url: dbm.getSetting(db, 'public_url', ''),
+      material: dbm.getSetting(db, 'label_material', 'PET polyester'), adhesive: dbm.getSetting(db, 'label_adhesive', 'Permanent acrylic'),
+      ribbon: dbm.getSetting(db, 'label_ribbon', 'Resin thermal-transfer'), laminate: dbm.getSetting(db, 'label_laminate', '1') === '1',
+      print_station: dbm.getSetting(db, 'print_station_name', 'Hospital Biomedical Print Station'), print_station_location: dbm.getSetting(db, 'print_station_location', 'Biomedical Engineering Department'),
     },
     reports: Object.entries(reports.REPORTS).map(([k, r]) => ({ key: k, title: r.title, filters: r.filters })),
   };
@@ -542,8 +545,83 @@ route('POST', '/api/notifications/read', (ctx) => {
   return { ok: true };
 });
 
+// Hospital QR label requests and shared print-station workflow.
+route('GET', '/api/label-requests', (ctx) => {
+  const where = ctx.user.role === 'requester' ? 'WHERE r.requested_by_id = ?' : '';
+  const args = ctx.user.role === 'requester' ? [ctx.user.id] : [];
+  const rows = db.prepare(`SELECT r.*, a.asset_tag, a.description AS asset_description,
+    d.name AS current_department
+    FROM label_print_requests r
+    JOIN assets a ON a.id = r.asset_id
+    LEFT JOIN departments d ON d.id = a.department_id
+    ${where}
+    ORDER BY CASE r.status WHEN 'Pending' THEN 0 WHEN 'Approved' THEN 1 WHEN 'Printing' THEN 2 ELSE 3 END, r.created_at DESC
+    LIMIT 500`).all(...args);
+  return { rows, station: { name: dbm.getSetting(db, 'print_station_name', 'Hospital Biomedical Print Station'),
+    location: dbm.getSetting(db, 'print_station_location', 'Biomedical Engineering Department') } };
+});
+route('POST', '/api/label-requests', async (ctx) => {
+  need(['admin', 'supervisor', 'technician'].includes(ctx.user.role), 'Only hospital equipment staff can request asset labels');
+  const b = await jsonBody(ctx.req);
+  const ids = [...new Set((Array.isArray(b.asset_ids) ? b.asset_ids : []).map(Number).filter(Number.isSafeInteger))];
+  if (!ids.length || ids.length > 200) throw new HttpError(400, 'Select between 1 and 200 equipment records');
+  const quantity = Number(b.quantity || 1);
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) throw new HttpError(400, 'Quantity must be between 1 and 100');
+  const priority = ['Normal', 'High', 'Urgent'].includes(b.priority) ? b.priority : 'Normal';
+  const code = ['qr', 'barcode', 'both'].includes(b.code_type) ? b.code_type : dbm.getSetting(db, 'label_code', 'qr');
+  const qrContent = ['url', 'tag'].includes(b.qr_content) ? b.qr_content : dbm.getSetting(db, 'label_qr_content', 'url');
+  const size = ['small', 'standard', 'large', 'sheet'].includes(b.label_size) ? b.label_size : dbm.getSetting(db, 'label_size', 'standard');
+  const now = new Date().toISOString();
+  const requesterName = String(ctx.user.full_name || ctx.user.username).slice(0, 160);
+  const created = dbm.tx(db, () => ids.map(assetId => {
+    const asset = crud.get(ctx, 'assets', assetId);
+    const dept = asset.department_id ? db.prepare('SELECT name FROM departments WHERE id=?').get(asset.department_id) : null;
+    const result = db.prepare(`INSERT INTO label_print_requests
+      (asset_id, requested_by_id, requested_by_name, department, quantity, priority, code_type, qr_content, label_size,
+       label_material, adhesive_type, ribbon_type, protective_laminate, print_station, notes, created_at, updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+        assetId, ctx.user.id, requesterName, dept?.name || '', quantity, priority, code, qrContent, size,
+        dbm.getSetting(db, 'label_material', 'PET polyester'), dbm.getSetting(db, 'label_adhesive', 'Permanent acrylic'),
+        dbm.getSetting(db, 'label_ribbon', 'Resin thermal-transfer'), dbm.getSetting(db, 'label_laminate', '1') === '1' ? 1 : 0,
+        dbm.getSetting(db, 'print_station_name', 'Hospital Biomedical Print Station'),
+        String(b.notes || '').slice(0, 1000), now, now);
+    const id = Number(result.lastInsertRowid);
+    crud.audit(ctx, 'label-print-request', 'assets', assetId, `QR label print request #${id}: ${quantity} label(s)`);
+    return { id, asset_id: assetId, asset_tag: asset.asset_tag, status: 'Pending' };
+  }));
+  return { rows: created };
+});
+route('POST', '/api/label-requests/:id/:action', async (ctx, p) => {
+  const id = Number(p.id), action = p.action;
+  const row = db.prepare('SELECT * FROM label_print_requests WHERE id=?').get(id);
+  if (!row) throw new HttpError(404, 'Print request not found');
+  const now = new Date().toISOString();
+  if (action === 'approve' || action === 'reject') {
+    need(['admin', 'supervisor'].includes(ctx.user.role), 'Supervisor approval is required');
+    if (row.status !== 'Pending') throw new HttpError(409, 'Only pending requests can be approved or rejected');
+    db.prepare('UPDATE label_print_requests SET status=?, approved_by_id=?, approved_by_name=?, updated_at=? WHERE id=?')
+      .run(action === 'approve' ? 'Approved' : 'Rejected', ctx.user.id, ctx.user.full_name || ctx.user.username, now, id);
+  } else if (action === 'start') {
+    need(['admin', 'supervisor', 'technician'].includes(ctx.user.role));
+    if (row.status !== 'Approved') throw new HttpError(409, 'Request must be approved before printing');
+    db.prepare("UPDATE label_print_requests SET status='Printing', updated_at=? WHERE id=?").run(now, id);
+  } else if (action === 'printed') {
+    need(['admin', 'supervisor', 'technician'].includes(ctx.user.role));
+    if (row.status !== 'Printing') throw new HttpError(409, 'Start printing before confirming completion');
+    db.prepare("UPDATE label_print_requests SET status='Printed', printed_by_id=?, printed_by_name=?, print_count=print_count+1, printed_at=?, updated_at=? WHERE id=?")
+      .run(ctx.user.id, ctx.user.full_name || ctx.user.username, now, now, id);
+  } else if (action === 'reprint') {
+    need(['admin', 'supervisor'].includes(ctx.user.role), 'Supervisor approval is required for reprints');
+    if (row.status !== 'Printed') throw new HttpError(409, 'Only completed print requests can be reprinted');
+    db.prepare("UPDATE label_print_requests SET status='Approved', approved_by_id=?, approved_by_name=?, updated_at=? WHERE id=?")
+      .run(ctx.user.id, ctx.user.full_name || ctx.user.username, now, id);
+  } else throw new HttpError(400, 'Unknown print action');
+  crud.audit(ctx, `label-print-${action}`, 'assets', row.asset_id, `Label print request #${id} ${action}`);
+  return { ok: true, id, action };
+});
+
 // Administration
-const SETTING_KEYS = ['org_name', 'portal_enabled', 'portal_message', 'sla_emergency_hours', 'sla_urgent_hours', 'sla_high_hours', 'public_url', 'label_code', 'label_qr_content', 'label_size', 'device_lookup_online',
+const SETTING_KEYS = ['org_name', 'portal_enabled', 'portal_message', 'sla_emergency_hours', 'sla_urgent_hours', 'sla_high_hours', 'public_url', 'label_code', 'label_qr_content', 'label_size', 'label_material', 'label_adhesive', 'label_ribbon', 'label_laminate', 'print_station_name', 'print_station_location', 'device_lookup_online',
   'smtp_host', 'smtp_port', 'smtp_security', 'smtp_user', 'smtp_from', 'smtp_from_name', 'smtp_reply_to', 'smtp_allow_self_signed',
   'email_utl_subject', 'email_utl_body', 'email_pm_subject', 'email_pm_body', 'pm_progress_auto', 'pm_progress_day', 'password_reset_enabled', 'po_approval_limit'];
 route('GET', '/api/settings', (ctx) => {
