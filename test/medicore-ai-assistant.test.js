@@ -31,10 +31,18 @@ test('AI context includes technical evidence and excludes serial numbers and pat
     latest_round_status: 'Needs Attention',
     latest_round_findings: 'Battery alarm observed.',
     latest_round_date: '2026-12-17',
+    work_order_history_count: 8,
+    completed_work_order_count: 6,
+    latest_completed_work_order_type: 'Corrective',
+    latest_completed_work_order_at: '2026-12-10T10:00:00.000Z',
   });
   const serialized = JSON.stringify(context);
   assert.match(serialized, /PM_OVERDUE/);
+  assert.match(serialized, /"total_count":8/);
+  assert.match(serialized, /"completed_count":6/);
+  assert.match(serialized, /"latest_completed_type":"Corrective"/);
   assert.doesNotMatch(serialized, /SERIAL-SECRET|Battery alarm observed|Patient monitor/);
+  assert.doesNotMatch(serialized, /work_order_number|work_order_id|requested_by|problem/);
   assert.doesNotMatch(serialized, /asset_tag|equipment_description|latest_inspection_findings/);
   assert.doesNotMatch(serialized, /patient_name|medical_record_number|clinical_notes/i);
 });
