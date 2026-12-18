@@ -411,7 +411,8 @@ function list(ctx, query = {}) {
       monitor: evaluated.filter(x => x.review_priority === 'Monitor').length,
       routine: evaluated.filter(x => x.review_priority === 'Routine').length,
     },
-    failure_patterns: failurePatterns,\n    items: evaluated,
+    failure_patterns: failurePatterns,
+    items: evaluated,
   };
 }
 
