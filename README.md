@@ -39,6 +39,7 @@ On Windows you can double-click `start-libre.cmd`. To install as a service, see 
 | [docs/MEDICORE-BRANDING.md](docs/MEDICORE-BRANDING.md) | MediCore identity and upstream attribution |
 | [docs/MEDICORE-MOBILE-UX.md](docs/MEDICORE-MOBILE-UX.md) | Mobile navigation and responsive behavior |
 | [docs/MEDICORE-PWA-INSTALLATION.md](docs/MEDICORE-PWA-INSTALLATION.md) | Install MediCore on Android and iPhone |
+| [docs/MEDICORE-HOSPITAL-QR-LABELS.md](docs/MEDICORE-HOSPITAL-QR-LABELS.md) | QR label requests, approval, Windows print station and durable hospital label stock |
 | [docs/MEDICORE_PRODUCT_VISION.md](docs/MEDICORE_PRODUCT_VISION.md) | MediCore product scope and design principles |
 | [docs/MEDICORE_IMPLEMENTATION_ROADMAP.md](docs/MEDICORE_IMPLEMENTATION_ROADMAP.md) | Phased delivery plan and current progress |
 | [docs/MEDICORE-LANGUAGE-SUPPORT.md](docs/MEDICORE-LANGUAGE-SUPPORT.md) | Arabic/English support and known translation gaps |
