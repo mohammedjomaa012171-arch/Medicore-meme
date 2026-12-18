@@ -25,8 +25,9 @@ function assetSet(user) {
   const departments = departmentSet(user);
   return {
     sql: `SELECT a.id FROM assets a
-      WHERE a.facility_id = ? AND a.department_id IN (${departments.sql})`,
-    params: [Number(user.facility_id), ...departments.params],
+      WHERE a.facility_id = ?
+        AND (a.department_id IN (${departments.sql}) OR a.current_department_id IN (${departments.sql}))`,
+    params: [Number(user.facility_id), ...departments.params, ...departments.params],
   };
 }
 
@@ -79,7 +80,7 @@ function scopeSql(user, entity) {
         ? { sql: `id IN (${departments.sql})`, params: departments.params }
         : { sql: 'facility_id = ?', params: [facilityId] };
     case 'assets':
-      return { sql: `facility_id = ? AND department_id IN (${departments.sql})`, params: [facilityId, ...departments.params] };
+      return { sql: `id IN (${assets.sql})`, params: assets.params };
     case 'users':
       return { sql: '(facility_id = ? OR id = ?)', params: [facilityId, Number(user.id)] };
     case 'teams':
