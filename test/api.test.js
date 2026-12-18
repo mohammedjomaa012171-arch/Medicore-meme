@@ -84,16 +84,44 @@ test('Libre end-to-end', async (t) => {
     });
     assert.equal(away.status, 200, JSON.stringify(away.data));
     assert.equal(away.data.founder_away, true);
+    assert.equal(away.data.autonomous_execution_available, false);
+
+    const unsafeProfile = await api('POST', '/api/medicore/governance/control', {
+      action: 'set_permission_profile',
+      permission_profile: { allowed_autonomous_actions: ['monitor', 'export_all_data', 'run_shell'] },
+    });
+    assert.equal(unsafeProfile.status, 400);
+
     const autonomous = await api('POST', '/api/medicore/governance/control', {
       action: 'set_mode', mode: 'founder_autonomous',
     });
-    assert.equal(autonomous.status, 200, JSON.stringify(autonomous.data));
-    assert.equal(autonomous.data.mode, 'founder_autonomous');
+    assert.equal(autonomous.status, 409);
+    assert.match(autonomous.data.error, /task executor/i);
+    assert.equal((await api('GET', '/api/medicore/governance/status')).data.mode, 'assistant');
+
+    const sampleAsset = (await api('GET', '/api/e/assets?q=RGH-00001')).data.rows[0];
+    const pause = await api('POST', '/api/medicore/governance/control', { action: 'pause' });
+    assert.equal(pause.status, 200);
+    assert.equal((await api('POST', '/api/medicore/ai/ask', {
+      asset_id: sampleAsset.id, question: 'What should I inspect first?',
+    })).status, 503);
+    assert.equal((await api('POST', '/api/medicore/ai/design', {
+      brief: 'Design an auditable equipment workflow.',
+    })).status, 503);
+    assert.equal((await api('POST', '/api/medicore/ai/test', { provider: 'ollama' })).status, 503);
+    const resume = await api('POST', '/api/medicore/governance/control', { action: 'resume' });
+    assert.equal(resume.status, 200);
+
     const returned = await api('POST', '/api/medicore/governance/control', { action: 'take_back_control' });
     assert.equal(returned.status, 200, JSON.stringify(returned.data));
     assert.equal(returned.data.founder_away, false);
     assert.equal(returned.data.mode, 'assistant');
     assert.equal(returned.data.paused, true);
+    assert.equal((await api('POST', '/api/medicore/ai/design', {
+      brief: 'Design an auditable equipment workflow.',
+    })).status, 503);
+    const afterReturnResume = await api('POST', '/api/medicore/governance/control', { action: 'resume' });
+    assert.equal(afterReturnResume.status, 200);
   });
 
 
