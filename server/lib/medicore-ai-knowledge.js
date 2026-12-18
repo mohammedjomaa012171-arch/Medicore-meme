@@ -261,18 +261,29 @@ function findDeviceKnowledge(equipment = {}) {
       return category === term || category.includes(term) || term.includes(category);
     })
   );
-  if (!match) return null;
+  const reference = match
+    ? REFERENCE.find(item => item.type === match.type)
+    : REFERENCE.find(item => {
+      const type = normalize(item.type);
+      return category === type || category.includes(type)
+        || (item.kw || []).some(keyword => {
+          const term = normalize(keyword);
+          return category === term || category.includes(term);
+        });
+    });
+  if (!match && !reference) return null;
 
-  const reference = REFERENCE.find(item => item.type === match.type);
+  const type = match ? match.type : reference.type;
   return {
     version: VERSION,
-    type: match.type,
-    purpose_ar: match.purpose_ar,
-    purpose_en: match.purpose_en,
-    checks_ar: match.checks_ar,
-    checks_en: match.checks_en,
-    caution_ar: match.caution_ar,
-    caution_en: match.caution_en,
+    type,
+    detail_level: match ? 'curated' : 'reference-only',
+    purpose_ar: match ? match.purpose_ar : 'مرجع عام لفئة ' + type + '. راجع دليل الطراز والغرض التشغيلي المحدد قبل اتخاذ أي إجراء.',
+    purpose_en: match ? match.purpose_en : 'General reference for ' + type + '. Verify the exact model manual and intended function before taking action.',
+    checks_ar: match ? match.checks_ar : ['فحوص مرجعية شائعة: ' + reference.tests, 'تحقق من خطوات الفحص وحدود القبول في دليل الشركة المصنعة والإجراء المعتمد.'],
+    checks_en: match ? match.checks_en : ['Common reference checks: ' + reference.tests, 'Verify inspection steps and acceptance limits in the OEM manual and approved procedure.'],
+    caution_ar: match ? match.caution_ar : 'هذه معلومات تصنيفية عامة وليست إجراء صيانة أو حدود قبول. يجب التحقق من دليل الشركة المصنعة والطراز.',
+    caution_en: match ? match.caution_en : 'This is general classification guidance, not a maintenance procedure or acceptance limit. Verify the manufacturer and model documentation.',
     typical_tests_from_reference: reference ? reference.tests : null,
     typical_pm_interval_months: reference ? reference.pm : null,
     expected_life_years_reference: reference ? reference.life : null,
@@ -281,4 +292,4 @@ function findDeviceKnowledge(equipment = {}) {
   };
 }
 
-module.exports = { VERSION, KNOWLEDGE, findDeviceKnowledge, normalize };
+module.exports = { VERSION, KNOWLEDGE, REFERENCE_TYPE_COUNT: REFERENCE.length, findDeviceKnowledge, normalize };
