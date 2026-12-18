@@ -2806,7 +2806,7 @@ async function viewLabels(el, params) {
             toast(`Submitted ${result.rows.length} print request(s) to the hospital station`);
             location.hash = '#/labels?station=1';
           } catch (e) { fail(e); }
-        } }, 'Submit print request') : h('div', { class: 'banner warn no-print' }, 'Only biomedical engineering staff can submit label requests.')),
+        } }, 'Submit print request')) : h('div', { class: 'banner warn no-print' }, 'Only biomedical engineering staff can submit label requests.')),
     h('div', { class: 'card toolbar no-print', style: 'align-items:flex-end' },
       h('div', {}, h('label', { class: 'small muted' }, 'Code type'), sel('code', { qr: 'QR code', barcode: 'Barcode (Code 128)', both: 'QR code + barcode' })),
       h('div', {}, h('label', { class: 'small muted' }, 'QR code contains'), sel('qr_content', { url: 'Service request link (any phone camera)', tag: 'Asset tag only' })),
