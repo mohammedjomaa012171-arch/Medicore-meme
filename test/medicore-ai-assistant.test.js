@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const ai = require('../server/lib/medicore-ai-assistant');
+const { analyzeMaintenanceTrend } = require('../server/lib/medicore-engineering-review');
 
 test('MediCore AI question validation rejects empty and oversized prompts', () => {
   assert.throws(() => ai.validateQuestion('short'), { status: 400 });
@@ -149,4 +150,58 @@ test('AI assistance writes a non-sensitive audit event without storing the promp
     if (previousOpenAiKey === undefined) delete process.env.OPENAI_API_KEY;
     else process.env.OPENAI_API_KEY = previousOpenAiKey;
   }
+});
+
+test('maintenance trend reports insufficient history without enough completed corrective work', () => {
+  const result = analyzeMaintenanceTrend({
+    completed_corrective_wo_180_days: 1,
+    corrective_wo_last_90_days: 1,
+    corrective_wo_previous_90_days: 0,
+  });
+  assert.equal(result.status, 'Insufficient History');
+  assert.deepEqual(result.signals, []);
+  assert.match(result.method, /not a predictive model/);
+});
+
+test('maintenance trend identifies a repeated recorded failure code', () => {
+  const result = analyzeMaintenanceTrend({
+    completed_corrective_wo_180_days: 3,
+    corrective_wo_last_90_days: 1,
+    corrective_wo_previous_90_days: 1,
+    top_failure_code_365_days: 'Battery',
+    top_failure_code_count_365_days: 2,
+  });
+  assert.equal(result.status, 'Pattern To Review');
+  assert.equal(result.signals[0].code, 'REPEATED_RECORDED_FAILURE_CODE');
+  assert.match(result.signals[0].detail, /Battery.*2 completed corrective work orders/);
+});
+
+test('maintenance trend compares consecutive 90-day periods descriptively', () => {
+  const result = analyzeMaintenanceTrend({
+    completed_corrective_wo_180_days: 5,
+    corrective_wo_last_90_days: 4,
+    corrective_wo_previous_90_days: 1,
+  });
+  assert.equal(result.status, 'Pattern To Review');
+  assert.equal(result.signals[0].code, 'RECENT_CORRECTIVE_ACTIVITY_INCREASE');
+  assert.match(result.signals[0].detail, /4.*versus 1/);
+  assert.doesNotMatch(JSON.stringify(result), /failure probability|predicted failure date/i);
+});
+
+test('maintenance trend does not flag stable or lower recent counts', () => {
+  const result = analyzeMaintenanceTrend({
+    completed_corrective_wo_180_days: 4,
+    corrective_wo_last_90_days: 2,
+    corrective_wo_previous_90_days: 2,
+    top_failure_code_count_365_days: 1,
+  });
+  assert.equal(result.status, 'No Clear Increase Detected');
+  assert.deepEqual(result.signals, []);
+});
+
+test('maintenance trend safely handles missing or malformed counts', () => {
+  const result = analyzeMaintenanceTrend({ corrective_wo_last_90_days: -3, top_failure_code_count_365_days: 'invalid' });
+  assert.equal(result.status, 'Insufficient History');
+  assert.equal(result.recent_90_day_count, 0);
+  assert.equal(result.most_repeated_failure_code_count_365_days, 0);
 });
