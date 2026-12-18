@@ -104,3 +104,50 @@ test('retrieval never returns another facility knowledge, including for identica
   assert.doesNotMatch(JSON.stringify(resultA), /Facility B|SCP-B-PM/);
   assert.doesNotMatch(JSON.stringify(resultB), /Facility A|SCP-A-PM/);
 });
+
+
+test('department-scoped knowledge is hidden from technicians assigned to other departments', () => {
+  const facility = addFacility('Department Scope Hospital', 'DPT-SCOPE');
+  const deptA = Number(db.prepare('INSERT INTO departments (name, facility_id, cost_center) VALUES (?, ?, ?)')
+    .run('ICU', facility, 'DPT-ICU').lastInsertRowid);
+  const deptB = Number(db.prepare('INSERT INTO departments (name, facility_id, cost_center) VALUES (?, ?, ?)')
+    .run('Emergency', facility, 'DPT-ER').lastInsertRowid);
+  const techAId = addUser('department-tech-a', 'technician', facility);
+  const techBId = addUser('department-tech-b', 'technician', facility);
+  const supervisorId = addUser('department-supervisor', 'supervisor', facility);
+  db.prepare('INSERT INTO user_departments (user_id, department_id, active) VALUES (?, ?, 1)')
+    .run(techAId, deptA);
+  db.prepare('INSERT INTO user_departments (user_id, department_id, active) VALUES (?, ?, 1)')
+    .run(techBId, deptB);
+
+  const techA = context(techAId, 'technician', facility);
+  const techB = context(techBId, 'technician', facility);
+  const supervisor = context(supervisorId, 'supervisor', facility);
+  const source = knowledge.submit(techA, {
+    facility_id: facility,
+    department_id: deptA,
+    domain_id: 'KD-04',
+    title: 'ICU ventilator preventive maintenance procedure',
+    source_type: 'hospital_procedure',
+    publisher: 'Hospital Biomedical Engineering',
+    document_ref: 'ICU-VENT-PM-01',
+    licence_status: 'internal_authorized',
+    permitted_use: 'Internal ICU engineering reference',
+  });
+  knowledge.ingestChunks(techA, source.id, {
+    chunks: [{
+      heading: 'ICU ventilator preventive maintenance',
+      content: 'Preventive maintenance for ICU ventilators requires the approved inspection sequence, recorded findings and documented review of the current service procedure.',
+      page_ref: 'Page 5',
+      section_ref: 'Section 2',
+    }],
+  });
+  knowledge.review(supervisor, source.id, { action: 'start_review', note: 'ICU procedure reviewed.' });
+  knowledge.review(supervisor, source.id, { action: 'approve', note: 'ICU source and usage verified.' });
+
+  const question = 'How do I perform preventive maintenance on a ventilator?';
+  assert.equal(knowledge.retrieve(techA, question).results.length, 1);
+  assert.equal(knowledge.retrieve(techB, question).results.length, 0);
+  assert.equal(knowledge.list(techA, {}).count, 1);
+  assert.equal(knowledge.list(techB, {}).count, 0);
+});
