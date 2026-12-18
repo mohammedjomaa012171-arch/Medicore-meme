@@ -5,6 +5,7 @@
 const https = require('node:https');
 const crud = require('./crud');
 const { HttpError } = crud;
+const aiKnowledge = require('./medicore-ai-knowledge');
 
 const STAFF = ['admin', 'supervisor', 'technician'];
 const buckets = new Map();
@@ -25,6 +26,9 @@ function status(ctx) {
     provider: externalConfigured ? 'OpenAI API (optional)' : 'MediCore built-in offline rules',
     model: externalConfigured ? (process.env.MEDICORE_AI_MODEL || 'gpt-4.1-mini') : 'MediCore Offline Rules v1',
     external_provider_configured: externalConfigured,
+    knowledge_version: aiKnowledge.VERSION,
+    curated_device_types: aiKnowledge.KNOWLEDGE.length,
+    learning_policy: 'External knowledge is staged for review; automatic publication is disabled.',
     external_consent_required: true,
     privacy: externalConfigured
       ? 'Offline guidance is always available. Equipment context and the question leave this server only when the user explicitly selects external AI for that request.'
@@ -64,6 +68,7 @@ function buildEquipmentContext(item) {
       model: item.model || null,
       criticality: item.asset_criticality || null,
       registered_service_status: item.asset_status || null,
+      reference_knowledge: aiKnowledge.findDeviceKnowledge({ device_category: item.device_category }),
     },
     engineering_review: {
       priority_band: item.review_priority,
@@ -131,6 +136,10 @@ function askProvider(question, equipmentContext) {
           'Never claim a fault is confirmed unless the supplied evidence explicitly confirms it.',
           'If evidence is missing or conflicting, say so and request qualified human verification.',
           'Do not create, close, or modify work orders, inventory, asset status, or maintenance schedules.',
+          'When the user writes Arabic, answer in clear, professional Modern Standard Arabic, with short direct sentences; avoid dialect, awkward literal translation and unexplained English phrases.',
+          'Explain an English technical term or acronym in Arabic the first time it appears, then retain the standard acronym in parentheses when useful.',
+          'Use any reference_knowledge only as general engineering background. Mark it as general guidance, never as an OEM instruction, approved procedure, acceptance limit or validated PM interval.',
+          'Do not claim to learn, remember or update trusted knowledge from this conversation. New external information must be source-checked and approved by an authorized human before publication.',
           'Answer in the same language as the user question. Be concise and cite the evidence codes or findings used.',
           'Do not ask for or process patient-identifiable information.',
         ].join(' '),
@@ -213,6 +222,27 @@ function offlineAnswer(question, context) {
     '- ' + [item.finding || item.code, item.detail].filter(Boolean).join(': ')
   );
   const actionLines = actions.map(item => '- ' + item);
+  const reference = equipment.reference_knowledge || null;
+  const referenceArabic = reference ? [
+    '',
+    'معرفة هندسية مرجعية عامة — الإصدار ' + reference.version + ':',
+    'الغرض من الجهاز: ' + reference.purpose_ar,
+    'فحوص هندسية عامة مقترحة:',
+    ...(reference.checks_ar || []).map(x => '- ' + x),
+    reference.typical_tests_from_reference ? 'اختبارات مرجعية شائعة: ' + reference.typical_tests_from_reference : null,
+    reference.typical_pm_interval_months ? 'فترة صيانة مرجعية عامة: ' + reference.typical_pm_interval_months + ' شهر؛ ليست متطلباً من الشركة المصنعة ويجب التحقق منها.' : null,
+    'تنبيه: ' + reference.caution_ar,
+  ].filter(Boolean) : [];
+  const referenceEnglish = reference ? [
+    '',
+    'General engineering reference — version ' + reference.version + ':',
+    'Device purpose: ' + reference.purpose_en,
+    'General engineering checks:',
+    ...(reference.checks_en || []).map(x => '- ' + x),
+    reference.typical_tests_from_reference ? 'Common reference tests: ' + reference.typical_tests_from_reference : null,
+    reference.typical_pm_interval_months ? 'Typical reference PM interval: ' + reference.typical_pm_interval_months + ' months; not an OEM requirement and must be verified.' : null,
+    'Caution: ' + reference.caution_en,
+  ].filter(Boolean) : [];
   const q = String(question || '').toLowerCase();
   const checks = [];
   if (/alarm|error code|fault code|إنذار|رمز الخطأ|رمز العطل/.test(q)) {
@@ -252,6 +282,7 @@ function offlineAnswer(question, context) {
       'هذا الوضع يعتمد على قواعد واضحة وبيانات الصيانة المسجلة، وليس نموذجاً لغوياً توليدياً.',
       '',
       'الجهاز: ' + device,
+      ...referenceArabic,
       ...facts,
       '',
       'الأدلة المسجلة:',
@@ -273,6 +304,7 @@ function offlineAnswer(question, context) {
     'This mode uses transparent rules and recorded maintenance evidence; it is not a generative language model.',
     '',
     'Equipment: ' + device,
+    ...referenceEnglish,
     ...facts,
     '',
     'Recorded evidence:',
@@ -336,6 +368,7 @@ async function ask(ctx, body = {}, reviewModule, provider = askProvider) {
     external_data_shared: useExternalProvider,
     asset_id: assetId,
     evidence_codes: context.engineering_review.evidence.map(x => x.code),
+    knowledge_version: aiKnowledge.VERSION,
     advisory_only: true,
     disclaimer: useExternalProvider
       ? 'AI-generated engineering support must be verified by qualified biomedical engineering staff. It is not a safety certification or authorization to return equipment to clinical use.'
