@@ -77,6 +77,9 @@ test('Libre end-to-end', async (t) => {
     const claimedStatus = await api('GET', '/api/medicore/governance/status');
     assert.equal(claimedStatus.data.owner_claim_required, false);
     assert.equal(claimedStatus.data.founder, true);
+    const founderUserId = db.prepare('SELECT user_id FROM medicore_owner_identity WHERE id = 1').get().user_id;
+    const adminPasswordReset = await api('POST', `/api/users/${founderUserId}/password`, { password: 'UnexpectedReset123' });
+    assert.equal(adminPasswordReset.status, 403, 'ordinary admin password-reset route must not override Founder credentials');
 
     const away = await api('POST', '/api/medicore/governance/control', {
       action: 'founder_away',
@@ -366,6 +369,11 @@ test('Libre end-to-end', async (t) => {
     const sr = (await api('GET', `/api/e/service_requests?q=${s.data.request_number}`)).data.rows[0];
     const conv = await api('POST', `/api/requests/${sr.id}/convert`, {});
     assert.equal(conv.data.row.priority, 'High');
+    const oldPortalSetting = db.prepare("SELECT value FROM settings WHERE key = 'portal_enabled'").get()?.value ?? '1';
+    db.prepare("INSERT INTO settings (key, value) VALUES ('portal_enabled', '0') ON CONFLICT(key) DO UPDATE SET value = '0'").run();
+    const hiddenLookup = await api('GET', '/api/public/asset/RGH-00001');
+    assert.equal(hiddenLookup.status, 404, 'public asset lookup must follow the portal-enabled switch');
+    db.prepare("INSERT INTO settings (key, value) VALUES ('portal_enabled', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(oldPortalSetting);
   });
 
   await t.test('reports + csv', async () => {
