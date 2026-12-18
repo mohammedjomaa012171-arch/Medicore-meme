@@ -973,7 +973,6 @@ on('afterSave', 'users', (ctx, row, old) => {
 function runAlerts(ctx) {
   const db = ctx.db;
   const t = today();
-  const mgr = managers(db);
   const sla = { Emergency: Number(getSetting(db, 'sla_emergency_hours', 1)), Urgent: Number(getSetting(db, 'sla_urgent_hours', 4)), High: Number(getSetting(db, 'sla_high_hours', 24)) };
   for (const [prio, hours] of Object.entries(sla)) {
     const cutoff = new Date(Date.now() - hours * 3600e3).toISOString();
