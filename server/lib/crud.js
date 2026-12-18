@@ -6,6 +6,7 @@
 const { entities } = require('../schema');
 const { nextNumber } = require('../db');
 const { can } = require('./auth');
+const dataScope = require('./data-scope');
 
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -96,9 +97,9 @@ function attachLabels(db, e, rows) {
 }
 
 // ---------- row scoping (who can see which rows) ----------
-function scope(user, e) {
-  if (user.role === 'requester' && e.name === 'service_requests') return { sql: 'created_by = ?', params: [user.username] };
-  return null;
+function scope(ctx, e) {
+  if (ctx.internal) return null;
+  return dataScope.scopeSql(ctx.user, e);
 }
 
 // Saved views: named server-side filters offered in the UI.
@@ -157,7 +158,7 @@ function list(ctx, ename, q = {}) {
   const where = [];
   const params = [];
   const named = { me: ctx.user.id, today: today() };
-  const sc = scope(ctx.user, e);
+  const sc = scope(ctx, e);
   if (sc) { where.push(sc.sql); params.push(...sc.params); }
   if (q.view && VIEWS[ename] && VIEWS[ename][q.view]) {
     // Replace :named params positionally.
@@ -232,8 +233,7 @@ function get(ctx, ename, id) {
   if (!can(ctx.user, e, 'read')) throw new HttpError(403, 'Not permitted');
   const row = getRaw(ctx.db, ename, id);
   if (!row) throw new HttpError(404, `${e.label} not found`);
-  const sc = scope(ctx.user, e);
-  if (sc && !ctx.db.prepare(`SELECT 1 FROM "${ename}" WHERE id = ? AND ${sc.sql}`).get(id, ...sc.params)) throw new HttpError(404, 'Not found');
+  if (!dataScope.visible(ctx, e, id)) throw new HttpError(404, 'Not found');
   return attachLabels(ctx.db, e, [clean(e)(row)])[0];
 }
 
@@ -261,6 +261,16 @@ function prepareData(ctx, e, input, isNew) {
 }
 
 function validate(ctx, e, merged) {
+  if (e.name === 'users' && Number(merged.facility_scope_all) === 1 && merged.role !== 'admin') {
+    throw new HttpError(400, 'Global facility access can only be granted to an administrator.');
+  }
+  if (e.name === 'user_departments') {
+    const assignedUser = getRaw(ctx.db, 'users', Number(merged.user_id));
+    const department = getRaw(ctx.db, 'departments', Number(merged.department_id));
+    if (!assignedUser || !department || !assignedUser.facility_id || Number(assignedUser.facility_id) !== Number(department.facility_id)) {
+      throw new HttpError(400, 'The authorized department must belong to the user home facility.');
+    }
+  }
   for (const f of e.columns) {
     if (f.required && (merged[f.name] == null || merged[f.name] === '')) throw new HttpError(400, `${f.label} is required`);
     if (f.type === 'select' && f.options && merged[f.name] != null && !f.options.includes(merged[f.name])) {
@@ -304,6 +314,10 @@ function create(ctx, ename, input) {
   const who = ctx.user ? ctx.user.username : 'system';
   Object.assign(data, { created_at: nowIso(), updated_at: nowIso(), created_by: who, updated_by: who });
   const id = insertRow(ctx.db, ename, data);
+  if (!dataScope.visible(ctx, e, id)) {
+    ctx.db.prepare(`DELETE FROM "${ename}" WHERE id = ?`).run(id);
+    throw new HttpError(403, 'Record is outside your facility or department scope.');
+  }
   const row = getRaw(ctx.db, ename, id);
   audit(ctx, 'create', ename, id, rowLabel(ctx.db, e, row), redact(e, data));
   for (const h of hooks.afterSave[ename] || []) h(ctx, row, null);
@@ -314,7 +328,7 @@ function update(ctx, ename, id, input) {
   const e = entity(ename);
   if (!ctx.internal && (e.readonlyApi || !can(ctx.user, e, 'write'))) throw new HttpError(403, 'Not permitted');
   const old = getRaw(ctx.db, ename, id);
-  if (!old) throw new HttpError(404, `${e.label} not found`);
+  if (!old || !dataScope.visible(ctx, e, id)) throw new HttpError(404, 'Not found');
   const data = prepareData(ctx, e, input, false);
   for (const h of hooks.beforeSave[ename] || []) h(ctx, data, old);
   const merged = { ...old, ...data };
@@ -326,6 +340,11 @@ function update(ctx, ename, id, input) {
   const changed = Object.fromEntries(Object.keys(changes).map(k => [k, data[k]]));
   Object.assign(changed, { updated_at: nowIso(), updated_by: ctx.user ? ctx.user.username : 'system' });
   updateRow(ctx.db, ename, id, changed);
+  if (!dataScope.visible(ctx, e, id)) {
+    const restore = Object.fromEntries(Object.keys(data).map(key => [key, old[key]]));
+    updateRow(ctx.db, ename, id, restore);
+    throw new HttpError(403, 'Update would move the record outside your facility or department scope.');
+  }
   const row = getRaw(ctx.db, ename, id);
   audit(ctx, 'update', ename, id, rowLabel(ctx.db, e, row), redact(e, changes));
   for (const h of hooks.afterSave[ename] || []) h(ctx, row, old);
@@ -336,7 +355,7 @@ function remove(ctx, ename, id) {
   const e = entity(ename);
   if (!ctx.internal && !can(ctx.user, e, 'delete')) throw new HttpError(403, 'Not permitted');
   const old = getRaw(ctx.db, ename, id);
-  if (!old) throw new HttpError(404, `${e.label} not found`);
+  if (!old || !dataScope.visible(ctx, e, id)) throw new HttpError(404, 'Not found');
   for (const h of hooks.beforeDelete[ename] || []) h(ctx, old);
   // Refuse to orphan records that reference this one.
   for (const other of Object.values(entities)) {
