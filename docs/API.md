@@ -78,6 +78,13 @@ Daily Biomedical Rounds is an equipment-condition inspection workflow, separate 
 
 Only admin, supervisor and technician roles can use this workflow. Non-operational findings require a written description. Every round and inspection update is recorded in the existing audit log. An inspection result is an observation; it does not automatically alter the equipment's service status or close/create a work order.
 
+## MediCore Biomedical Alerts
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/medicore/alerts` | Current actionable findings from the latest biomedical inspection evidence (admin, supervisor, technician). Includes asset and department details, inspection evidence, a matching open work order when present, and advisory engineering guidance. |
+
+Alerts are derived from Daily Biomedical Rounds rather than stored as a second alert register. A later completed inspection supersedes an earlier observation for the same asset; simply starting an incomplete round does not clear an alert. The v1 recommendation rules are deterministic and transparent, not a connected generative-AI model. They are advisory only: they do not change asset status, create or close work orders, or authorize a return to clinical use.
+
 ## Inventory Mode & Unable To Locate
 | Method | Path | Body |
 |---|---|---|
