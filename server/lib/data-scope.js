@@ -218,7 +218,12 @@ function roundScope(ctx, alias = 'r') {
   if (globalFacilityAdmin(ctx.user)) return null;
   const scoped = scopeSql(ctx.user, 'departments');
   return {
-    sql: `${alias}.facility_id = ? AND ${alias}.department_id IN (${scoped.sql})`,
+    // scopeSql('departments') is a row predicate (for example, "id IN (...)"
+    // or "facility_id = ?"), not a list of IDs. Apply it inside a departments
+    // subquery instead of wrapping the predicate directly in IN (...).
+    sql: `${alias}.facility_id = ? AND ${alias}.department_id IN (
+      SELECT id FROM departments WHERE ${scoped.sql}
+    )`,
     params: [Number(ctx.user.facility_id) || 0, ...scoped.params],
   };
 }
