@@ -379,6 +379,18 @@ function list(ctx, query = {}) {
     "julianday(COALESCE(w.completed_at, w.updated_at, w.created_at)) >= julianday('now', '-365 days')",
   ];
   const patternParams = [];
+  // Aggregate failure-pattern data must obey the same server-side row scope
+  // as the per-asset review list, even when the caller omits UI filters.
+  const scopedPatternAssets = dataScope.scopeSql(ctx.user, entities.assets);
+  if (scopedPatternAssets) {
+    patternWhere.push(`a.id IN (SELECT id FROM assets WHERE ${scopedPatternAssets.sql})`);
+    patternParams.push(...scopedPatternAssets.params);
+  }
+  const scopedPatternWorkOrders = dataScope.scopeSql(ctx.user, entities.work_orders);
+  if (scopedPatternWorkOrders) {
+    patternWhere.push(`w.id IN (SELECT id FROM work_orders WHERE ${scopedPatternWorkOrders.sql})`);
+    patternParams.push(...scopedPatternWorkOrders.params);
+  }
   if (facilityId != null) { patternWhere.push('a.facility_id = ?'); patternParams.push(facilityId); }
   if (departmentId != null) { patternWhere.push('a.department_id = ?'); patternParams.push(departmentId); }
   const failurePatternRows = ctx.db.prepare(`
