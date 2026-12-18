@@ -257,13 +257,15 @@ const REPORTS = {
     run(db, q, user) {
       const { from, to } = range(q);
       const { w, p } = assetFilter(q, 'a', user);
+      const woScope = entityScope(user, 'work_orders', 'wo');
+      const woFilter = woScope.sql === '1 = 1' ? '' : ` AND ${woScope.sql}`;
       const rows = db.prepare(`SELECT a.asset_tag, m.manufacturer, m.model, d.name department, a.purchase_price,
           COUNT(wo.id) work_orders, SUM(CASE WHEN wo.type = 'Corrective' THEN 1 ELSE 0 END) repairs,
           COALESCE(SUM(wo.labor_cost),0) labor, COALESCE(SUM(wo.parts_cost),0) parts, COALESCE(SUM(wo.external_cost),0) external,
           (SELECT COALESCE(c.annual_cost,0) FROM contracts c WHERE c.id = a.contract_id) contract_annual
         FROM assets a LEFT JOIN models m ON m.id = a.model_id LEFT JOIN departments d ON d.id = a.department_id
-        LEFT JOIN work_orders wo ON wo.asset_id = a.id AND wo.status IN ${DONE} AND substr(wo.completed_at,1,10) BETWEEN ? AND ?
-        ${w.length ? 'WHERE ' + w.join(' AND ') : ''} GROUP BY a.id HAVING work_orders > 0 OR contract_annual > 0 ORDER BY (labor + parts + external) DESC`).all(from, to, ...p);
+        LEFT JOIN work_orders wo ON wo.asset_id = a.id AND wo.status IN ${DONE} AND substr(wo.completed_at,1,10) BETWEEN ? AND ? ${woFilter}
+        ${w.length ? 'WHERE ' + w.join(' AND ') : ''} GROUP BY a.id HAVING work_orders > 0 OR contract_annual > 0 ORDER BY (labor + parts + external) DESC`).all(from, to, ...woScope.params, ...p);
       for (const r of rows) {
         r.total = r2(r.labor + r.parts + r.external);
         r.cost_ratio_pct = r.purchase_price ? r2(100 * r.total / r.purchase_price) : null;
@@ -347,12 +349,17 @@ const REPORTS = {
     run(db, q, user) {
       const { w, p } = assetFilter(q, 'a', user);
       const t = today();
-      const rows = db.prepare(`SELECT a.id, a.asset_tag, m.manufacturer, m.model, m.category, d.name department, a.criticality, a.install_date,
+      const woScope = dataScope.scopeSql(user, entities.work_orders);
+      const cte = woScope
+        ? `WITH scoped_work_orders AS (SELECT * FROM work_orders WHERE ${woScope.sql})`
+        : 'WITH scoped_work_orders AS (SELECT * FROM work_orders)';
+      const rows = db.prepare(`${cte}
+        SELECT a.id, a.asset_tag, m.manufacturer, m.model, m.category, d.name department, a.criticality, a.install_date,
           COALESCE(a.expected_life_years, m.expected_life_years) life, a.purchase_price, COALESCE(a.end_of_support, m.end_of_support) eos,
-          (SELECT COALESCE(SUM(COALESCE(labor_cost,0)+COALESCE(parts_cost,0)+COALESCE(external_cost,0)),0) FROM work_orders WHERE asset_id = a.id AND status IN ${DONE}) lifetime_cost,
-          (SELECT COUNT(*) FROM work_orders WHERE asset_id = a.id AND type = 'Corrective' AND requested_at >= date('now','-365 days')) failures_12m
+          (SELECT COALESCE(SUM(COALESCE(labor_cost,0)+COALESCE(parts_cost,0)+COALESCE(external_cost,0)),0) FROM scoped_work_orders WHERE asset_id = a.id AND status IN ${DONE}) lifetime_cost,
+          (SELECT COUNT(*) FROM scoped_work_orders WHERE asset_id = a.id AND type = 'Corrective' AND requested_at >= date('now','-365 days')) failures_12m
         FROM assets a LEFT JOIN models m ON m.id = a.model_id LEFT JOIN departments d ON d.id = a.department_id
-        WHERE a.status NOT IN ('Retired','Disposed') ${w.length ? 'AND ' + w.join(' AND ') : ''}`).all(...p);
+        WHERE a.status NOT IN ('Retired','Disposed') ${w.length ? 'AND ' + w.join(' AND ') : ''}`).all(...(woScope ? woScope.params : []), ...p);
       for (const r of rows) {
         const age = r.install_date ? (Date.parse(t) - Date.parse(r.install_date)) / (365.25 * 864e5) : null;
         r.age_years = age == null ? null : r2(age);
