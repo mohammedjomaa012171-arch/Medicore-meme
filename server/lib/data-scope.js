@@ -148,14 +148,22 @@ function scopeSql(user, entity) {
     case 'email_log':
       return { sql: 'sent_by = ?', params: [user.username] };
     case 'wo_parts':
-    case 'part_transactions':
-    case 'purchase_orders':
       return { sql: `work_order_id IN (${workOrders.sql})`, params: workOrders.params };
-    case 'po_lines':
+    case 'part_transactions':
+      // Central parts stock ledger is shared until facility-specific storerooms are modeled.
+      return null;
+    case 'purchase_orders':
       return {
-        sql: `po_id IN (SELECT po.id FROM purchase_orders po WHERE po.work_order_id IN (${workOrders.sql}))`,
-        params: workOrders.params,
+        sql: `(facility_id = ? OR (facility_id IS NULL AND work_order_id IN (${workOrders.sql})))`,
+        params: [facilityId, ...workOrders.params],
       };
+    case 'po_lines': {
+      const purchaseOrders = scopeSql(user, 'purchase_orders');
+      return {
+        sql: `po_id IN (SELECT po.id FROM purchase_orders po WHERE ${purchaseOrders.sql})`,
+        params: purchaseOrders.params,
+      };
+    }
     default: {
       if (!facilityId) return { sql: '1 = 0', params: [] };
       const columns = typeof entity === 'string' ? [] : (entity.columns || []);
