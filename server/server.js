@@ -356,11 +356,19 @@ route('GET', '/api/lookup/asset', (ctx) => {
 // QR asset-label requests and the shared hospital print station.
 function labelRequestVisible(ctx, row) {
   if (!row || !dataScope.canAccessFacility(ctx, row.facility_id)) return false;
-  if (ctx.user.role === 'technician') {
-    if (Number(row.requested_by_id) !== Number(ctx.user.id)) return false;
-    let assetIds;
-    try { assetIds = JSON.parse(row.asset_ids_json || '[]'); } catch { return false; }
-    if (!assetIds.length || assetIds.some(id => !dataScope.canAccessAsset(ctx, id))) return false;
+  if (ctx.user.role === 'technician'
+      && Number(row.requested_by_id) !== Number(ctx.user.id)) return false;
+
+  let assetIds;
+  try { assetIds = JSON.parse(row.asset_ids_json || '[]'); } catch { return false; }
+  if (!assetIds.length) return false;
+
+  // A request can outlive an asset transfer. Re-check each current asset
+  // before exposing tags, previewing labels or changing the request state.
+  for (const assetId of assetIds) {
+    const asset = db.prepare('SELECT facility_id FROM assets WHERE id = ?').get(Number(assetId));
+    if (!asset || Number(asset.facility_id) !== Number(row.facility_id)
+        || !dataScope.canAccessAsset(ctx, assetId)) return false;
   }
   return true;
 }
@@ -444,17 +452,21 @@ route('POST', '/api/label-requests/:id/action', async (ctx, p) => {
   const action = String(b.action || '');
   const now = new Date().toISOString();
   if (action === 'approve' && row.status === 'Pending') {
-    db.prepare("UPDATE label_print_requests SET status='Approved', approved_by_id=?, approved_by_name=?, updated_at=? WHERE id=? AND status='Pending'")
+    const changed = db.prepare("UPDATE label_print_requests SET status='Approved', approved_by_id=?, approved_by_name=?, updated_at=? WHERE id=? AND status='Pending'")
       .run(ctx.user.id, ctx.user.full_name || ctx.user.username, now, id);
+    if (!changed.changes) throw new HttpError(409, 'The print request was already changed by another user. Refresh the queue and try again.');
   } else if (action === 'reject' && row.status === 'Pending') {
-    db.prepare("UPDATE label_print_requests SET status='Rejected', approved_by_id=?, approved_by_name=?, updated_at=? WHERE id=? AND status='Pending'")
+    const changed = db.prepare("UPDATE label_print_requests SET status='Rejected', approved_by_id=?, approved_by_name=?, updated_at=? WHERE id=? AND status='Pending'")
       .run(ctx.user.id, ctx.user.full_name || ctx.user.username, now, id);
+    if (!changed.changes) throw new HttpError(409, 'The print request was already changed by another user. Refresh the queue and try again.');
   } else if (action === 'start' && row.status === 'Approved') {
-    db.prepare("UPDATE label_print_requests SET status='Printing', station_name=?, updated_at=? WHERE id=? AND status='Approved'")
+    const changed = db.prepare("UPDATE label_print_requests SET status='Printing', station_name=?, updated_at=? WHERE id=? AND status='Approved'")
       .run(String(b.station_name || 'MediCore Hospital Print Station').slice(0, 120), now, id);
+    if (!changed.changes) throw new HttpError(409, 'The print request was already changed by another user. Refresh the queue and try again.');
   } else if (action === 'printed' && ['Printing', 'Printed'].includes(row.status)) {
-    db.prepare("UPDATE label_print_requests SET status='Printed', printed_by_id=?, printed_by_name=?, printed_at=?, reprint_count=reprint_count+?, updated_at=? WHERE id=? AND status=?")
+    const changed = db.prepare("UPDATE label_print_requests SET status='Printed', printed_by_id=?, printed_by_name=?, printed_at=?, reprint_count=reprint_count+?, updated_at=? WHERE id=? AND status=?")
       .run(ctx.user.id, ctx.user.full_name || ctx.user.username, now, row.status === 'Printed' ? 1 : 0, now, id, row.status);
+    if (!changed.changes) throw new HttpError(409, 'The print request was already changed by another user. Refresh the queue and try again.');
   } else {
     throw new HttpError(409, 'This action is not valid for the current print-request status.');
   }
