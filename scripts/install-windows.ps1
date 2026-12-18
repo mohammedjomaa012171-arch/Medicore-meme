@@ -37,18 +37,38 @@ if (-not (Test-Path $cfgFile)) {
   Write-Host "Created $cfgFile"
 }
 $cfg = Get-Content $cfgFile -Raw | ConvertFrom-Json
+$localHosts = @('127.0.0.1', '::1', 'localhost')
+if (-not $cfg.https.enabled -and $cfg.host -notin $localHosts) {
+  throw 'Remote listeners require built-in HTTPS. Bind to 127.0.0.1 behind a TLS reverse proxy, or enable HTTPS.'
+}
+$setupTokenGenerated = $false
+if (-not $cfg.setupToken) {
+  $bytes = New-Object byte[] 32
+  $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+  try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+  $token = [Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_')
+  if ($cfg.PSObject.Properties['setupToken']) { $cfg.setupToken = $token }
+  else { $cfg | Add-Member -NotePropertyName setupToken -NotePropertyValue $token }
+  $setupTokenGenerated = $true
+}
 if ($Port -gt 0) {
   $cfg.port = $Port
-  $cfg | ConvertTo-Json -Depth 5 | Set-Content -Path $cfgFile -Encoding UTF8
 }
 $Port = [int]$cfg.port
+if ($setupTokenGenerated -or $Port -gt 0) {
+  $json = $cfg | ConvertTo-Json -Depth 5
+  [IO.File]::WriteAllText($cfgFile, $json, [System.Text.UTF8Encoding]::new($false))
+}
+$acl = & icacls.exe $cfgFile '/inheritance:r' '/grant:r' '*S-1-5-18:(F)' '*S-1-5-32-544:(F)'
+if ($LASTEXITCODE -ne 0) { throw "Could not restrict permissions on $cfgFile : $acl" }
 
 # 3. Firewall
-if (-not $NoFirewall) {
+if (-not $NoFirewall -and $cfg.host -notin $localHosts) {
   Get-NetFirewallRule -DisplayName 'MediCore CMMS*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
   New-NetFirewallRule -DisplayName "MediCore CMMS (TCP $Port)" -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Domain,Private | Out-Null
   Write-Host "Firewall rule added for TCP $Port (Domain and Private networks)."
 }
+elseif (-not $NoFirewall) { Write-Host 'No inbound firewall rule is needed for the loopback-only listener.' }
 
 # 4. Startup task (runs as SYSTEM at boot, restarts on failure)
 if (-not $NoService) {
@@ -73,5 +93,7 @@ if (-not $NoService) {
 
 $scheme = if ($cfg.https.enabled) { 'https' } else { 'http' }
 Write-Host ''
-Write-Host "Open $scheme`://localhost:$Port on this computer, or $scheme`://$($env:COMPUTERNAME):$Port from other devices." -ForegroundColor Green
+Write-Host "Open $scheme`://localhost:$Port on this computer." -ForegroundColor Green
+if ($setupTokenGenerated) { Write-Host "One-time first-run setup token: $($cfg.setupToken)" -ForegroundColor Yellow }
+Write-Host 'Configure HTTPS or a trusted TLS reverse proxy before enabling remote access.'
 Write-Host 'Manage the service with:  Start-ScheduledTask / Stop-ScheduledTask -TaskName "MediCore CMMS"'

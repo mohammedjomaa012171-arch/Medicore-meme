@@ -10,8 +10,10 @@ const path = require('node:path');
 const http = require('node:http');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'libre-lookup-'));
+const SETUP_TOKEN = 'test-bootstrap-token-with-at-least-32-characters';
 process.env.LIBRE_DATA_DIR = dir;
 process.env.LIBRE_CONFIG = path.join(dir, 'none.json');
+process.env.LIBRE_SETUP_TOKEN = SETUP_TOKEN;
 
 // ---- mock openFDA ----
 const realFetch = globalThis.fetch;
@@ -64,7 +66,7 @@ globalThis.fetch = async (url, opts) => {
 const { handle, db } = require('../server/server');
 let base; let cookie = '';
 async function api(method, url, body) {
-  const res = await realFetch(base + url, { method, headers: { 'Content-Type': 'application/json', 'X-Libre': '1', Cookie: cookie }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const res = await realFetch(base + url, { method, headers: { 'Content-Type': 'application/json', 'X-Libre': '1', 'X-MediCore-Setup-Token': SETUP_TOKEN, Cookie: cookie }, body: body === undefined ? undefined : JSON.stringify(body) });
   const sc = res.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
   const t = await res.text(); let data; try { data = JSON.parse(t); } catch { data = t; }
   return { status: res.status, data };

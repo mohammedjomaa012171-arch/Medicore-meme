@@ -10,14 +10,18 @@ const path = require('node:path');
 const http = require('node:http');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'libre-test-'));
+const SETUP_TOKEN = 'test-bootstrap-token-with-at-least-32-characters';
 process.env.LIBRE_DATA_DIR = dir;
 process.env.LIBRE_CONFIG = path.join(dir, 'none.json');
-const { handle, db } = require('../server/server');
+process.env.LIBRE_SETUP_TOKEN = SETUP_TOKEN;
+const { handle, db, config, assertSecureListener } = require('../server/server');
 
 let base; let cookie = '';
-async function api(method, url, body, raw) {
+async function api(method, url, body, raw, setupToken = SETUP_TOKEN) {
+  const headers = { 'Content-Type': raw ? 'text/csv' : 'application/json', 'X-Libre': '1', Cookie: cookie };
+  if (setupToken) headers['X-MediCore-Setup-Token'] = setupToken;
   const res = await fetch(base + url, {
-    method, headers: { 'Content-Type': raw ? 'text/csv' : 'application/json', 'X-Libre': '1', Cookie: cookie },
+    method, headers,
     body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
   });
   const sc = res.headers.get('set-cookie');
@@ -34,8 +38,17 @@ test('Libre end-to-end', async (t) => {
   t.after(() => { server.close(); db.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 
   await t.test('setup + login', async () => {
-    assert.equal((await api('GET', '/api/setup/status')).data.needsSetup, true);
-    assert.equal((await api('POST', '/api/setup', { username: 'admin', full_name: 'Admin User', password: 'short' , email: 'admin@example.org' })).status, 400);
+    const setupStatus = await api('GET', '/api/setup/status');
+    assert.equal(setupStatus.data.needsSetup, true);
+    assert.equal(setupStatus.data.setupToken, undefined, 'the bootstrap credential must not be exposed by the status API');
+    const setup = { username: 'admin', full_name: 'Admin User', password: 'short', email: 'admin@example.org' };
+    assert.equal((await api('POST', '/api/setup', setup, false, '')).status, 403);
+    assert.equal((await api('POST', '/api/setup', setup, false, 'incorrect-token')).status, 403);
+    const configuredToken = config.setupToken;
+    config.setupToken = '';
+    assert.equal((await api('POST', '/api/setup', setup)).status, 503);
+    config.setupToken = configuredToken;
+    assert.equal((await api('POST', '/api/setup', setup)).status, 400);
     const s = await api('POST', '/api/setup', { org_name: 'Test Hospital', username: 'admin', full_name: 'Admin User', password: 'Password123', sample_data: true , email: 'admin@example.org' });
     assert.equal(s.status, 200, JSON.stringify(s.data));
     assert.equal((await api('POST', '/api/setup', { username: 'x', full_name: 'x', password: 'Password123' , email: 'admin@example.org' })).status, 409);
@@ -44,6 +57,25 @@ test('Libre end-to-end', async (t) => {
     assert.equal((await api('POST', '/api/auth/login', { username: 'ADMIN', password: 'Password123' })).status, 200);
     const me = await api('GET', '/api/auth/me');
     assert.equal(me.data.user.role, 'admin');
+  });
+
+  await t.test('remote listeners require HTTPS and public asset lookup stays minimal and portal-gated', async () => {
+    assert.equal(config.host, '127.0.0.1');
+    const originalHost = config.host;
+    const originalHttps = config.https.enabled;
+    config.host = '0.0.0.0';
+    assert.throws(assertSecureListener, /without HTTPS/);
+    config.https.enabled = true;
+    assert.doesNotThrow(assertSecureListener);
+    config.host = originalHost;
+    config.https.enabled = originalHttps;
+
+    const asset = await api('GET', '/api/public/asset/RGH-00001');
+    assert.equal(asset.status, 200);
+    assert.deepEqual(Object.keys(asset.data).sort(), ['asset_tag', 'description']);
+    assert.equal((await api('PUT', '/api/settings', { portal_enabled: '0' })).status, 200);
+    assert.equal((await api('GET', '/api/public/asset/RGH-00001')).status, 404);
+    assert.equal((await api('PUT', '/api/settings', { portal_enabled: '1' })).status, 200);
   });
 
 

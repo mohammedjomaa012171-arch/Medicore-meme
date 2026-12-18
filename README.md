@@ -21,8 +21,8 @@ Windows server in your facility** and everyone uses it through a web browser, on
 
 1. Install Node.js 24 LTS from https://nodejs.org.
 2. Open PowerShell in the project folder.
-3. Run `node server/server.js`.
-4. Open http://localhost:8080, create the administrator, and optionally load the demonstration data.
+3. Run `powershell -ExecutionPolicy Bypass -File scripts\install-windows.ps1` as Administrator to create the protected configuration and one-time setup token.
+4. Open http://localhost:8080 on the server, enter the token printed by the installer, and create the administrator account.
 
 On Windows you can double-click `start-libre.cmd`. To install as a Windows startup service, see [docs/INSTALL.md](docs/INSTALL.md).
 

@@ -34,7 +34,8 @@ const ROOT = path.resolve(__dirname, '..');
 // ---------------- configuration ----------------
 function loadConfig() {
   const defaults = {
-    host: '0.0.0.0', port: 8080, dataDir: 'data', https: { enabled: false, certFile: '', keyFile: '', redirectHttpPort: 0 },
+    host: '127.0.0.1', port: 8080, dataDir: 'data', setupToken: '',
+    https: { enabled: false, certFile: '', keyFile: '', redirectHttpPort: 0 },
     sessionHours: 12, maxUploadMB: 50, backup: { enabled: true, hour: 2, keep: 14, dir: '' }, trustProxy: false,
   };
   const file = process.env.LIBRE_CONFIG || path.join(ROOT, 'config', 'libre.config.json');
@@ -43,6 +44,7 @@ function loadConfig() {
   const c = { ...defaults, ...cfg, https: { ...defaults.https, ...cfg.https }, backup: { ...defaults.backup, ...cfg.backup } };
   if (process.env.LIBRE_PORT) c.port = Number(process.env.LIBRE_PORT);
   if (process.env.LIBRE_HOST) c.host = process.env.LIBRE_HOST;
+  if (process.env.LIBRE_SETUP_TOKEN !== undefined) c.setupToken = process.env.LIBRE_SETUP_TOKEN;
   if (process.env.LIBRE_DATA_DIR) c.dataDir = process.env.LIBRE_DATA_DIR;
   c.dataDir = path.resolve(ROOT, c.dataDir);
   c.uploadDir = path.join(c.dataDir, 'uploads');
@@ -223,6 +225,14 @@ route('GET', '/api/setup/status', () => ({
 }), { public: true });
 route('POST', '/api/setup', async (ctx) => {
   if (db.prepare('SELECT COUNT(*) n FROM users').get().n) throw new HttpError(409, 'Setup already completed');
+  rateLimit('setup:' + ctx.ip, 5, 15 * 60e3);
+  const expectedToken = String(config.setupToken || '');
+  if (!expectedToken) throw new HttpError(503, 'First-run setup is not configured on this server.');
+  const supplied = Buffer.from(String(ctx.req.headers['x-medicore-setup-token'] || ''), 'utf8');
+  const expected = Buffer.from(expectedToken, 'utf8');
+  if (supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) {
+    throw new HttpError(403, 'Invalid first-run setup token.');
+  }
   const b = await jsonBody(ctx.req);
   const problem = auth.passwordProblem(b.password);
   if (problem) throw new HttpError(400, problem);
@@ -283,10 +293,11 @@ route('GET', '/api/public/info', () => ({
 }), { public: true });
 route('GET', '/api/public/asset/:tag', (ctx, p) => {
   rateLimit('portal:' + ctx.ip, 120, 60e3);
+  if (dbm.getSetting(db, 'portal_enabled', '1') !== '1') throw new HttpError(404, 'Equipment not found');
   const a = logic.findAssetByText(db, decodeURIComponent(p.tag));
   if (!a) throw new HttpError(404, 'Equipment not found');
   const m = a.model_id ? crud.getRaw(db, 'models', a.model_id) : null;
-  return { asset_tag: a.asset_tag, description: a.description || (m ? `${m.manufacturer} ${m.model}` : ''), department_id: a.department_id, room: a.room };
+  return { asset_tag: a.asset_tag, description: a.description || (m ? `${m.manufacturer} ${m.model}` : '') };
 }, { public: true });
 route('POST', '/api/public/requests', async (ctx) => {
   rateLimit('portal:' + ctx.ip, 10, 10 * 60e3);
@@ -847,6 +858,7 @@ function jobs() {
 
 // ---------------- start ----------------
 function start() {
+  assertSecureListener();
   let server;
   if (config.https.enabled) {
     server = https.createServer({
@@ -878,5 +890,12 @@ function start() {
   process.on('SIGTERM', shutdown);
 }
 
+function assertSecureListener() {
+  const loopback = ['127.0.0.1', '::1', 'localhost'].includes(String(config.host).toLowerCase());
+  if (!config.https.enabled && !loopback) {
+    throw new Error('Refusing to listen on a non-loopback address without HTTPS. Configure HTTPS or bind to loopback behind a trusted TLS proxy.');
+  }
+}
+
 if (require.main === module) start();
-module.exports = { handle, db, config, jobs };
+module.exports = { handle, db, config, jobs, assertSecureListener };

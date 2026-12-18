@@ -766,6 +766,7 @@ function recordResults(ctx, runId, entries) {
 }
 
 function completeRun(ctx, runId, body) {
+  if (!WRITER(ctx.user)) throw new HttpError(403, 'Not permitted');
   const db = ctx.db;
   const { run, results } = getRun(ctx, runId);
   if (run.status !== 'In Progress') throw new HttpError(409, 'Already completed.');

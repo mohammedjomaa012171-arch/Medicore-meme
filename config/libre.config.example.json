@@ -1,7 +1,8 @@
 {
-  "host": "0.0.0.0",
+  "host": "127.0.0.1",
   "port": 8080,
   "dataDir": "data",
+  "setupToken": "",
   "trustProxy": false,
   "sessionHours": 12,
   "maxUploadMB": 50,

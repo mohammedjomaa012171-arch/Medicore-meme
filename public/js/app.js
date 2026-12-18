@@ -61,6 +61,7 @@ const UI_TEXT = {
     'Set new password':'حفظ كلمة المرور الجديدة','Passwords do not match':'كلمتا المرور غير متطابقتين',
     'At least 10 characters with letters and numbers.':'يجب أن تتكون من 10 أحرف على الأقل وتحتوي على حروف وأرقام.',
     'First-time setup':'الإعداد لأول مرة','Create the administrator account for this Libre server.':'أنشئ حساب المسؤول لهذا النظام.',
+    'One-time setup token':'رمز الإعداد لمرة واحدة','Enter the token configured by the server administrator.':'أدخل الرمز الذي أعدّه مسؤول الخادم.',
     'Organization name':'اسم المؤسسة','Your full name':'الاسم الكامل','Administrator username':'اسم مستخدم المسؤول',
     'Email':'البريد الإلكتروني','Required. Used for Unable To Locate and PM progress emails.':'مطلوب لإشعارات الأجهزة غير الموجودة وتقارير الصيانة الوقائية.',
     'Confirm password':'تأكيد كلمة المرور','Load demonstration data (fictional hospital, equipment and procedures)':'تحميل بيانات تجريبية (مستشفى وأجهزة وإجراءات افتراضية)',
@@ -441,7 +442,7 @@ function languageButton(extraClass = '') {
 
 class ApiError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 async function api(method, url, body, opts = {}) {
-  const init = { method, headers: { 'X-Libre': '1' }, credentials: 'same-origin' };
+  const init = { method, headers: { 'X-Libre': '1', ...(opts.headers || {}) }, credentials: 'same-origin' };
   if (body !== undefined) {
     if (opts.raw) { init.body = body; init.headers['Content-Type'] = opts.type || 'application/octet-stream'; }
     else { init.body = JSON.stringify(body); init.headers['Content-Type'] = 'application/json'; }
@@ -651,14 +652,16 @@ async function showResetPassword(st) {
 
 function showSetup() {
   const f = { org: h('input', { type: 'text', placeholder: 'e.g. Riverside General Hospital' }), name: h('input', { type: 'text' }),
-    user: h('input', { type: 'text', value: 'admin' }), email: h('input', { type: 'email' }), pw: h('input', { type: 'password', autocomplete: 'new-password' }),
+    token: h('input', { type: 'password', autocomplete: 'off' }), user: h('input', { type: 'text', value: 'admin' }),
+    email: h('input', { type: 'email' }), pw: h('input', { type: 'password', autocomplete: 'new-password' }),
     pw2: h('input', { type: 'password', autocomplete: 'new-password' }), sample: h('input', { type: 'checkbox' }) };
   const err = h('div', { class: 'banner bad', style: 'display:none' });
   const submit = async e => {
     e.preventDefault();
     if (f.pw.value !== f.pw2.value) { err.textContent = 'Passwords do not match'; err.style.display = ''; return; }
     try {
-      await api('POST', '/api/setup', { org_name: f.org.value, full_name: f.name.value, username: f.user.value, email: f.email.value, password: f.pw.value, sample_data: f.sample.checked });
+      await api('POST', '/api/setup', { org_name: f.org.value, full_name: f.name.value, username: f.user.value, email: f.email.value, password: f.pw.value, sample_data: f.sample.checked },
+        { headers: { 'X-MediCore-Setup-Token': f.token.value } });
       await api('POST', '/api/auth/login', { username: f.user.value, password: f.pw.value });
       location.hash = '#/dashboard';
       boot();
@@ -666,6 +669,7 @@ function showSetup() {
   };
   authShell('First-time setup', h('p', { class: 'muted' }, 'Create the administrator account for this Libre server.'),
     h('form', { class: 'form stack', onsubmit: submit }, err,
+      h('div', {}, h('label', { class: 'req' }, 'One-time setup token'), f.token, h('div', { class: 'hint' }, 'Enter the token configured by the server administrator.')),
       h('div', {}, h('label', {}, 'Organization name'), f.org),
       h('div', {}, h('label', { class: 'req' }, 'Your full name'), f.name),
       h('div', {}, h('label', { class: 'req' }, 'Administrator username'), f.user),
