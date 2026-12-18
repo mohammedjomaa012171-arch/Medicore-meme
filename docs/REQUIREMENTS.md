@@ -21,7 +21,7 @@ installed on the user devices.
 |---|---|
 | Runtime | **Node.js 24 LTS** or later (minimum 22.13). Download from https://nodejs.org. No other software, database server, or npm packages are required. |
 | Database | Built in (SQLite, included in Node.js). Stored in a single file: `data/libre.db`. |
-| Operating system | Windows 10/11 or Windows Server 2016+; Ubuntu 22.04+/Debian 12+/RHEL 9+ or any Linux supported by Node.js 24; macOS 13+. |
+| Operating system | Windows 10/11 or Windows Server 2016+ (Windows server deployment is the supported target for this MediCore release). |
 | Internet access | **Not required** for normal operation. Libre runs entirely on your local network. Internet is only needed to download Node.js / Libre updates, for the optional **Device Lookup** (FDA database), and, if you choose, for remote access. |
 
 ## 2. Server hardware
@@ -38,7 +38,7 @@ Notes:
 * The program itself uses about 100–200 MB of RAM. Most of the extra RAM is OS file cache, which speeds up the database.
 * Allow roughly **2 GB per 10,000 work orders with photos**. Backups need about the same space again for each copy kept (default: 14 daily copies).
 * A virtual machine works well. Give it a fixed IP address or DNS name.
-* Use an SSD or other reliable disk. Do not put the `data` folder on a network share (SMB/NFS), because SQLite needs local-disk locking.
+* Use an SSD or other reliable local disk. Do not put the `data` folder on a network share, because SQLite needs local-disk locking.
 * A UPS (battery backup) is strongly recommended. The database uses write-ahead logging and survives power loss, but a UPS avoids downtime.
 
 ## 3. Network
@@ -58,7 +58,7 @@ Use HTTPS whenever Libre is reachable from anything other than a trusted, isolat
 or on `localhost`. There are two ways to provide it:
 
 1. **Built-in HTTPS.** Put a certificate and key (PEM) on the server and set `https.enabled` in `config/libre.config.json`. Use a certificate from your hospital's internal CA, or a public certificate for a public DNS name.
-2. **Reverse proxy** (recommended for internet-facing deployments): Caddy, nginx, IIS (ARR) or a cloud load balancer terminates TLS and forwards to Libre on `127.0.0.1:8080`. Caddy obtains and renews free Let's Encrypt certificates automatically. See `docs/REMOTE-ACCESS.md`.
+2. **Reverse proxy** (recommended for internet-facing deployments): IIS (ARR), Caddy for Windows, or a cloud load balancer terminates TLS and forwards to Libre on `127.0.0.1:8080`. Caddy obtains and renews free Let's Encrypt certificates automatically. See `docs/REMOTE-ACCESS.md`.
 
 ## 5. Remote access ("internet server") options
 
