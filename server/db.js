@@ -147,6 +147,27 @@ function migrate(db) {
   if (needsGlobalAdminBackfill) {
     const firstAdmin = db.prepare("SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1").get();
     if (firstAdmin) db.prepare('UPDATE users SET facility_scope_all = 1 WHERE id = ?').run(firstAdmin.id);
+
+    // Preserve access on a legacy single-facility installation without
+    // silently granting technicians every department. Their historical
+    // assigned work and PM schedules become explicit department memberships.
+    const onlyFacility = db.prepare('SELECT id FROM facilities ORDER BY id').all();
+    if (onlyFacility.length === 1) {
+      const facilityId = Number(onlyFacility[0].id);
+      db.prepare('UPDATE users SET facility_id = ? WHERE facility_id IS NULL').run(facilityId);
+      db.prepare(`INSERT OR IGNORE INTO user_departments (user_id, department_id, active)
+        SELECT DISTINCT u.id, COALESCE(w.department_id, a.department_id), 1
+        FROM users u JOIN work_orders w ON w.assigned_to = u.id
+        LEFT JOIN assets a ON a.id = w.asset_id
+        JOIN departments d ON d.id = COALESCE(w.department_id, a.department_id)
+        WHERE u.role = 'technician' AND u.facility_id = d.facility_id
+        UNION
+        SELECT DISTINCT u.id, a.department_id, 1
+        FROM users u JOIN pm_schedules s ON s.assigned_to = u.id
+        JOIN assets a ON a.id = s.asset_id
+        JOIN departments d ON d.id = a.department_id
+        WHERE u.role = 'technician' AND u.facility_id = d.facility_id`).run();
+    }
   }
 
   const count = db.prepare('SELECT COUNT(*) AS n FROM lookups').get().n;
