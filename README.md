@@ -1,7 +1,5 @@
 # MediCore
 
-**Innovative Solutions for Better Healthcare**
-
 MediCore is a branded healthcare technology management workspace for medical equipment inventory, maintenance, service requests, compliance evidence and reporting. This edition is based on the open-source Libre CMMS platform; upstream licensing and copyright notices remain in force.
 
 **Brand identity:** MediCore · Healthcare Technology Management
@@ -11,30 +9,32 @@ Copyright © 2026 **CreativeMed LLC**. Licensed under the [GNU AGPL v3.0 or late
 Libre manages the full lifecycle of medical equipment: inventory, work orders, preventive
 maintenance, guided test procedures with automatic pass/fail, calibration traceability,
 recalls, parts, vendors and contracts, compliance evidence and reporting. It runs on **one
-server in your facility** and everyone uses it through a web browser, on site or remotely.
+Windows server in your facility** and everyone uses it through a web browser, on site or remotely.
 
-* **Zero dependencies:** Node.js 24 and nothing else. No database server, no npm packages. The database is one SQLite file.
+* **Simple deployment:** Node.js 24 and nothing else. No database server or npm packages. The database is one SQLite file.
 * **Traceable:** every test record ties together the asset, the approved procedure version, the technician, the test equipment and its calibration status, every measurement against its limits, and electronic signatures, in one auditable record.
 * **Simple to own:** daily automatic backups, automatic database upgrades, one folder to back up.
 
-## Quick start
+## Quick start — Windows
 
-```bash
-# Requires Node.js 24 LTS - https://nodejs.org
-node server/server.js
-```
-Open http://localhost:8080, create the administrator, and optionally load the demonstration data.
+1. Install Node.js 24 LTS from https://nodejs.org.
+2. Double-click `start-libre.cmd` or open PowerShell in the project folder and run:
 
-On Windows you can double-click `start-libre.cmd`. To install as a service, see [docs/INSTALL.md](docs/INSTALL.md).
+   ```powershell
+   node server/server.js
+   ```
+
+3. Open http://localhost:8080 and create the administrator account.
+
+For a persistent Windows startup service, see [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Documentation
 
 | Document | Contents |
 |---|---|
-| [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | Hardware, OS, network, HTTPS, remote-access ("internet server") options, client devices, backup |
-| [docs/INSTALL.md](docs/INSTALL.md) | Windows and Linux installation, configuration, upgrades, backup/restore, troubleshooting |
-| [docs/REMOTE-ACCESS.md](docs/REMOTE-ACCESS.md) | VPN, tunnels, reverse proxy (Caddy/nginx), built-in HTTPS |
-| [docs/DEPLOY-DOCKER.md](docs/DEPLOY-DOCKER.md) | Docker, persistent SQLite storage and optional automatic HTTPS with Caddy |
+| [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | Windows server hardware, network, HTTPS, client devices and backup |
+| [docs/INSTALL.md](docs/INSTALL.md) | Windows installation, configuration, upgrades and backup/restore |
+| [docs/REMOTE-ACCESS.md](docs/REMOTE-ACCESS.md) | VPN, secure tunnel, IIS/Caddy reverse proxy and HTTPS |
 | [docs/USER-GUIDE.md](docs/USER-GUIDE.md) | Day-to-day use by role |
 | [docs/MEDICORE-BRANDING.md](docs/MEDICORE-BRANDING.md) | MediCore identity and upstream attribution |
 | [docs/MEDICORE-MOBILE-UX.md](docs/MEDICORE-MOBILE-UX.md) | Mobile navigation and responsive behavior |
@@ -51,28 +51,31 @@ On Windows you can double-click `start-libre.cmd`. To install as a service, see 
 * Inventory Mode: department scanning with red/yellow flags (recalls, open repairs, previous Unable To Locate, end-of-life, PMs due), current-location updates, and Unable To Locate tracking and reports, with PDF reports emailed to each department manager
 * Asset management: models, locations, parent/child components, warranty, lifecycle, network/cybersecurity data, QR code and/or barcode labels, CSV import with duplicate detection
 * Work orders: 11 types, labor and parts costing, failure/cause/action codes, warranty/contract coverage check, technician and supervisor e-signatures, SLA escalation, filter-and-bulk-assign to technicians or team queues
-* Preventive maintenance: schedules, AEM programs, automatic WO generation, deferral approvals, compliance tracking, and a **PM Planner** to forecast and load-balance PM work month by month
+* Preventive maintenance: schedules, AEM programs, automatic WO generation, deferral approvals, compliance tracking, and a PM Planner to forecast and load-balance PM work month by month
 * Guided procedures: measurement limits and tolerances, conditional troubleshooting steps, version control and approval, automatic corrective WO on failure
 * Test equipment calibration checks, recalls with serial-number matching, incidents
 * Parts inventory, purchase orders with a supervisor e-signature above an admin-set approval limit, vendors, contracts
 * Public service-request portal with status tracking and satisfaction surveys
 * Email through your own mail server: Unable To Locate reports to department managers, monthly PM progress to technicians and teams, and self-service Forgot Password
 * Dashboard plus 15 reports (PM compliance, MTBF/MTTR, cost, replacement priority, cybersecurity, and more) exporting to CSV/Excel and PDF
-* Roles: admin, supervisor, technician, requester, viewer. Full audit trail.
+* Roles: admin, supervisor, technician, requester, viewer. Department-scoped access is enforced by the server for assigned technicians, viewers and requesters.
 
-## Building a release
+## Building a Windows release
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\build-release.ps1
 ```
-This produces `dist/libre-<version>.zip` (ready to install), `dist/libre-<version>-source.zip`, `dist/libre-demo-<version>.zip` (ready-to-run demo with fictional data), and SHA-256 checksums.
+
+This produces a ready-to-install ZIP, source ZIP, fictional-data demo ZIP and SHA-256 checksums. The release package contains Windows launch and installation scripts only.
 
 ## Development
 
-```bash
-node --test        # end-to-end API tests
+```powershell
+node --test
 ```
+
 See [CONTRIBUTING.md](CONTRIBUTING.md). Contributions require agreeing to the CreativeMed LLC contributor license terms.
 
 ---
+
 *Libre supports regulatory documentation but does not by itself establish compliance with any standard. It is not a medical device.*
