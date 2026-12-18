@@ -264,7 +264,7 @@ async function pmSend(ctx, body = {}) {
   for (const id of (body.team_ids || []).map(Number)) {
     const t = getRaw(db, 'teams', id);
     if (!t || !dataScope.visible(ctx, 'teams', id)) continue;
-    const emails = db.prepare('SELECT u.email FROM team_members m JOIN users u ON u.id = m.user_id WHERE m.team_id = ? AND u.active = 1 AND u.email IS NOT NULL').all(id).map(r => r.email);
+    const emails = db.prepare('SELECT u.id, u.email FROM team_members m JOIN users u ON u.id = m.user_id WHERE m.team_id = ? AND u.active = 1 AND u.email IS NOT NULL').all(id).filter(row => dataScope.visible(ctx, 'users', row.id)).map(row => row.email);
     jobs.push({ name: t.name, to: emails, q: { team_id: id }, related: `Team ${t.name}` });
   }
   if (!jobs.length) throw new HttpError(400, 'Choose at least one technician or team.');
