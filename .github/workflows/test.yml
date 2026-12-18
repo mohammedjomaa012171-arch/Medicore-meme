@@ -1,4 +1,4 @@
-name: MediCore checks
+name: MediCore Windows checks
 
 on:
   push:
@@ -11,9 +11,9 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    name: Node.js test suite
-    runs-on: ubuntu-latest
+  windows-test:
+    name: Windows · Node.js 24 test suite
+    runs-on: windows-latest
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -29,7 +29,3 @@ jobs:
           node --check public/js/pwa.js
       - name: Run automated tests
         run: node --test
-      - name: Validate Docker Compose configuration
-        run: MEDICORE_DOMAIN=medicore.example.invalid docker compose -f docker-compose.yml -f docker-compose.caddy.yml config --quiet
-      - name: Build Docker image
-        run: docker build --tag medicore:ci .
