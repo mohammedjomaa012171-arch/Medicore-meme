@@ -5,6 +5,7 @@
 // records, inventory, recalls, service requests and notifications.
 const crypto = require('node:crypto');
 const crud = require('./crud');
+const dataScope = require('./data-scope');
 const { tx, getSetting } = require('../db');
 const { verifyPassword } = require('./auth');
 const { HttpError, on, getRaw, today, nowIso } = crud;
@@ -346,9 +347,10 @@ function receivePo(ctx, poId) {
 // Work order actions with electronic signatures.
 function woAction(ctx, id, action, body = {}) {
   const db = ctx.db;
-  const wo = getRaw(db, 'work_orders', id);
-  if (!wo) throw new HttpError(404, 'Work order not found');
   if (!WRITER(ctx.user)) throw new HttpError(403, 'Not permitted');
+  const scoped = crud.get(ctx, 'work_orders', id);
+  const wo = getRaw(db, 'work_orders', scoped.id);
+  if (!wo) throw new HttpError(404, 'Work order not found');
   return tx(db, () => {
     switch (action) {
       case 'start':
@@ -454,7 +456,11 @@ function bulkWorkOrders(ctx, body = {}) {
   if (!cancel && !Object.keys(changes).length) throw new HttpError(400, 'Nothing to change.');
 
   let ids;
-  if (Array.isArray(body.ids)) ids = [...new Set(body.ids.map(Number).filter(Boolean))];
+  if (Array.isArray(body.ids)) {
+    ids = [...new Set(body.ids.map(Number).filter(Boolean))];
+    // Reject the whole request when any requested ID is outside the caller's scope.
+    for (const id of ids) crud.get(ctx, 'work_orders', id);
+  }
   else if (body.filter && typeof body.filter === 'object') {
     const { offset, limit, sort, dir, ...f } = body.filter; // eslint-disable-line no-unused-vars
     const r = crud.list(ctx, 'work_orders', { ...f, limit: BULK_MAX + 1, export: 1 });
@@ -539,6 +545,7 @@ function generatePMs(ctx) {
 
 function approveDeferral(ctx, scheduleId, body) {
   if (!MANAGER(ctx.user)) throw new HttpError(403, 'Supervisor role required.');
+  crud.get(ctx, 'pm_schedules', scheduleId);
   if (!body.until || !body.reason) throw new HttpError(400, 'Deferral date and reason are required.');
   return crud.update(sys(ctx), 'pm_schedules', scheduleId, { deferred_until: body.until, deferral_reason: body.reason, deferral_approved_by: `${ctx.user.full_name} ${today()}` });
 }
@@ -551,7 +558,8 @@ function bulkSchedule(ctx, body) {
   const interval = Number(body.interval_months || model.pm_interval_months);
   if (!interval) throw new HttpError(400, 'PM interval required (set it on the model or provide it).');
   const assets = ctx.db.prepare(`SELECT id FROM assets WHERE model_id = ? AND status NOT IN ('Retired','Disposed')
-    AND id NOT IN (SELECT asset_id FROM pm_schedules WHERE active = 1 AND COALESCE(procedure_id,0) = COALESCE(?,0))`).all(model.id, body.procedure_id || null);
+    AND id NOT IN (SELECT asset_id FROM pm_schedules WHERE active = 1 AND COALESCE(procedure_id,0) = COALESCE(?,0))`).all(model.id, body.procedure_id || null)
+    .filter(a => dataScope.canAccessAsset(ctx, a.id));
   return tx(ctx.db, () => assets.map(a => crud.create(ctx, 'pm_schedules', {
     asset_id: a.id, procedure_id: body.procedure_id || null, interval_months: interval, next_due: body.next_due || today(),
     program: body.program || 'Manufacturer Recommended', assigned_to: body.assigned_to || null, active: 1,
@@ -628,6 +636,7 @@ function limitsFor(step) {
 function startRun(ctx, body) {
   const db = ctx.db;
   if (!WRITER(ctx.user)) throw new HttpError(403, 'Not permitted');
+  crud.get(ctx, 'work_orders', Number(body.work_order_id));
   const wo = getRaw(db, 'work_orders', body.work_order_id);
   if (!wo) throw new HttpError(404, 'Work order not found');
   if (['Closed', 'Cancelled'].includes(wo.status)) throw new HttpError(409, 'Work order is closed.');
@@ -635,8 +644,11 @@ function startRun(ctx, body) {
   if (!p) throw new HttpError(404, 'Procedure not found');
   if (p.status !== 'Approved') throw new HttpError(409, 'Only approved procedures can be used for testing.');
   // Test equipment calibration check.
-  const teIds = [].concat(body.test_equipment_ids || []).map(Number).filter(Boolean);
-  const te = teIds.map(i => getRaw(db, 'assets', i)).filter(Boolean);
+  const teIds = [...new Set([].concat(body.test_equipment_ids || []).map(Number).filter(Boolean))];
+  const te = teIds.map(i => {
+    const row = crud.get(ctx, 'assets', i);
+    return getRaw(db, 'assets', row.id);
+  });
   const overdue = te.filter(t => !t.cal_due_date || t.cal_due_date < today());
   if (overdue.length && !body.override_cal) {
     throw new HttpError(409, `Test equipment calibration overdue or missing: ${overdue.map(t => t.asset_tag).join(', ')}`);
@@ -694,7 +706,8 @@ function evaluate(r, value) {
 
 function recordResults(ctx, runId, entries) {
   const db = ctx.db;
-  const run = getRaw(db, 'test_runs', runId);
+  const scopedRun = crud.get(ctx, 'test_runs', runId);
+  const run = getRaw(db, 'test_runs', scopedRun.id);
   if (!run) throw new HttpError(404, 'Test record not found');
   if (run.status !== 'In Progress') throw new HttpError(409, 'Test record is already completed.');
   if (!WRITER(ctx.user)) throw new HttpError(403, 'Not permitted');
@@ -743,7 +756,8 @@ function completeRun(ctx, runId, body) {
 }
 
 function discardRun(ctx, runId) {
-  if (!MANAGER(ctx.user) && getRaw(ctx.db, 'test_runs', runId)?.technician_id !== ctx.user.id) throw new HttpError(403, 'Not permitted');
+  const scopedRun = crud.get(ctx, 'test_runs', runId);
+  if (!MANAGER(ctx.user) && scopedRun.technician_id !== ctx.user.id) throw new HttpError(403, 'Not permitted');
   const run = getRaw(ctx.db, 'test_runs', runId);
   if (!run || run.status !== 'In Progress') throw new HttpError(409, 'Only in-progress records can be discarded.');
   tx(ctx.db, () => {
