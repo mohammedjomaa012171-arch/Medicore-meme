@@ -85,6 +85,8 @@ test('engineering-review failure-pattern aggregates respect facility and technic
   );
 
   addCompletedFailure(f.assetA1, f.departmentA1, 'FACILITY-A-ONLY');
+  addCompletedFailure(f.assetA1, f.departmentA2, 'OTHER-DEPARTMENT-ONLY');
+  addCompletedFailure(f.assetA1, f.departmentA2, 'OTHER-DEPARTMENT-ONLY');
   addCompletedFailure(f.assetB1, f.departmentB1, 'FACILITY-B-ONLY');
 
   const technician = f.context(f.technicianId, 'tech-a', 'technician', f.facilityA);
@@ -94,6 +96,11 @@ test('engineering-review failure-pattern aggregates respect facility and technic
   assert.ok(technicianCodes.includes('FACILITY-A-ONLY'));
   assert.equal(technicianCodes.includes('FACILITY-B-ONLY'), false,
     'technician must not receive cross-facility failure-pattern aggregates');
+  assert.equal(technicianCodes.includes('OTHER-DEPARTMENT-ONLY'), false,
+    'technician must not receive failure-pattern aggregates from an unassigned department');
+  const technicianAssetReview = technicianReview.items.find(item => item.asset_id === f.assetA1);
+  assert.equal(technicianAssetReview.maintenance_trend.most_repeated_failure_code_365_days, 'FACILITY-A-ONLY',
+    'per-asset maintenance history must exclude work orders from unassigned departments');
 
   const supervisor = f.context(f.supervisorId, 'supervisor-a', 'supervisor', f.facilityA);
   const supervisorReview = engineeringReview.list(supervisor, {});
@@ -101,6 +108,8 @@ test('engineering-review failure-pattern aggregates respect facility and technic
     group.failure_codes.map(item => item.failure_code));
   assert.equal(supervisorCodes.includes('FACILITY-B-ONLY'), false,
     'facility supervisor must not receive another hospital\'s failure-pattern aggregates');
+  assert.ok(supervisorCodes.includes('OTHER-DEPARTMENT-ONLY'),
+    'facility supervisor can review departments within the same facility');
 
   const globalAdmin = f.context(f.globalAdminId, 'admin-global', 'admin', f.facilityA, 1);
   const globalReview = engineeringReview.list(globalAdmin, {});
