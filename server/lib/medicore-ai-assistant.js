@@ -65,6 +65,12 @@ function buildEquipmentContext(item) {
       open_recall_count: Number(item.open_recall_count || 0),
       open_work_order_status: item.open_work_order_status || null,
       open_work_order_priority: item.open_work_order_priority || null,
+      work_order_history: {
+        total_count: Number(item.work_order_history_count || 0),
+        completed_count: Number(item.completed_work_order_count || 0),
+        latest_completed_type: item.latest_completed_work_order_type || null,
+        latest_completed_at: item.latest_completed_work_order_at || null,
+      },
       latest_inspection_status: item.latest_round_status || null,
       latest_inspection_date: item.latest_round_date || null,
       calibration_due_date: item.cal_due_date || null,
