@@ -394,12 +394,6 @@ function validate(ctx, e, merged) {
     }
   }
 
-  if (e.name === 'users' && !ctx.internal) {
-    const isGlobalAdmin = merged.role === 'admin' && Number(merged.facility_scope_all) === 1;
-    if (!isGlobalAdmin && merged.facility_id == null) {
-      throw new HttpError(400, 'Assign a home facility before activating this user account.');
-    }
-  }
   if (e.name === 'users' && Number(merged.facility_scope_all) === 1 && merged.role !== 'admin') {
     throw new HttpError(400, 'Global facility access can only be granted to an administrator.');
   }
@@ -431,6 +425,12 @@ function validate(ctx, e, merged) {
     }
     if (f.type === 'ref' && merged[f.name] != null && !getRaw(ctx.db, f.ref, merged[f.name])) {
       throw new HttpError(400, `${f.label}: referenced record does not exist`);
+    }
+  }
+  if (e.name === 'users' && !ctx.internal) {
+    const isGlobalAdmin = merged.role === 'admin' && Number(merged.facility_scope_all) === 1;
+    if (!isGlobalAdmin && merged.facility_id == null) {
+      throw new HttpError(400, 'Assign a home facility before activating this user account.');
     }
   }
 }
