@@ -349,13 +349,17 @@ route('GET', '/api/label-requests', (ctx) => {
   const rows = db.prepare(
     `SELECT * FROM label_print_requests ${manager ? '' : 'WHERE requested_by_id = ?'} ORDER BY CASE status WHEN 'Pending' THEN 0 WHEN 'Approved' THEN 1 WHEN 'Printing' THEN 2 ELSE 3 END, id DESC LIMIT 300`
   ).all(...(manager ? [] : [ctx.user.id]));
-  return { rows: rows.map(r => ({ ...r, asset_ids: JSON.parse(r.asset_ids_json) })) };
+  return { rows: rows.map(r => {
+    const asset_ids = JSON.parse(r.asset_ids_json);
+    const tags = asset_ids.length ? db.prepare(`SELECT asset_tag FROM assets WHERE id IN (${asset_ids.map(() => '?').join(',')}) ORDER BY asset_tag`).all(...asset_ids).map(a => a.asset_tag) : [];
+    return { ...r, asset_ids, asset_tags: tags };
+  }) };
 });
 route('POST', '/api/label-requests', async (ctx) => {
   need(['admin', 'supervisor', 'technician'].includes(ctx.user.role), 'Only clinical engineering staff can request equipment labels');
   const b = await jsonBody(ctx.req);
   const ids = [...new Set((Array.isArray(b.asset_ids) ? b.asset_ids : []).map(Number).filter(Number.isSafeInteger))];
-  if (!ids.length || ids.length > 200) throw new HttpError(400, 'Select between 1 and 200 equipment records.');
+  if (!ids.length || ids.length > 1000) throw new HttpError(400, 'Select between 1 and 1000 equipment records.');
   const quantity = Number(b.quantity || 1);
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) throw new HttpError(400, 'Copies per asset must be between 1 and 100.');
   const priority = ['Normal', 'High', 'Urgent'].includes(b.priority) ? b.priority : 'Normal';
