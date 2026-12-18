@@ -149,6 +149,9 @@ function askProvider(question, equipmentContext) {
 
 async function ask(ctx, body = {}, reviewModule, provider = askProvider) {
   requireStaff(ctx);
+  if (body.external_ai_consent !== true) {
+    throw new HttpError(400, 'Explicit consent is required before sharing equipment context with the external AI provider.');
+  }
   const question = validateQuestion(body.question);
   const assetId = Number(body.asset_id);
   if (!Number.isSafeInteger(assetId) || assetId <= 0) throw new HttpError(400, 'Select a valid equipment asset.');
