@@ -132,6 +132,14 @@ function scope(user, e) {
       params: [departmentId],
     };
   }
+  // Purchase orders are shared procurement records; technicians may see only
+  // the orders they created, while supervisors/admins retain hospital-wide access.
+  if (e.name === 'purchase_orders') {
+    return { sql: 'created_by = ?', params: [user.username] };
+  }
+  if (e.name === 'po_lines') {
+    return { sql: 'po_id IN (SELECT id FROM purchase_orders WHERE created_by = ?)', params: [user.username] };
+  }
   if (e.name === 'service_requests') {
     return {
       sql: 'COALESCE(service_requests.department_id, (SELECT department_id FROM assets WHERE id = service_requests.asset_id)) = ?',
