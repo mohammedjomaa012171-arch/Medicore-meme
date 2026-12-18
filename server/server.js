@@ -128,7 +128,7 @@ function meta(user) {
     version: VERSION, org_name: dbm.getSetting(db, 'org_name', 'Libre CMMS'), roles: ROLES, entities: ents, lookups,
     labels: {
       code: dbm.getSetting(db, 'label_code', 'qr'), qr_content: dbm.getSetting(db, 'label_qr_content', 'url'),
-      size: dbm.getSetting(db, 'label_size', 'standard'), public_url: dbm.getSetting(db, 'public_url', ''),
+      size: dbm.getSetting(db, 'label_size', 'standard'), public_url: dbm.getSetting(db, 'public_url', ''), printer_station: dbm.getSetting(db, 'label_printer_station', 'MediCore Hospital Print Station'), material_spec: dbm.getSetting(db, 'label_material_spec', 'Industrial PET/polyester + permanent acrylic adhesive + resin thermal-transfer ribbon'),
     },
     reports: Object.entries(reports.REPORTS).map(([k, r]) => ({ key: k, title: r.title, filters: r.filters })),
   };
