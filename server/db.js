@@ -137,6 +137,26 @@ CREATE INDEX IF NOT EXISTS ix_medicore_ai_sources_domain_status
   ON medicore_ai_knowledge_sources(domain_id, status, facility_id);
 CREATE INDEX IF NOT EXISTS ix_medicore_ai_sources_department
   ON medicore_ai_knowledge_sources(department_id, status);
+CREATE TABLE IF NOT EXISTS medicore_ai_knowledge_chunks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  source_id INTEGER NOT NULL REFERENCES medicore_ai_knowledge_sources(id) ON DELETE CASCADE,
+  facility_id INTEGER NOT NULL REFERENCES facilities(id),
+  department_id INTEGER REFERENCES departments(id),
+  domain_id TEXT NOT NULL,
+  chunk_index INTEGER NOT NULL,
+  heading TEXT,
+  content TEXT NOT NULL,
+  page_ref TEXT,
+  section_ref TEXT,
+  content_sha256 TEXT NOT NULL,
+  created_by INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  UNIQUE(source_id, chunk_index)
+);
+CREATE INDEX IF NOT EXISTS ix_medicore_ai_chunks_scope
+  ON medicore_ai_knowledge_chunks(facility_id, department_id, domain_id);
+CREATE INDEX IF NOT EXISTS ix_medicore_ai_chunks_source
+  ON medicore_ai_knowledge_chunks(source_id, chunk_index);
 `;
 
 // Extra columns on entity tables that are never edited through forms.
