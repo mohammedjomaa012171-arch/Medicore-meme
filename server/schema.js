@@ -641,6 +641,7 @@ const entities = {
       { name: 'full_name', label: 'Full Name', type: 'text', required: true, list: true },
       { name: 'role', label: 'Role', type: 'select', options: ROLES, default: 'technician', required: true, list: true },
       { name: 'email', label: 'Email', type: 'email', list: true, required: true, hint: 'Required. Used for notifications and emailed reports.' },
+      { name: 'email_daily_digest', label: 'Daily email digest', type: 'bool', default: 0, hint: 'Receive a daily summary of open work orders assigned to you or your active teams.' },
       { name: 'phone', label: 'Phone', type: 'text' },
       { name: 'title', label: 'Job Title', type: 'text' },
       { name: 'facility_id', label: 'Home Facility', type: 'ref', ref: 'facilities' },

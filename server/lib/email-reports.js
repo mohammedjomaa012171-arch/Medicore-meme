@@ -44,6 +44,16 @@ const DEFAULT_TEMPLATES = {
     '{sender_name}',
     '{org_name}',
   ].join('\n'),
+  email_daily_subject: 'Daily work order digest for {date}: {count} open',
+  email_daily_body: [
+    'Hello {name},',
+    '',
+    'Here is your daily summary of open work orders assigned to you or your active teams for {date}.',
+    '',
+    '{work_orders}',
+    '',
+    '{org_name}',
+  ].join('\n'),
 };
 const template = (db, key) => getSetting(db, key, '') || DEFAULT_TEMPLATES[key];
 const render = (tpl, vars) => String(tpl).replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? String(vars[k]) : m));
@@ -297,6 +307,52 @@ async function autoMonthly(db) {
   return pmSend({ db, user: null, internal: true, ip: 'scheduler' }, { month: ym, technician_ids: techs });
 }
 
+async function autoDailyDigest(db, now = new Date()) {
+  if (getSetting(db, 'email_daily_digest_enabled', '0') !== '1' || !mailer.configured(db)) return null;
+  const hour = Number(getSetting(db, 'email_daily_digest_hour', '7'));
+  if (!Number.isInteger(hour) || hour < 0 || hour > 23) throw new Error('Daily email digest hour must be between 0 and 23.');
+  if (now.getHours() < hour) return null;
+
+  const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const users = db.prepare(`SELECT id, full_name, email FROM users
+    WHERE active = 1 AND role IN ('technician', 'supervisor') AND email_daily_digest = 1 AND email IS NOT NULL AND email <> ''
+    ORDER BY id`).all();
+  const results = [];
+  for (const user of users) {
+    const related = `${date} - user ${user.id}`;
+    if (db.prepare(`SELECT 1 FROM email_log WHERE kind = 'Daily work order digest' AND related = ? AND status = 'Sent'`).get(related)) continue;
+    const workOrders = db.prepare(`SELECT w.wo_number, w.type, w.priority, w.status, w.due_date, w.problem,
+        a.asset_tag, a.description AS asset_description, f.name AS facility, d.name AS department
+      FROM work_orders w
+      LEFT JOIN assets a ON a.id = w.asset_id
+      LEFT JOIN facilities f ON f.id = a.facility_id
+      LEFT JOIN departments d ON d.id = a.department_id
+      WHERE w.status IN ('Open', 'Assigned', 'In Progress', 'Awaiting Parts', 'On Hold')
+        AND (w.assigned_to = ? OR w.team_id IN (
+          SELECT tm.team_id FROM team_members tm JOIN teams t ON t.id = tm.team_id
+          WHERE tm.user_id = ? AND t.active = 1
+        ))
+      ORDER BY CASE w.priority WHEN 'Emergency' THEN 0 WHEN 'Urgent' THEN 1 WHEN 'High' THEN 2 ELSE 3 END,
+        w.due_date IS NULL, w.due_date, w.id`).all(user.id, user.id);
+    const workOrderText = workOrders.length ? workOrders.map(wo =>
+      `${wo.wo_number} | ${wo.priority || 'Normal'} | ${wo.status} | Due ${wo.due_date || 'not set'} | ${wo.asset_tag || 'No asset'}${wo.asset_description ? ` (${wo.asset_description})` : ''} | ${wo.facility || ''}${wo.department ? ` / ${wo.department}` : ''} | ${wo.problem || wo.type}`
+    ).join('\n') : 'No open work orders are assigned to you or your active teams.';
+    const vars = { name: user.full_name, date, count: workOrders.length, work_orders: workOrderText, org_name: getSetting(db, 'org_name', 'Libre CMMS') };
+    const subject = render(template(db, 'email_daily_subject'), vars);
+    const text = render(template(db, 'email_daily_body'), vars);
+    const html = `<div style="font-family:Arial,sans-serif;font-size:14px">${escHtml(text).replace(/\n/g, '<br>')}</div>`;
+    try {
+      await mailer.send(db, { to: [user.email], subject, text, html }, {
+        kind: 'Daily work order digest', related, sent_by: 'scheduler',
+      });
+      results.push({ user_id: user.id, ok: true, count: workOrders.length });
+    } catch (err) {
+      results.push({ user_id: user.id, ok: false, error: err.message });
+    }
+  }
+  return { results, sent: results.filter(r => r.ok).length, failed: results.filter(r => !r.ok).length };
+}
+
 // Open UTL list for the Unable To Locate page (with department manager details).
 function utlList(ctx, q = {}) {
   if (!ctx.user) throw new HttpError(401, 'Please sign in');
@@ -310,4 +366,4 @@ function utlList(ctx, q = {}) {
   }), email_configured: mailer.configured(ctx.db) };
 }
 
-module.exports = { DEFAULT_TEMPLATES, render, deptManager, utlList, utlPreview, utlSend, utlPdfDownload, pmProgress, pmSend, pmPdfDownload, autoMonthly, utlRows };
+module.exports = { DEFAULT_TEMPLATES, render, deptManager, utlList, utlPreview, utlSend, utlPdfDownload, pmProgress, pmSend, pmPdfDownload, autoMonthly, autoDailyDigest, utlRows };

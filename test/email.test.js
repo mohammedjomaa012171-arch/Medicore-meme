@@ -16,6 +16,7 @@ process.env.LIBRE_DATA_DIR = dir;
 process.env.LIBRE_CONFIG = path.join(dir, 'none.json');
 const { handle, db } = require('../server/server');
 const pdf = require('../server/lib/pdf');
+const emailReports = require('../server/lib/email-reports');
 
 // ---- fake SMTP server ----
 const inbox = [];
@@ -104,6 +105,64 @@ test('Email', async (t) => {
     assert.match(inbox[0].data, /From: "?Clinical Engineering"? <biomed@example.org>/);
   });
 
+  await t.test('daily work-order digests are opt-in, scheduled, scoped and idempotent', async () => {
+    const user = db.prepare("SELECT id, email FROM users WHERE username = 'mtorres'").get();
+    const asset = db.prepare("SELECT id FROM assets WHERE status NOT IN ('Retired', 'Disposed') ORDER BY id LIMIT 1").get();
+    const wo = await api('POST', '/api/e/work_orders', {
+      type: 'Corrective',
+      asset_id: asset.id,
+      problem: 'Daily digest test work',
+    });
+    assert.equal(wo.status, 200, JSON.stringify(wo.data));
+    assert.equal((await api('PUT', `/api/e/work_orders/${wo.data.row.id}`, { assigned_to: user.id })).status, 200);
+    const team = await api('POST', '/api/e/teams', { name: 'Digest Queue', active: 1 });
+    assert.equal(team.status, 200, JSON.stringify(team.data));
+    assert.equal((await api('POST', '/api/e/team_members', { team_id: team.data.row.id, user_id: user.id })).status, 200);
+    const queued = await api('POST', '/api/e/work_orders', {
+      type: 'Corrective',
+      asset_id: asset.id,
+      team_id: team.data.row.id,
+      problem: 'Daily digest team queue test',
+    });
+    assert.equal(queued.status, 200, JSON.stringify(queued.data));
+
+    assert.equal((await api('PUT', '/api/settings', { email_daily_digest_hour: '24' })).status, 400);
+    assert.equal((await api('PUT', '/api/settings', { email_daily_digest_enabled: 'yes' })).status, 400);
+    assert.equal(await emailReports.autoDailyDigest(db, new Date(2026, 0, 2, 8)), null, 'feature is disabled by default');
+    assert.equal((await api('PUT', '/api/settings', {
+      email_daily_digest_enabled: '1',
+      email_daily_digest_hour: '7',
+    })).status, 200);
+    const beforeOptIn = await emailReports.autoDailyDigest(db, new Date(2026, 0, 2, 8));
+    assert.equal(beforeOptIn.sent, 0, 'users are not opted in by default');
+
+    assert.equal((await api('PUT', `/api/e/users/${user.id}`, { email_daily_digest: 1 })).status, 200);
+    const beforeHour = inbox.length;
+    assert.equal(await emailReports.autoDailyDigest(db, new Date(2026, 0, 2, 6)), null);
+    assert.equal(inbox.length, beforeHour, 'digest respects the configured send hour');
+
+    const sent = await emailReports.autoDailyDigest(db, new Date(2026, 0, 2, 7));
+    assert.equal(sent.sent, 1);
+    assert.equal(sent.failed, 0);
+    assert.deepEqual(inbox[inbox.length - 1].to, [user.email]);
+    assert.match(subjectOf(inbox[inbox.length - 1]), new RegExp(`Daily work order digest for 2026-01-02: ${sent.results[0].count} open`));
+    const digestText = part(inbox[inbox.length - 1].data, 'text/plain').toString();
+    assert.ok(digestText.includes(wo.data.row.wo_number), 'directly assigned work is included');
+    assert.ok(digestText.includes(queued.data.row.wo_number), 'active team-queue work is included');
+
+    const afterFirst = inbox.length;
+    const duplicate = await emailReports.autoDailyDigest(db, new Date(2026, 0, 2, 8));
+    assert.equal(duplicate.sent, 0);
+    assert.equal(inbox.length, afterFirst, 'successful digests are sent only once per user per day');
+
+    rejectRcpt = user.email;
+    const failed = await emailReports.autoDailyDigest(db, new Date(2026, 0, 3, 8));
+    rejectRcpt = null;
+    assert.equal(failed.failed, 1);
+    const retry = await emailReports.autoDailyDigest(db, new Date(2026, 0, 3, 9));
+    assert.equal(retry.sent, 1, 'failed digests can be retried later that day');
+  });
+
   await t.test('Unable To Locate: grouped by department and sent to each manager with a PDF', async () => {
     const icu = db.prepare("SELECT id FROM departments WHERE name = 'ICU'").get().id;
     const ed = db.prepare("SELECT id FROM departments WHERE name = 'Emergency'").get().id;
@@ -151,7 +210,7 @@ test('Email', async (t) => {
     rejectRcpt = null;
     assert.equal(f.data.failed, 1);
     assert.match(f.data.results[0].error, /rejected RCPT/);
-    assert.equal(db.prepare("SELECT COUNT(*) n FROM email_log WHERE status = 'Failed'").get().n, 1);
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM email_log WHERE kind = 'Unable To Locate' AND status = 'Failed'").get().n, 1);
     const dl = await api('GET', `/api/utl/report.pdf?utl_ids=${ids.join(',')}`);
     assert.equal(dl.type, 'application/pdf');
   });

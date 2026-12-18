@@ -32,12 +32,12 @@ Legend: **✔** implemented · **◐** partial · **○** roadmap
 | 18 | Multi-facility | ◐ | Multiple facilities and departments, filtering and reports per facility. ○ per-facility permissions. |
 | 19 | ISO / field service | ◐ | Customers linked to facilities, labor/mileage rates, customer contracts, billable WOs, travel miles. ○ quotes, invoicing, per-customer data isolation (multi-tenant) and customer portal logins. |
 | 20 | AI & automation | ○ | Planned as optional, reviewable suggestions (WO classification, troubleshooting search, anomaly detection on test results). |
-| 21 | Administration & security | ◐ | Role-based access (admin, supervisor, technician, requester, viewer), scrypt password hashing, lockout, session expiry, CSRF protection, security headers, HTTPS, audit trail, daily backups, editable code lists, CSV import/export, JSON REST API. SMTP email (SSL/STARTTLS, editable templates, email log): Unable To Locate reports to department managers with PDF attachments, PM progress reports to technicians and teams (on demand or monthly). Self-service "Forgot password" with a one-time emailed link (60 minutes, signs out all sessions). ○ SSO/LDAP, MFA, custom fields UI, email for every notification type. |
+| 21 | Administration & security | ◐ | Role-based access (admin, supervisor, technician, requester, viewer), scrypt password hashing, lockout, session expiry, CSRF protection, security headers, HTTPS, audit trail, daily backups, editable code lists, CSV import/export, JSON REST API. SMTP email (SSL/STARTTLS, editable templates, email log): Unable To Locate reports to department managers with PDF attachments, PM progress reports to technicians and teams (on demand or monthly), and admin-enabled, per-user opt-in daily work-order digests. Self-service "Forgot password" with a one-time emailed link (60 minutes, signs out all sessions). ○ SSO/LDAP, MFA, custom fields UI, event-triggered email notifications. |
 | 22 | End-to-end lifecycle | ✔ | Acquisition → acceptance test WO → PM/repairs/recalls → analytics → decommission WO (sets asset Retired). |
 
 ## Roadmap (proposed priority)
 
-1. Email (SMTP) notifications and daily digests
+1. Email (SMTP) notifications and daily digests — daily work-order digest is implemented; event-triggered notifications remain.
 2. Offline-capable mobile mode (service worker plus sync queue)
 3. LDAP / Active Directory and SAML/OIDC single sign-on, and TOTP multi-factor authentication
 4. Test-instrument integration (serial/USB bridge, starting with electrical safety analyzers)

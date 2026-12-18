@@ -545,7 +545,8 @@ route('POST', '/api/notifications/read', (ctx) => {
 // Administration
 const SETTING_KEYS = ['org_name', 'portal_enabled', 'portal_message', 'sla_emergency_hours', 'sla_urgent_hours', 'sla_high_hours', 'public_url', 'label_code', 'label_qr_content', 'label_size', 'device_lookup_online',
   'smtp_host', 'smtp_port', 'smtp_security', 'smtp_user', 'smtp_from', 'smtp_from_name', 'smtp_reply_to', 'smtp_allow_self_signed',
-  'email_utl_subject', 'email_utl_body', 'email_pm_subject', 'email_pm_body', 'pm_progress_auto', 'pm_progress_day', 'password_reset_enabled', 'po_approval_limit'];
+  'email_utl_subject', 'email_utl_body', 'email_pm_subject', 'email_pm_body', 'email_daily_digest_enabled', 'email_daily_digest_hour', 'email_daily_subject', 'email_daily_body',
+  'pm_progress_auto', 'pm_progress_day', 'password_reset_enabled', 'po_approval_limit'];
 route('GET', '/api/settings', (ctx) => {
   need(ctx.user.role === 'admin');
   const s = {}; for (const k of SETTING_KEYS) s[k] = dbm.getSetting(db, k, '') || emailReports.DEFAULT_TEMPLATES[k] || '';
@@ -558,6 +559,8 @@ route('GET', '/api/settings', (ctx) => {
 route('PUT', '/api/settings', async (ctx) => {
   need(ctx.user.role === 'admin');
   const b = await jsonBody(ctx.req);
+  if ('email_daily_digest_enabled' in b && !['0', '1'].includes(String(b.email_daily_digest_enabled))) throw new HttpError(400, 'Daily email digest must be On or Off.');
+  if ('email_daily_digest_hour' in b && !/^(?:[0-9]|1[0-9]|2[0-3])$/.test(String(b.email_daily_digest_hour))) throw new HttpError(400, 'Daily email digest hour must be between 0 and 23.');
   for (const k of SETTING_KEYS) if (k in b) dbm.setSetting(db, k, String(b[k] ?? '').slice(0, 5000));
   if (typeof b.smtp_pass === 'string' && b.smtp_pass !== '') dbm.setSetting(db, 'smtp_pass', b.smtp_pass);
   if (b.smtp_pass_clear) dbm.setSetting(db, 'smtp_pass', '');
@@ -669,6 +672,7 @@ function jobs() {
     if (created.length) console.log(`[pm] generated ${created.length} PM work orders`);
     logic.runAlerts(ctx);
     emailReports.autoMonthly(db).then(r => { if (r) console.log(`[email] monthly PM progress: ${r.sent} sent, ${r.failed} failed`); }).catch(e => console.error('[email]', e.message));
+    emailReports.autoDailyDigest(db).then(r => { if (r?.sent || r?.failed) console.log(`[email] daily work order digest: ${r.sent} sent, ${r.failed} failed`); }).catch(e => console.error('[email]', e.message));
     db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(new Date().toISOString());
     passwordReset.cleanup(db);
     if (config.backup.enabled && new Date().getHours() >= config.backup.hour) {
