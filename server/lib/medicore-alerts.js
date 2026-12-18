@@ -50,7 +50,12 @@ function list(ctx) {
   requireStaff(ctx);
   const scoped = dataScope.roundScope(ctx, 'r');
   const scopedAssets = dataScope.scopeSql(ctx.user, 'assets');
+  const scopedWorkOrders = dataScope.scopeSql(ctx.user, 'work_orders');
+  const workOrderScopeClause = alias => scopedWorkOrders
+    ? ` AND ${alias}.id IN (SELECT id FROM visible_work_orders)`
+    : '';
   const rows = ctx.db.prepare(`
+    ${scopedWorkOrders ? `WITH visible_work_orders AS (SELECT id FROM work_orders WHERE ${scopedWorkOrders.sql})` : ''}
     SELECT
       i.id AS round_item_id,
       i.round_id,
@@ -74,7 +79,7 @@ function list(ctx) {
       m.model,
       (
         SELECT w.id FROM work_orders w
-        WHERE w.asset_id = a.id
+        WHERE w.asset_id = a.id${workOrderScopeClause('w')}
           AND w.status NOT IN ('Completed', 'Closed', 'Cancelled')
         ORDER BY
           CASE w.priority
@@ -86,7 +91,7 @@ function list(ctx) {
       ) AS open_work_order_id,
       (
         SELECT w.wo_number FROM work_orders w
-        WHERE w.asset_id = a.id
+        WHERE w.asset_id = a.id${workOrderScopeClause('w')}
           AND w.status NOT IN ('Completed', 'Closed', 'Cancelled')
         ORDER BY
           CASE w.priority
@@ -98,7 +103,7 @@ function list(ctx) {
       ) AS open_work_order_number,
       (
         SELECT w.status FROM work_orders w
-        WHERE w.asset_id = a.id
+        WHERE w.asset_id = a.id${workOrderScopeClause('w')}
           AND w.status NOT IN ('Completed', 'Closed', 'Cancelled')
         ORDER BY
           CASE w.priority
@@ -138,7 +143,7 @@ function list(ctx) {
       CASE i.status WHEN 'Out of Service' THEN 1 WHEN 'Needs Attention' THEN 2 ELSE 3 END,
       r.round_date DESC, r.id DESC, a.asset_tag
     LIMIT 250
-  `).all(...(scoped ? scoped.params : []), ...(scopedAssets ? scopedAssets.params : []));
+  `).all(...(scopedWorkOrders ? scopedWorkOrders.params : []), ...(scoped ? scoped.params : []), ...(scopedAssets ? scopedAssets.params : []));
 
   return rows.map(row => {
     const alert = { ...row };
