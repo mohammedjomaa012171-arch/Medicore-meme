@@ -11,6 +11,11 @@ class GovernanceError extends Error {
 
 const nowIso = () => new Date().toISOString();
 
+// No autonomous task executor or supervised development worker is implemented yet.
+// Keep this false until execution, approvals, audit, cancellation and rollback are tested.
+const AUTONOMOUS_EXECUTION_AVAILABLE = false;
+const SAFE_AUTONOMOUS_ACTIONS = Object.freeze(['monitor', 'draft', 'test', 'document', 'report']);
+
 function owner(db) {
   return db.prepare('SELECT * FROM medicore_owner_identity WHERE id = 1').get();
 }
@@ -45,8 +50,15 @@ function status(db, user) {
     founder: isFounder(db, user),
     owner_user_id: isFounder(db, user) ? Number(ownerRow.user_id) : null,
     authority_hierarchy: [
-      'Founder / Owner', 'MediCore AI', 'System Administrators', 'Supervisors', 'Technicians and Engineers', 'Requesters and Viewers',
+      'Founder / Owner (ultimate human authority)',
+      'Server-enforced authorization and Founder-approved policy',
+      'Human system administrators',
+      'Supervisors',
+      'Technicians and Engineers',
+      'Requesters and Viewers',
     ],
+    ai_authority: 'MediCore AI is a constrained service actor. It has no authority above any human role and cannot grant itself permissions.',
+    autonomous_execution_available: AUTONOMOUS_EXECUTION_AVAILABLE,
     mode: state.mode,
     ai_enabled: Number(state.enabled) === 1,
     paused: Number(state.paused) === 1,
@@ -104,16 +116,27 @@ function reauthenticate(db, ctx, body) {
   db.prepare(`INSERT INTO medicore_ai_action_history
     (ts, actor_id, actor_name, actor_type, action, target_type, target_id, result, evidence_json, ip)
     VALUES (?, ?, ?, 'system', 'sensitive_reauthentication', 'session', ?, 'completed', '{}', ?)`)
-    .run(at, ctx.user.id, ctx.user.username, String(ctx.token || ''), ctx.ip || null);
+    .run(at, ctx.user.id, ctx.user.username,
+      crypto.createHash('sha256').update(String(ctx.token || '')).digest('hex').slice(0, 16),
+      ctx.ip || null);
   return { ok: true, reauthenticated_until: new Date(Date.now() + 15 * 60e3).toISOString() };
 }
 
 function boundedProfile(value) {
-  if (value == null) return {};
-  if (typeof value !== 'object' || Array.isArray(value)) throw new GovernanceError(400, 'AI permission profile must be a JSON object.');
-  const json = JSON.stringify(value);
-  if (json.length > 10000) throw new GovernanceError(400, 'AI permission profile is too large.');
-  return value;
+  if (value == null) return { allowed_autonomous_actions: [] };
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    throw new GovernanceError(400, 'AI permission profile must be a JSON object.');
+  }
+  const keys = Object.keys(value);
+  if (keys.some(key => key !== 'allowed_autonomous_actions')) {
+    throw new GovernanceError(400, 'Only the approved autonomous-action allowlist can be configured.');
+  }
+  const actions = value.allowed_autonomous_actions == null ? [] : value.allowed_autonomous_actions;
+  if (!Array.isArray(actions) || actions.length > SAFE_AUTONOMOUS_ACTIONS.length
+    || actions.some(action => typeof action !== 'string' || !SAFE_AUTONOMOUS_ACTIONS.includes(action))) {
+    throw new GovernanceError(400, 'The permission profile contains an unsupported or unsafe action.');
+  }
+  return { allowed_autonomous_actions: [...new Set(actions)] };
 }
 
 function recordAiAction(db, ctx, action, result, evidence) {
@@ -147,7 +170,10 @@ function control(db, ctx, body) {
   else if (action === 'set_mode') {
     mode = String(body.mode || '');
     if (!['assistant', 'supervised', 'founder_autonomous'].includes(mode)) throw new GovernanceError(400, 'Invalid AI operating mode.');
-    if (mode === 'founder_autonomous' && away !== 1) throw new GovernanceError(409, 'Founder Away must be active for founder-delegated autonomous mode.');
+    if (mode === 'founder_autonomous') {
+      if (away !== 1) throw new GovernanceError(409, 'Founder Away must be active before selecting delegated mode.');
+      throw new GovernanceError(409, 'Autonomous mode is unavailable until a verified task executor, approval gates, audit trail, cancellation and rollback are implemented.');
+    }
   } else if (action === 'set_permission_profile') {
     profile = boundedProfile(body.permission_profile);
   } else if (action === 'founder_away') {
@@ -175,12 +201,13 @@ function aiActionPermitted(db, user, action) {
   if (Number(state.enabled) !== 1 || Number(state.paused) === 1) return false;
   let profile = {};
   try { profile = JSON.parse(state.policy_json || '{}'); } catch { return false; }
-  if (state.mode === 'assistant') return ['answer', 'draft', 'read'].includes(action);
-  if (state.mode === 'supervised') return ['answer', 'draft', 'read', 'prepare', 'recommend', 'report'].includes(action);
+  if (state.mode === 'assistant') return ['answer', 'draft', 'read', 'test'].includes(action);
+  if (state.mode === 'supervised') return ['answer', 'draft', 'read', 'prepare', 'recommend', 'report', 'test'].includes(action);
   if (state.mode === 'founder_autonomous') {
+    if (!AUTONOMOUS_EXECUTION_AVAILABLE) return false;
     if (Number(state.founder_away) !== 1 || !isFounder(db, user)) return false;
     const allowed = Array.isArray(profile.allowed_autonomous_actions) ? profile.allowed_autonomous_actions : [];
-    return allowed.includes(action);
+    return SAFE_AUTONOMOUS_ACTIONS.includes(action) && allowed.includes(action);
   }
   return false;
 }
@@ -195,4 +222,6 @@ module.exports = {
   reauthenticate,
   control,
   aiActionPermitted,
+  AUTONOMOUS_EXECUTION_AVAILABLE,
+  SAFE_AUTONOMOUS_ACTIONS,
 };
