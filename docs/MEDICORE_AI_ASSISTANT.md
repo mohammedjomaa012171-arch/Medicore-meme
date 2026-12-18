@@ -18,6 +18,8 @@ The integration uses the OpenAI Chat Completions HTTPS API and Node.js built-in 
 
 ## What leaves the hospital server
 
+Before sending, the user must actively approve an explicit consent checkbox confirming that the equipment context and question will be shared with the configured external AI provider and that the question contains no patient-identifiable information. Without this approval, the browser does not submit the request.
+
 When a biomedical staff member explicitly submits a question, MediCore sends:
 - Structured equipment category, manufacturer, model, criticality and registered service status.
 - Engineering review priority, evidence codes/findings and advisory recommendations.
