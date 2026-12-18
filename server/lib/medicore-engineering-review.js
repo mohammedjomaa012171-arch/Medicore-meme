@@ -20,10 +20,14 @@ function positiveId(value, label) {
 }
 
 function analyzeMaintenanceTrend(row = {}) {
-  const recent = Math.max(0, Number(row.corrective_wo_last_90_days || 0));
-  const previous = Math.max(0, Number(row.corrective_wo_previous_90_days || 0));
-  const total = Math.max(0, Number(row.completed_corrective_wo_180_days || 0));
-  const repeatedCount = Math.max(0, Number(row.top_failure_code_count_365_days || 0));
+  const safeCount = value => {
+    const number = Number(value);
+    return Number.isFinite(number) && number > 0 ? number : 0;
+  };
+  const recent = safeCount(row.corrective_wo_last_90_days);
+  const previous = safeCount(row.corrective_wo_previous_90_days);
+  const total = safeCount(row.completed_corrective_wo_180_days);
+  const repeatedCount = safeCount(row.top_failure_code_count_365_days);
   const repeatedCode = row.top_failure_code_365_days || null;
   const signals = [];
 
