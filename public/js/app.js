@@ -3033,10 +3033,10 @@ async function viewEngineeringReview(el) {
               h('h3', {}, 'Maintenance trend indicators'),
               h('span', { class: 'pill ' + (trend.status === 'Pattern To Review' ? 'warn' : '') }, trend.status || 'Insufficient History')),
             h('div', { class: 'grid g2' },
-              h('div', {}, h('div', { class: 'muted small' }, 'Recent 90 days: ' + Number(trend.recent_90_day_count || 0)),
-                h('div', { class: 'muted small' }, 'Previous 90 days: ' + Number(trend.preceding_90_day_count || 0))),
-              h('div', {}, h('div', { class: 'muted small' }, 'Most repeated failure code: ' + (trend.most_repeated_failure_code_365_days || 'Not recorded')),
-                h('div', { class: 'muted small' }, 'Occurrences in 365 days: ' + Number(trend.most_repeated_failure_code_count_365_days || 0)))),
+              h('div', {}, h('div', { class: 'muted small' }, 'Recent 90 days: ', Number(trend.recent_90_day_count || 0)),
+                h('div', { class: 'muted small' }, 'Previous 90 days: ', Number(trend.preceding_90_day_count || 0))),
+              h('div', {}, h('div', { class: 'muted small' }, 'Most repeated failure code: ', trend.most_repeated_failure_code_365_days || 'Not recorded'),
+                h('div', { class: 'muted small' }, 'Occurrences in 365 days: ', Number(trend.most_repeated_failure_code_count_365_days || 0)))),
             trendSignals,
             h('p', { class: 'muted small' }, 'Descriptive history only — not a failure prediction.'));
           const workLink = item.open_work_order_id
