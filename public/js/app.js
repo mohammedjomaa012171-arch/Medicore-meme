@@ -421,7 +421,7 @@ async function boot() {
 
 function authShell(title, ...kids) {
   $('#app').replaceChildren(h('div', { class: 'auth' }, h('div', { class: 'card stack' },
-    h('div', { class: 'logo' }, h('img', { src: '/medicore-logo.svg', alt: 'MediCore — Innovative Solutions for Better Healthcare' })),
+    h('div', { class: 'logo' }, h('img', { src: '/medicore-logo.svg', alt: 'MediCore CMMS AI — Healthcare Technology Management' })),
     h('div', { class: 'auth-tools' }, languageButton()),
     h('h1', { class: 'auth-title' }, title),
     ...kids,
@@ -562,13 +562,13 @@ async function logout() {
 // ======================================================================
 async function startApp() {
   S.meta = await api('GET', '/api/meta');
-  document.title = `${S.meta.org_name} - MediCore`; 
+  document.title = `MediCore CMMS AI - ${S.meta.org_name}`; 
   const groups = {};
   for (const e of Object.values(S.meta.entities)) if (e.group) (groups[e.group] = groups[e.group] || []).push(e);
   const order = ['Maintenance', 'Equipment', 'Help Desk', 'Inventory', 'Vendors & Contracts', 'Compliance', 'Knowledge', 'People', 'Organization'];
   const isMgr = ['admin', 'supervisor'].includes(S.user.role);
   const side = h('nav', { class: 'side', id: 'main-nav', 'aria-label': 'Main navigation' },
-    h('div', { class: 'brand' }, h('img', { src: '/medicore-logo-light.svg', alt: 'MediCore — Innovative Solutions for Better Healthcare' })),
+    h('div', { class: 'brand' }, h('img', { src: '/medicore-logo-light.svg', alt: 'MediCore CMMS AI — Healthcare Technology Management' })),
     S.user.role !== 'requester' ? h('a', { href: '#/dashboard' }, 'Dashboard') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/my-work' }, 'My Work') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/scan' }, 'Scan / Find Asset') : null,
@@ -2838,7 +2838,7 @@ async function viewLabels(el, params) {
 }
 
 function viewAbout(el) {
-  el.replaceChildren(h('div', { class: 'card', style: 'max-width:720px' }, h('h1', {}, 'MediCore'), h('p', { class: 'muted' }, 'Innovative Solutions for Better Healthcare'),
+  el.replaceChildren(h('div', { class: 'card', style: 'max-width:720px' }, h('h1', {}, 'MediCore CMMS AI'), h('p', { class: 'muted' }, 'Healthcare Technology Management · Biomedical Equipment Management'),
     h('p', {}, `Version ${S.meta.version}`),
     h('p', {}, 'MediCore provides a clear, branded workspace for healthcare technology management and medical equipment service.'),
     h('p', {}, 'This edition is based on Libre CMMS. Copyright © 2026 CreativeMed LLC. Licensed under the GNU Affero General Public License v3.0 or later. This program comes with ABSOLUTELY NO WARRANTY. The source code is available to all users of this server under the terms of the AGPL.'),
@@ -2946,7 +2946,7 @@ async function viewBiomedicalAlerts(el) {
         h('a', { class: 'btn', href: '#/assets/' + alert.asset_id }, 'Open asset record'),
         alert.open_work_order_id
           ? h('a', { class: 'btn primary', href: '#/work_orders/' + alert.open_work_order_id }, 'Open ' + (alert.open_work_order_number || 'linked work order'))
-          : h('span', { class: 'muted small' }, 'No open work order is currently linked. Review before creating one.'),
+          : h('a', { class: 'btn primary', href: '#/work_orders/new?' + qs({ asset_id: alert.asset_id, department_id: alert.department_id, type: 'Corrective', problem: ('MediCore biomedical round #' + alert.round_id + ': ' + (alert.findings || 'Follow-up requested')).slice(0, 900) }) }, 'Prepare work order'),
         h('a', { class: 'btn', href: '#/medicore-rounds/' + alert.round_id }, 'Open inspection round'))
     ));
     el.replaceChildren(
@@ -2998,6 +2998,7 @@ async function viewMemeOverview(el) {
           h('div', { class: 'muted' }, 'Biomedical equipment management · ' + new Date().toLocaleDateString())),
         h('div', { class: 'actions' },
           h('a', { class: 'btn primary', href: '#/medicore-rounds' }, 'Start / View Rounds'),
+          h('a', { class: 'btn', href: '#/medicore-reports' }, 'MEME Reports'),
           h('a', { class: 'btn', href: '#/dashboard' }, 'Full CMMS Dashboard'))),
       h('div', { class: 'kpis' },
         tile(Number(k.active_assets || 0).toLocaleString(), 'Active medical assets', '#/list/assets?view=active'),
