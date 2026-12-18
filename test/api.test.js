@@ -284,6 +284,21 @@ test('Libre end-to-end', async (t) => {
     assert.ok(!alerts.data.some(x => x.asset_id === asset.id), 'later completed Operational inspection clears the alert');
   });
 
+  await t.test('MediCore MEME reporting date filters and department aggregates', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const report = await api('GET', '/api/medicore/reports/rounds?' + new URLSearchParams({ from: today, to: today }));
+    assert.equal(report.status, 200, JSON.stringify(report.data));
+    assert.ok(report.data.summary.rounds >= 2);
+    assert.ok(report.data.summary.expected_checks > 0);
+    assert.ok(report.data.summary.inspected_checks > 0);
+    assert.ok(report.data.by_department.length > 0);
+    assert.ok(report.data.by_department.some(x => x.inspected_checks > 0));
+    assert.ok(report.data.by_day.some(x => x.round_date === today));
+    assert.equal((await api('GET', '/api/medicore/reports/rounds?from=2026-02-30&to=' + today)).status, 400);
+    assert.equal((await api('GET', '/api/medicore/reports/rounds?from=2026-12-19&to=2026-12-18')).status, 400);
+    assert.equal((await api('GET', '/api/medicore/reports/rounds?facility_id=invalid')).status, 400);
+  });
+
   await t.test('roles enforced', async () => {
     const tech = (await api('GET', '/api/e/users?q=mtorres')).data.rows[0];
     assert.equal((await api('POST', `/api/users/${tech.id}/password`, { password: 'TechPass123' })).status, 200);
