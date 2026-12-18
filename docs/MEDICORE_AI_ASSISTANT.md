@@ -46,6 +46,6 @@ Review the organization's privacy, security and procurement requirements before 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/medicore/ai/status` | Returns whether the optional provider is configured and the selected model. |
-| POST | `/api/medicore/ai/ask` | Body: `{ "asset_id": 123, "question": "..." }`; returns advisory text, evidence codes and a mandatory disclaimer. |
+| POST | `/api/medicore/ai/ask` | Body: `{ "asset_id": 123, "question": "...", "external_ai_consent": true }`; the server rejects requests without explicit per-request consent and returns advisory text, evidence codes and a mandatory disclaimer. |
 
 All requests use the existing authenticated session and CSRF protection.
