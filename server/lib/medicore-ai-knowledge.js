@@ -359,6 +359,7 @@ function review(ctx, id, input = {}) {
     nextStatus = 'under_review';
   } else if (action === 'approve' && row.status === 'under_review') {
     if (chunkCount(ctx, row.id) < 1) fail(409, 'Add extracted source text and citation anchors before approving this knowledge source.');
+    if (!note) fail(400, 'A reviewer approval note is required.');
     if (!APPROVABLE_LICENCES.has(row.licence_status)) {
       fail(409, 'The source cannot be approved until its licence and permitted-use status are verified.');
     }
