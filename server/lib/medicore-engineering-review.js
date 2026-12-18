@@ -60,6 +60,37 @@ function analyzeMaintenanceTrend(row = {}) {
   };
 }
 
+function summarizeFailurePatterns(rows = []) {
+  const groups = new Map();
+  for (const row of rows) {
+    const category = row.device_category || 'Unclassified';
+    const manufacturer = row.manufacturer || 'Unspecified';
+    const model = row.model || 'Unspecified';
+    const key = JSON.stringify([category, manufacturer, model]);
+    if (!groups.has(key)) {
+      groups.set(key, { category, manufacturer, model, failure_codes: [] });
+    }
+    groups.get(key).failure_codes.push({
+      failure_code: row.failure_code,
+      completed_corrective_work_orders: Number(row.work_order_count) || 0,
+      affected_assets: Number(row.affected_asset_count) || 0,
+    });
+  }
+  return [...groups.values()]
+    .map(group => ({
+      ...group,
+      failure_codes: group.failure_codes.sort((a, b) =>
+        b.completed_corrective_work_orders - a.completed_corrective_work_orders
+        || String(a.failure_code).localeCompare(String(b.failure_code))
+      ).slice(0, 3),
+    }))
+    .sort((a, b) =>
+      (b.failure_codes[0]?.completed_corrective_work_orders || 0)
+      - (a.failure_codes[0]?.completed_corrective_work_orders || 0)
+    )
+    .slice(0, 20);
+}
+
 function evaluate(row) {
   const evidence = [];
   const recommendations = [];
@@ -331,6 +362,33 @@ function list(ctx, query = {}) {
     LIMIT 1000
   `).all(...params);
 
+  const patternWhere = [
+    "w.type = 'Corrective'",
+    "w.status IN ('Completed','Closed')",
+    "NULLIF(TRIM(w.failure_code), '') IS NOT NULL",
+    "julianday(COALESCE(w.completed_at, w.updated_at, w.created_at)) >= julianday('now', '-365 days')",
+  ];
+  const patternParams = [];
+  if (facilityId != null) { patternWhere.push('a.facility_id = ?'); patternParams.push(facilityId); }
+  if (departmentId != null) { patternWhere.push('a.department_id = ?'); patternParams.push(departmentId); }
+  const failurePatternRows = ctx.db.prepare(`
+    SELECT
+      m.category AS device_category,
+      m.manufacturer,
+      m.model,
+      TRIM(w.failure_code) AS failure_code,
+      COUNT(*) AS work_order_count,
+      COUNT(DISTINCT a.id) AS affected_asset_count
+    FROM work_orders w
+    JOIN assets a ON a.id = w.asset_id
+    LEFT JOIN models m ON m.id = a.model_id
+    WHERE ${patternWhere.join(' AND ')}
+    GROUP BY m.category, m.manufacturer, m.model, TRIM(w.failure_code)
+    ORDER BY COUNT(*) DESC, m.category, m.manufacturer, m.model, TRIM(w.failure_code)
+    LIMIT 100
+  `).all(...patternParams);
+  const failurePatterns = summarizeFailurePatterns(failurePatternRows);
+
   const evaluated = rows.map(row => {
     const result = evaluate({ ...row, today });
     return { ...row, ...result, rule_version: '1.0' };
@@ -353,7 +411,7 @@ function list(ctx, query = {}) {
       monitor: evaluated.filter(x => x.review_priority === 'Monitor').length,
       routine: evaluated.filter(x => x.review_priority === 'Routine').length,
     },
-    items: evaluated,
+    failure_patterns: failurePatterns,\n    items: evaluated,
   };
 }
 
@@ -460,4 +518,4 @@ function listDecisions(ctx, query = {}) {
   });
 }
 
-module.exports = { list, evaluate, analyzeMaintenanceTrend, positiveId, recordDecision, listDecisions };
+module.exports = { list, evaluate, analyzeMaintenanceTrend, summarizeFailurePatterns, positiveId, recordDecision, listDecisions };
