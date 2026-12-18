@@ -462,3 +462,25 @@ html[dir="rtl"] #portal details summary { cursor:pointer; }
   #portal .portal-tools .btn { min-height:40px; }
   #portal .form .btn { width:100%; justify-content:center; }
 }
+
+
+/* MediCore hospital label print station */
+.label-station-banner { display:flex; flex-wrap:wrap; gap:.65rem; align-items:center; }
+.label-station-table td { vertical-align:middle; }
+.label-station-table .actions { display:flex; flex-wrap:wrap; gap:.35rem; }
+.label-requester { font-weight:650; }
+.label-material-note { border-inline-start:4px solid var(--brand-2); padding:.65rem .8rem; background:var(--info-bg); border-radius:6px; }
+.badge.warn { background:var(--warn-bg); color:var(--warn); }
+.badge.info { background:var(--info-bg); color:#14516b; }
+.badge.ok { background:var(--ok-bg); color:var(--ok); }
+.badge.bad { background:var(--bad-bg); color:var(--bad); }
+@media (max-width:600px) {
+  .label-station-table table { min-width:850px; }
+  .label-station-table .actions .btn { min-height:40px; }
+  .label-station-banner { align-items:stretch; }
+}
+@media print {
+  .no-print { display:none !important; }
+  .label-sheet { break-inside:avoid; }
+  .asset-label { print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+}
