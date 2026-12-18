@@ -61,7 +61,13 @@ test('Libre end-to-end', async (t) => {
     assert.equal(request.quantity, 3);
     assert.equal(request.status, 'Pending');
     assert.equal((await api('POST', '/api/label-requests/' + created.data.id + '/action', { action: 'approve' })).status, 200);
+    assert.equal((await api('GET', '/api/label-requests/' + created.data.id + '/preview')).status, 409, 'approved jobs cannot be previewed before the print station starts them');
+    assert.equal((await api('POST', '/api/label-requests/' + created.data.id + '/action', { action: 'printed' })).status, 409, 'printing cannot be confirmed before the job starts');
     assert.equal((await api('POST', '/api/label-requests/' + created.data.id + '/action', { action: 'start', station_name: 'Biomedical Engineering Print Desk' })).status, 200);
+    const preview = await api('GET', '/api/label-requests/' + created.data.id + '/preview');
+    assert.equal(preview.status, 200, JSON.stringify(preview.data));
+    assert.deepEqual(preview.data.asset_ids, [asset.id]);
+    assert.equal(preview.data.quantity, 3);
     assert.equal((await api('POST', '/api/label-requests/' + created.data.id + '/action', { action: 'printed' })).status, 200);
     queue = await api('GET', '/api/label-requests');
     request = queue.data.rows.find(r => r.id === created.data.id);
@@ -69,6 +75,7 @@ test('Libre end-to-end', async (t) => {
     assert.equal(request.printed_by_name, 'Admin User');
     assert.equal(request.station_name, 'Biomedical Engineering Print Desk');
     assert.equal(request.reprint_count, 0);
+    assert.equal((await api('GET', '/api/label-requests/' + created.data.id + '/preview')).status, 200, 'completed jobs can be previewed for an explicitly recorded reprint');
     assert.equal((await api('POST', '/api/label-requests/' + created.data.id + '/action', { action: 'printed' })).status, 200);
     queue = await api('GET', '/api/label-requests');
     request = queue.data.rows.find(r => r.id === created.data.id);
