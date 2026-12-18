@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const ai = require('../server/lib/medicore-ai-assistant');
-const { analyzeMaintenanceTrend } = require('../server/lib/medicore-engineering-review');
+const { analyzeMaintenanceTrend, summarizeFailurePatterns } = require('../server/lib/medicore-engineering-review');
 
 test('MediCore AI question validation rejects empty and oversized prompts', () => {
   assert.throws(() => ai.validateQuestion('short'), { status: 400 });
@@ -205,4 +205,21 @@ test('maintenance trend safely handles missing or malformed counts', () => {
   assert.equal(result.status, 'Insufficient History');
   assert.equal(result.recent_90_day_count, 0);
   assert.equal(result.most_repeated_failure_code_count_365_days, 0);
+});
+
+test('failure patterns group by recorded device model and retain top coded failures', () => {
+  const result = summarizeFailurePatterns([
+    { device_category: 'Patient Monitor', manufacturer: 'Example Medical', model: 'Monitor X', failure_code: 'Battery', work_order_count: 4, affected_asset_count: 3 },
+    { device_category: 'Patient Monitor', manufacturer: 'Example Medical', model: 'Monitor X', failure_code: 'Display', work_order_count: 2, affected_asset_count: 2 },
+    { device_category: 'Infusion Pump', manufacturer: 'Example Medical', model: 'Pump Y', failure_code: 'Occlusion sensor', work_order_count: 5, affected_asset_count: 4 },
+  ]);
+  assert.equal(result.length, 2);
+  assert.equal(result[0].model, 'Pump Y');
+  assert.equal(result[0].failure_codes[0].failure_code, 'Occlusion sensor');
+  assert.equal(result[1].model, 'Monitor X');
+  assert.deepEqual(result[1].failure_codes.map(x => x.failure_code), ['Battery', 'Display']);
+});
+
+test('failure pattern aggregation safely handles an empty history', () => {
+  assert.deepEqual(summarizeFailurePatterns([]), []);
 });

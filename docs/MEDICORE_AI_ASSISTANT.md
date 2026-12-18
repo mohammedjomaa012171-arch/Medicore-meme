@@ -56,3 +56,8 @@ Biomedical staff can open the assistant directly from an equipment card in Daily
 | POST | `/api/medicore/ai/ask` | Body: `{ "asset_id": 123, "question": "...", "external_ai_consent": true }`; the server rejects requests without explicit per-request consent and returns advisory text, evidence codes and a mandatory disclaimer. |
 
 All requests use the existing authenticated session and CSRF protection.
+
+
+## Device-model failure patterns
+
+Engineering Review groups completed corrective work orders from the last 365 days by recorded category, manufacturer, model and structured failure code. It displays historical counts only, not failure rates or predictions. Fleet size, utilization, age and reporting completeness are not normalized.
