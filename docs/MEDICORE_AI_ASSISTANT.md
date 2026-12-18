@@ -32,7 +32,7 @@ Review the organization's privacy, security and procurement requirements before 
 
 ## Workflow entry points
 
-Biomedical staff can open the assistant directly from an equipment card in Daily Biomedical Rounds or Engineering Review. The equipment is preselected and the question is prefilled for that workflow; staff can edit it before sending. The assistant still obtains its context from the structured engineering-review API. Free-text round findings are not added to the provider context, and every external request requires a fresh consent confirmation.
+Biomedical staff can open the assistant directly from an equipment card in Daily Biomedical Rounds, Engineering Review or PM Planner. The equipment is preselected and the question is prefilled for that workflow; staff can edit it before sending. PM Planner exposes the entry point to biomedical staff for both scheduled PM rows and assets without a PM schedule. The assistant still obtains its context from the structured engineering-review API. Free-text round findings are not added to the provider context, and every external request requires a fresh consent confirmation.
 
 ## Safety boundaries
 
