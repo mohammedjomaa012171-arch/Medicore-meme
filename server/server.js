@@ -447,6 +447,7 @@ route('GET', '/api/assets/:id/flags', (ctx, p) => {
 });
 route('POST', '/api/assets/:id/utl', async (ctx, p) => {
   need(['admin', 'supervisor', 'technician'].includes(ctx.user.role));
+  crud.get(ctx, 'assets', Number(p.id));
   const b = await jsonBody(ctx.req);
   if (!String(b.notes || '').trim()) throw new HttpError(400, 'Describe where you searched (required).');
   dbm.tx(db, () => logic.markUtl(ctx, Number(p.id), { source: 'Manual', notes: b.notes }));
@@ -454,6 +455,7 @@ route('POST', '/api/assets/:id/utl', async (ctx, p) => {
 });
 route('POST', '/api/assets/:id/located', async (ctx, p) => {
   need(['admin', 'supervisor', 'technician'].includes(ctx.user.role));
+  crud.get(ctx, 'assets', Number(p.id));
   const b = await jsonBody(ctx.req);
   dbm.tx(db, () => logic.resolveUtl(ctx, Number(p.id), `Located manually${b.notes ? ': ' + b.notes : ''}`));
   return { row: crud.getRaw(db, 'assets', Number(p.id)) };
@@ -483,7 +485,10 @@ route('POST', '/api/runs/:id/complete', async (ctx, p) => logic.completeRun(ctx,
 route('DELETE', '/api/runs/:id', (ctx, p) => { logic.discardRun(ctx, Number(p.id)); return { ok: true }; });
 route('POST', '/api/recalls/:id/match', (ctx, p) => { need(['admin', 'supervisor', 'technician'].includes(ctx.user.role)); return logic.matchRecall(ctx, Number(p.id)); });
 route('POST', '/api/recalls/:id/workorders', (ctx, p) => { need(['admin', 'supervisor', 'technician'].includes(ctx.user.role)); return { created: logic.recallWorkOrders(ctx, Number(p.id)) }; });
-route('POST', '/api/requests/:id/convert', async (ctx, p) => ({ row: logic.convertRequest(ctx, Number(p.id), await jsonBody(ctx.req)) }));
+route('POST', '/api/requests/:id/convert', async (ctx, p) => {
+  crud.get(ctx, 'service_requests', Number(p.id));
+  return { row: logic.convertRequest(ctx, Number(p.id), await jsonBody(ctx.req)) };
+});
 route('POST', '/api/parts/:id/stock', async (ctx, p) => ({ row: logic.adjustStock(ctx, Number(p.id), await jsonBody(ctx.req)) }));
 route('POST', '/api/po/:id/approve', async (ctx, p) => { crud.get(ctx, 'purchase_orders', Number(p.id)); return { row: logic.approvePo(ctx, Number(p.id), await jsonBody(ctx.req)) }; });
 route('GET', '/api/po/:id/approval', (ctx, p) => { crud.get(ctx, 'purchase_orders', Number(p.id)); const po = crud.getRaw(db, 'purchase_orders', Number(p.id)); if (!po) throw new HttpError(404, 'PO not found'); return logic.poApproval(db, po); });
