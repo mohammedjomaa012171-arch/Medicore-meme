@@ -122,7 +122,7 @@ function list(ctx, query = {}) {
   const departmentId = positiveId(query.department_id, 'department');
   const today = new Date().toISOString().slice(0, 10);
   const where = ["a.status NOT IN ('Retired','Disposed')"];
-  const params = [today, today, today];
+  const params = [today, today];
   if (facilityId != null) { where.push('a.facility_id = ?'); params.push(facilityId); }
   if (departmentId != null) { where.push('a.department_id = ?'); params.push(departmentId); }
 
