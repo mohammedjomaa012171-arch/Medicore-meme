@@ -253,7 +253,19 @@ test('Libre end-to-end', async (t) => {
         action_required: isTarget,
       });
       assert.equal(saved.status, 200, JSON.stringify(saved.data));
+      if (isTarget) {
+        const duplicate = await api('PUT', '/api/medicore/rounds/' + first.data.id + '/items/' + item.id, {
+          status: 'Out of Service',
+          findings: 'Functional inspection identified a fault requiring technical assessment.',
+          action_required: true,
+        });
+        assert.equal(duplicate.status, 200, JSON.stringify(duplicate.data));
+      }
     }
+    const notifications = await api('GET', '/api/notifications');
+    const biomedicalNotifications = notifications.data.rows.filter(x => x.message.includes('Daily biomedical round #' + first.data.id));
+    assert.equal(biomedicalNotifications.length, 1, 'supervisors receive one deduplicated notification');
+    assert.equal(biomedicalNotifications[0].link, '#/medicore-alerts');
     assert.equal((await api('POST', '/api/medicore/rounds/' + first.data.id + '/complete', {})).status, 200);
 
     let alerts = await api('GET', '/api/medicore/alerts');
