@@ -43,6 +43,20 @@ test('AI context rejects a missing equipment record', () => {
   assert.throws(() => ai.buildEquipmentContext(null), { status: 404 });
 });
 
+test('AI assistant requires explicit per-request external data-sharing consent', async () => {
+  let providerCalled = false;
+  await assert.rejects(
+    ai.ask(
+      { user: { id: 9002, username: 'biomed', role: 'technician' } },
+      { asset_id: 91, question: 'What should I inspect first?' },
+      { list() { throw new Error('Review lookup must not run without consent'); } },
+      async () => { providerCalled = true; return { answer: 'No', model: 'test' }; },
+    ),
+    { status: 400 },
+  );
+  assert.equal(providerCalled, false);
+});
+
 test('AI assistant stays disabled and makes no provider call without a server key', async () => {
   const previousMedicoreKey = process.env.MEDICORE_AI_API_KEY;
   const previousOpenAiKey = process.env.OPENAI_API_KEY;
@@ -52,7 +66,7 @@ test('AI assistant stays disabled and makes no provider call without a server ke
     const ctx = { user: { id: 1, username: 'admin', role: 'admin' } };
     assert.equal(ai.status(ctx).enabled, false);
     await assert.rejects(
-      ai.ask(ctx, { asset_id: 1, question: 'What should be inspected first?' }, {
+      ai.ask(ctx, { asset_id: 1, question: 'What should be inspected first?', external_ai_consent: true }, {
         list() { throw new Error('Review lookup must not run while AI is disabled'); },
       }),
       { status: 503 },
@@ -96,6 +110,7 @@ test('AI assistance writes a non-sensitive audit event without storing the promp
     const result = await ai.ask(ctx, {
       asset_id: 91,
       question: 'What checks should be completed first?',
+      external_ai_consent: true,
     }, { list: () => ({ items: [item] }) }, async () => ({
       answer: 'Verify the approved maintenance procedure.',
       model: 'test-model',
