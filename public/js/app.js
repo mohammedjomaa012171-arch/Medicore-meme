@@ -2788,7 +2788,7 @@ async function viewLabels(el, params) {
         h('a', { class: 'btn', href: '#/labels?station=1' }, 'Print Station Queue'),
         h('button', { class: 'btn primary', onclick: () => window.print() }, 'Print'))),
     printRequest ? h('div', { class: 'banner info no-print' }, `Request #${printRequest.id} · ${printRequest.requested_by_name} · ${printRequest.quantity} copy/copies. ${printRequest.label_material}, ${printRequest.adhesive_type}, ${printRequest.ribbon_type}. ${printRequest.protective_laminate ? 'Protective laminate' : ''}. Confirm completion in the print station after printing.`) :
-      h('div', { class: 'card form no-print' }, h('h2', {}, 'Request labels for printing'),
+      (['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('div', { class: 'card form no-print' }, h('h2', {}, 'Request labels for printing'),
         h('p', { class: 'muted small' }, `Requester: ${S.user.full_name || S.user.username}. The requester identity is taken from the signed-in account.`),
         h('div', { class: 'fields' },
           h('div', { class: 'field' }, h('label', {}, 'Quantity per asset'), h('input', { id: 'label-request-quantity', type: 'number', min: 1, max: 100, value: 1 })),
@@ -2806,7 +2806,7 @@ async function viewLabels(el, params) {
             toast(`Submitted ${result.rows.length} print request(s) to the hospital station`);
             location.hash = '#/labels?station=1';
           } catch (e) { fail(e); }
-        } }, 'Submit print request')),
+        } }, 'Submit print request') : h('div', { class: 'banner warn no-print' }, 'Only biomedical engineering staff can submit label requests.')),
     h('div', { class: 'card toolbar no-print', style: 'align-items:flex-end' },
       h('div', {}, h('label', { class: 'small muted' }, 'Code type'), sel('code', { qr: 'QR code', barcode: 'Barcode (Code 128)', both: 'QR code + barcode' })),
       h('div', {}, h('label', { class: 'small muted' }, 'QR code contains'), sel('qr_content', { url: 'Service request link (any phone camera)', tag: 'Asset tag only' })),
