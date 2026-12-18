@@ -3467,7 +3467,7 @@ async function viewMemeOverview(el) {
       : [h('tr', {}, h('td', { colspan: '3', class: 'muted' }, 'No coded corrective failure history in the last 365 days.'))];
     const priorityRows = (engineering.items || []).filter(x => x.review_priority === 'Immediate Review' || x.review_priority === 'High Review').slice(0, 6);
     const priorityTable = priorityRows.length ? priorityRows.map(x => h('tr', {},
-      h('td', {}, h('a', { href: '#/list/assets/' + x.asset_id }, x.asset_tag || ('Asset #' + x.asset_id))),
+      h('td', {}, h('a', { href: '#/' + 'assets/' + x.asset_id }, x.asset_tag || ('Asset #' + x.asset_id))),
       h('td', {}, x.asset_description || '—'),
       h('td', {}, pill(x.review_priority)),
       h('td', {}, (x.evidence || []).slice(0, 2).map(e => h('div', { class: 'small' }, e.label)))))
