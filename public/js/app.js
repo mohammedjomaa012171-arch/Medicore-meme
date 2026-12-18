@@ -2786,7 +2786,7 @@ async function viewLabelRequests(el) {
   const station = h('input', { type: 'text', value: S.meta.labels.printer_station || 'MediCore Hospital Print Station' });
   const cards = rows.map(row => {
     const assetIds = row.asset_ids || JSON.parse(row.asset_ids_json || '[]');
-    const preview = ['Approved', 'Printing', 'Printed'].includes(row.status)
+    const preview = ['Printing', 'Printed'].includes(row.status)
       ? h('button', { class: 'btn small primary', onclick: () => {
         const query = new URLSearchParams({ ids: assetIds.join(','), copies: String(row.quantity), request: String(row.id) });
         window.open('/#/labels?' + query.toString(), '_blank', 'noopener');
@@ -2797,7 +2797,7 @@ async function viewLabelRequests(el) {
       actions.push(h('button', { class: 'btn small danger', onclick: async () => { await api('POST', `/api/label-requests/${row.id}/action`, { action: 'reject' }); toast('Request rejected'); route(); } }, 'Reject'));
     }
     if (manager && row.status === 'Approved') actions.push(h('button', { class: 'btn small', onclick: async () => { await api('POST', `/api/label-requests/${row.id}/action`, { action: 'start', station_name: station.value }); toast('Print job started'); route(); } }, 'Start printing'));
-    if (manager && ['Approved', 'Printing', 'Printed'].includes(row.status)) actions.push(h('button', { class: 'btn small', onclick: async () => { await api('POST', `/api/label-requests/${row.id}/action`, { action: 'printed' }); toast('Print completion recorded'); route(); } }, 'Confirm printed'));
+    if (manager && ['Printing', 'Printed'].includes(row.status)) actions.push(h('button', { class: 'btn small', onclick: async () => { await api('POST', `/api/label-requests/${row.id}/action`, { action: 'printed' }); toast('Print completion recorded'); route(); } }, 'Confirm printed'));
     return h('div', { class: 'card label-request-card' },
       h('div', { class: 'section-title' }, `Request #${row.id}`, pill(row.status)),
       h('div', { class: 'fields' },
