@@ -2185,6 +2185,10 @@ function emailSettingsCard(s) {
     email_utl_body: h('textarea', { rows: 12 }, v('email_utl_body')),
     email_pm_subject: h('input', { type: 'text', value: v('email_pm_subject') }),
     email_pm_body: h('textarea', { rows: 12 }, v('email_pm_body')),
+    email_daily_digest_enabled: h('select', {}, h('option', { value: '0' }, 'Off'), h('option', { value: '1' }, 'On')),
+    email_daily_digest_hour: h('input', { type: 'number', min: 0, max: 23, value: v('email_daily_digest_hour') || '7' }),
+    email_daily_subject: h('input', { type: 'text', value: v('email_daily_subject') }),
+    email_daily_body: h('textarea', { rows: 12 }, v('email_daily_body')),
     pm_progress_auto: h('select', {}, h('option', { value: '0' }, 'Off'), h('option', { value: '1' }, 'Email every active technician their PM progress each month')),
     pm_progress_day: h('input', { type: 'number', min: 1, max: 28, value: v('pm_progress_day') || '20' }),
     password_reset_enabled: h('select', {}, h('option', { value: '1' }, 'On: users can reset their password with an emailed link'), h('option', { value: '0' }, 'Off: an administrator resets passwords')),
@@ -2194,6 +2198,7 @@ function emailSettingsCard(s) {
   inp.smtp_security.value = v('smtp_security') || 'starttls';
   inp.smtp_allow_self_signed.value = v('smtp_allow_self_signed') === '1' ? '1' : '0';
   inp.pm_progress_auto.value = v('pm_progress_auto') === '1' ? '1' : '0';
+  inp.email_daily_digest_enabled.value = v('email_daily_digest_enabled') === '1' ? '1' : '0';
   const clearPass = h('input', { type: 'checkbox' });
   const field = (label, i, hint) => h('div', { class: 'field' }, h('label', {}, label), i, hint ? h('div', { class: 'hint' }, hint) : null);
   const save = () => {
@@ -2204,7 +2209,7 @@ function emailSettingsCard(s) {
   };
   const reset = (k, def) => h('button', { class: 'btn small', type: 'button', onclick: () => { inp[k].value = def; } }, 'Restore default');
   return h('div', { class: 'card form' }, h('h2', {}, 'Email'),
-    h('p', { class: 'muted small' }, 'Used to email Unable To Locate reports to department managers and PM progress reports to technicians and teams. Use your hospital’s mail server or relay (ask IT for the settings). Every email sent is recorded in the ', h('a', { href: '#/list/email_log' }, 'email log'), '.'),
+    h('p', { class: 'muted small' }, 'Used to email Unable To Locate reports to department managers, PM progress reports to technicians and teams, and opt-in daily work order digests. Use your hospital’s mail server or relay (ask IT for the settings). Every email sent is recorded in the ', h('a', { href: '#/list/email_log' }, 'email log'), '.'),
     h('div', { class: 'fields' },
       field('SMTP server', inp.smtp_host), field('Port', inp.smtp_port), field('Security', inp.smtp_security), field('User name', inp.smtp_user),
       field('Password', inp.smtp_pass, s.settings.smtp_pass_set ? h('label', {}, clearPass, ' Remove the saved password') : 'Stored on the server only; never shown again.'),
@@ -2228,6 +2233,11 @@ function emailSettingsCard(s) {
     h('div', { class: 'fields' }, field('Password reset by email', inp.password_reset_enabled, `${resetStatus} Links work once and expire after 60 minutes.`)),
     h('div', { class: 'section-title', style: 'margin-top:1.25rem' }, 'Automatic monthly PM progress'),
     h('div', { class: 'fields' }, field('Monthly email', inp.pm_progress_auto), field('Day of the month', inp.pm_progress_day, 'Sent once on or after this day, so technicians see what is left before month end.')),
+    h('div', { class: 'section-title', style: 'margin-top:1.25rem' }, 'Daily work order digest'),
+    h('p', { class: 'muted small' }, 'When enabled, sends active technicians and supervisors with Daily email digest selected on their user record a summary of their open work orders and active team queues. Sent after the selected hour in the server’s local time. No digest is sent before SMTP is configured.'),
+    h('div', { class: 'fields' }, field('Daily digest', inp.email_daily_digest_enabled), field('Send after hour (server local time)', inp.email_daily_digest_hour, '0–23. Disabled by default.')),
+    h('div', { class: 'stack' }, field('Subject', inp.email_daily_subject), field('Message', inp.email_daily_body),
+      h('div', {}, reset('email_daily_body', s.defaults?.email_daily_body || ''), ' ', h('span', { class: 'hint' }, 'Placeholders: {name} {date} {count} {work_orders} {org_name}'))),
     h('button', { class: 'btn primary', style: 'margin-top:1rem', onclick: () => save().then(() => toast('Email settings saved')).catch(fail) }, 'Save email settings'));
 }
 

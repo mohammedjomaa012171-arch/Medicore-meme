@@ -2,13 +2,15 @@
 
 This roadmap tracks delivery of MediCore on the existing Libre CMMS foundation. It is a planning document, not a claim that every listed item is complete. The current feature inventory is maintained in [FEATURES.md](FEATURES.md). Work should be delivered in small changes on feature branches, with tests and review before merging.
 
-## Progress snapshot — December 13, 2026
+## Progress snapshot — December 18, 2026
 
-- **Foundation:** existing application and backend modules are retained; Node.js 24 automated tests run in GitHub Actions.
-- **Brand identity:** MediCore naming, logo assets, palette and core app/portal branding were merged into `main`.
-- **Mobile UX:** responsive layout, bottom shortcuts, mobile drawer, safe-area support and readable table scrolling are under review in the current pull request.
-- **Arabic / English:** a browser-stored language switch, an initial Arabic translation dictionary and RTL layout rules are implemented in this branch. Translation coverage is not yet complete; see [language support](MEDICORE-LANGUAGE-SUPPORT.md).
-- **Technician workflow:** a first “My Work” view reuses the existing dashboard API and displays assigned/team-queue work with basic filters. Further workflow testing is still required.
+- **Baseline inventory:** [FEATURES.md](FEATURES.md) maps current asset, work-order, PM, testing, inventory, parts, vendor, portal, reporting, mobile, security and administrative functionality. Existing screens and routes are in the user guide and API reference.
+- **Foundation:** the application remains a single-server Node.js and SQLite system with no runtime package dependencies. Preserve its existing Windows, Linux and Docker/Caddy deployment paths.
+- **Brand and usability:** MediCore branding, responsive mobile navigation and installable PWA support are present. Arabic/English support has an initial dictionary and RTL rules; translation coverage remains incomplete (see [language support](MEDICORE-LANGUAGE-SUPPORT.md)).
+- **Technician workflow:** “My Work” reuses the existing dashboard API for assigned and team-queue work.
+- **PR #10 checkpoint:** the draft Daily Biomedical Rounds change has been updated to preserve existing deployment options, documentation, tests and CI. It remains open and unmerged.
+- **Email roadmap item 1:** this change adds an admin-enabled, per-user opt-in daily work-order digest with local-time scheduling, retry-safe logging and regression coverage. Event-triggered email notifications remain outstanding.
+- **Email roadmap item 1:** an admin-enabled, per-user opt-in daily work-order digest is implemented with local-time scheduling, retry-safe logging and regression tests. Event-triggered email notifications remain outstanding.
 
 ## Delivery rules
 
@@ -140,3 +142,10 @@ Prioritize work by patient-safety relevance, frequency of use, time saved for te
 - [User guide](USER-GUIDE.md)
 - [Installation](INSTALL.md)
 - [API reference](API.md)
+
+## Execution checkpoint — ordered roadmap
+
+- **Existing functionality:** retain the capability map in `FEATURES.md`; the email change extends existing SMTP settings, templates and the email log.
+- **PR #10:** Daily Biomedical Rounds is the first open focused PR and is not merged.
+- **This bounded step:** add an opt-in daily digest of active assigned and team-queue work orders. The system-wide switch defaults off, each user must opt in, and successful sends are deduplicated per user per day.
+- **Next:** continue roadmap item 1 with event-triggered email notifications; do not begin offline synchronization or AI assistance ahead of the ordered priorities.

@@ -93,6 +93,8 @@ Field definitions: `GET /api/meta` or `server/schema.js`.
 
 SMTP settings (`smtp_host`, `smtp_port`, `smtp_security`, `smtp_user`, `smtp_pass`, `smtp_from`, `smtp_from_name`, `smtp_reply_to`) and templates (`email_utl_subject/body`, `email_pm_subject/body`) are set with `PUT /api/settings`. The password is write-only. Sent mail is listed at `GET /api/e/email_log` (supervisors).
 
+Daily work-order digests are off by default. Admin settings `email_daily_digest_enabled` (`0`/`1`) and `email_daily_digest_hour` (`0`–`23`, server local time) control scheduling; templates are `email_daily_subject/body`. Set a user's `email_daily_digest` field to `1` to opt in. Active technicians and supervisors with an email address receive their open work orders assigned directly to them or queued to an active team they belong to. Successful digests are sent once per user per day; failed sends remain retryable and are recorded in the email log.
+
 ## Other
 `GET /api/dashboard`, `GET /api/reports/{name}?format=csv`, `GET /api/search?q=`, `GET /api/lookup/asset?code=`,
 `GET/POST /api/files?entity=&id=&name=` (POST body = raw file bytes), `GET/DELETE /api/files/{id}`,
