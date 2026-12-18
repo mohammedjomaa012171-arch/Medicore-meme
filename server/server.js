@@ -551,6 +551,12 @@ route('GET', '/api/medicore/ai/domains', (ctx) => medicoreAiAssistant.domains(ct
 route('GET', '/api/medicore/ai/knowledge-sources', (ctx) => medicoreAiKnowledge.list(ctx, ctx.query));
 route('POST', '/api/medicore/ai/knowledge-sources', async (ctx) =>
   medicoreAiKnowledge.submit(ctx, await jsonBody(ctx.req)));
+route('POST', '/api/medicore/ai/knowledge-sources/:id/chunks', async (ctx, p) =>
+  medicoreAiKnowledge.ingestChunks(ctx, Number(p.id), await jsonBody(ctx.req)));
+route('POST', '/api/medicore/ai/knowledge-search', async (ctx) => {
+  const body = await jsonBody(ctx.req);
+  return medicoreAiKnowledge.retrieve(ctx, body.question);
+});
 route('POST', '/api/medicore/ai/knowledge-sources/:id/review', async (ctx, p) =>
   medicoreAiKnowledge.review(ctx, Number(p.id), await jsonBody(ctx.req)));
 route('POST', '/api/medicore/ai/ask', async (ctx) =>
