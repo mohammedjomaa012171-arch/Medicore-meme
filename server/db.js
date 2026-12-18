@@ -41,6 +41,36 @@ CREATE TABLE IF NOT EXISTS test_results (
   required INTEGER, only_if_step INTEGER,
   as_found TEXT, value TEXT, error_pct REAL, result TEXT, note TEXT, recorded_at TEXT, recorded_by TEXT);
 CREATE INDEX IF NOT EXISTS ix_results_run ON test_results(run_id);
+CREATE TABLE IF NOT EXISTS label_print_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  asset_id INTEGER NOT NULL,
+  requested_by_id INTEGER NOT NULL,
+  requested_by_name TEXT NOT NULL,
+  department TEXT,
+  quantity INTEGER NOT NULL DEFAULT 1 CHECK (quantity BETWEEN 1 AND 100),
+  priority TEXT NOT NULL DEFAULT 'Normal' CHECK (priority IN ('Normal','High','Urgent')),
+  status TEXT NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending','Approved','Rejected','Printing','Printed')),
+  code_type TEXT NOT NULL DEFAULT 'qr' CHECK (code_type IN ('qr','barcode','both')),
+  qr_content TEXT NOT NULL DEFAULT 'url' CHECK (qr_content IN ('url','tag')),
+  label_size TEXT NOT NULL DEFAULT 'standard',
+  label_material TEXT NOT NULL DEFAULT 'PET polyester',
+  adhesive_type TEXT NOT NULL DEFAULT 'Permanent acrylic',
+  ribbon_type TEXT NOT NULL DEFAULT 'Resin thermal-transfer',
+  protective_laminate INTEGER NOT NULL DEFAULT 1,
+  print_station TEXT NOT NULL DEFAULT 'Hospital Biomedical Print Station',
+  approved_by_id INTEGER,
+  approved_by_name TEXT,
+  printed_by_id INTEGER,
+  printed_by_name TEXT,
+  print_count INTEGER NOT NULL DEFAULT 0,
+  notes TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  printed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_label_requests_status ON label_print_requests(status, created_at);
+CREATE INDEX IF NOT EXISTS ix_label_requests_requester ON label_print_requests(requested_by_id, created_at);
+CREATE INDEX IF NOT EXISTS ix_label_requests_asset ON label_print_requests(asset_id, created_at);
 `;
 
 // Extra columns on entity tables that are never edited through forms.
