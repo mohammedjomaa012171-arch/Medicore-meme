@@ -450,7 +450,7 @@ route('GET', '/api/distinct/:entity/:field', (ctx, p) => {
 });
 route('POST', '/api/wo/:id/:action', async (ctx, p) => { crud.get(ctx, 'work_orders', Number(p.id)); return { row: logic.woAction(ctx, Number(p.id), p.action, await jsonBody(ctx.req)) }; });
 route('POST', '/api/pm/generate', (ctx) => { need(isManager(ctx.user)); return { created: logic.generatePMs(ctx) }; });
-route('POST', '/api/pm/bulk', async (ctx) => { need(isManager(ctx.user)); return { created: logic.bulkSchedule(ctx, await jsonBody(ctx.req)); });
+route('POST', '/api/pm/bulk', async (ctx) => { need(isManager(ctx.user)); return { created: logic.bulkSchedule(ctx, await jsonBody(ctx.req)) }; });
 route('POST', '/api/pm/:id/defer', async (ctx, p) => { crud.get(ctx, 'pm_schedules', Number(p.id)); return { row: logic.approveDeferral(ctx, Number(p.id), await jsonBody(ctx.req)) }; });
 route('POST', '/api/procedures/:id/:action', (ctx, p) => ({ row: logic.procAction(ctx, Number(p.id), p.action) }));
 route('POST', '/api/runs', async (ctx) => { const b = await jsonBody(ctx.req); if (b.work_order_id) crud.get(ctx, 'work_orders', Number(b.work_order_id)); if (b.asset_id) crud.get(ctx, 'assets', Number(b.asset_id)); return logic.startRun(ctx, b); });
