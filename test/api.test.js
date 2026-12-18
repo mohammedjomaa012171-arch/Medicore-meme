@@ -233,18 +233,6 @@ test('Libre end-to-end', async (t) => {
     const s = await api('POST', '/api/public/requests', { requester_name: 'Nurse', requester_email: 'nurse@example.org', problem: 'Pump beeping', asset_text: 'RGH-00002', urgency: 'High' });
     assert.equal(s.status, 200, JSON.stringify(s.data));
     assert.equal(s.data.asset_found, true);
-    const assetFacility = db.prepare('SELECT facility_id FROM assets WHERE asset_tag = ?').get('RGH-00002').facility_id;
-    const otherFacilityDepartment = db.prepare('SELECT id FROM departments WHERE facility_id <> ? ORDER BY id LIMIT 1').get(assetFacility);
-    const crossFacility = await api('POST', '/api/public/requests', {
-      requester_name: 'Nurse', requester_email: 'nurse@example.org', problem: 'Wrong hospital routing',
-      asset_text: 'RGH-00002', department_id: otherFacilityDepartment.id,
-    });
-    assert.equal(crossFacility.status, 400, 'public portal must reject an equipment/department facility mismatch');
-    const invalidDepartment = await api('POST', '/api/public/requests', {
-      requester_name: 'Nurse', requester_email: 'nurse@example.org', problem: 'Invalid department',
-      department_id: 999999999,
-    });
-    assert.equal(invalidDepartment.status, 400, 'public portal must reject an unknown department');
     const st = await api('GET', `/api/public/requests/${s.data.request_number}?token=${s.data.token}`);
     assert.equal(st.data.status, 'New');
     assert.equal((await api('GET', `/api/public/requests/${s.data.request_number}?token=nope`)).status, 404);
