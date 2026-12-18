@@ -76,7 +76,7 @@ Daily Biomedical Rounds is an equipment-condition inspection workflow, separate 
 | PUT | `/api/medicore/rounds/{id}/items/{itemId}` | `{ status, findings?, action_required? }`; status: Pending, Operational, Needs Attention, Out of Service, Not Available |
 | POST | `/api/medicore/rounds/{id}/complete` | `{ notes? }`; refused while any equipment item remains Pending |
 
-Only admin, supervisor and technician roles can use this workflow. Non-operational findings require a written description. Every round and inspection update is recorded in the existing audit log. An inspection result is an observation; it does not automatically alter the equipment's service status or close/create a work order.
+Only admin, supervisor and technician roles can use this workflow. Non-operational findings require a written description. Every round and inspection update is recorded in the existing audit log. Results of Needs Attention, Out of Service, or any item marked for follow-up generate a deduplicated in-app notification for active administrators and supervisors, linking to Biomedical Alerts. An inspection result is an observation; it does not automatically alter the equipment's service status or close/create a work order.
 
 ## MediCore Biomedical Alerts
 | Method | Path | Notes |
