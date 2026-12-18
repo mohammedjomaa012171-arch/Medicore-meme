@@ -13,6 +13,26 @@ const WRITER = u => u && ['admin', 'supervisor', 'technician'].includes(u.role);
 const MANAGER = u => u && ['admin', 'supervisor'].includes(u.role);
 const DEFAULT_HOURS = 1;
 const monthOf = d => d.slice(0, 7);
+
+// Technicians, viewers and requesters must always use their assigned department,
+// even when a caller supplies a different department_id in query/body filters.
+const DEPARTMENT_SCOPED = new Set(['technician', 'viewer', 'requester']);
+function scopedPlannerQuery(ctx, query = {}) {
+  if (!ctx.user || !DEPARTMENT_SCOPED.has(ctx.user.role)) return { ...query };
+  const ownDepartment = Number(ctx.user.department_id) || -1;
+  return { ...query, department_id: ownDepartment };
+}
+function assertScheduleScope(ctx, schedule) {
+  if (!ctx.user || !DEPARTMENT_SCOPED.has(ctx.user.role)) return;
+  const ownDepartment = Number(ctx.user.department_id) || -1;
+  const asset = schedule ? getRaw(ctx.db, 'assets', schedule.asset_id) : null;
+  if (!asset || asset.department_id !== ownDepartment) throw new HttpError(404, 'PM schedule not found');
+}
+function assertAssetScope(ctx, asset) {
+  if (!ctx.user || !DEPARTMENT_SCOPED.has(ctx.user.role)) return;
+  const ownDepartment = Number(ctx.user.department_id) || -1;
+  if (!asset || asset.department_id !== ownDepartment) throw new HttpError(404, 'Asset not found');
+}
 const monthStart = ym => `${ym}-01`;
 const lastDay = ym => logic.addDays(logic.addMonths(monthStart(ym), 1), -1);
 const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
@@ -72,6 +92,7 @@ function horizon(q) {
 }
 
 function forecast(ctx, q = {}) {
+  q = scopedPlannerQuery(ctx, q);
   const db = ctx.db;
   const { list, startDate, endDate } = horizon(q);
   const hrs = hoursByModel(db);
@@ -116,6 +137,7 @@ function forecast(ctx, q = {}) {
 
 // Schedules with an occurrence in `month` (or all, by next due) for the planner table.
 function list(ctx, q = {}) {
+  q = scopedPlannerQuery(ctx, q);
   const db = ctx.db;
   const hrs = hoursByModel(db);
   const rows = [];
@@ -138,6 +160,7 @@ function list(ctx, q = {}) {
 
 // Active assets with no active PM schedule (to schedule into a month).
 function unscheduled(ctx, q = {}) {
+  q = scopedPlannerQuery(ctx, q);
   const w = ["a.status NOT IN ('Retired','Disposed')", 'NOT EXISTS (SELECT 1 FROM pm_schedules s WHERE s.asset_id = a.id AND s.active = 1)', 'COALESCE(a.is_test_equipment, 0) = 0']; const p = [];
   const add = (sql, v) => { w.push(sql); p.push(v); };
   if (q.facility_id) add('a.facility_id = ?', Number(q.facility_id));
@@ -191,6 +214,7 @@ function targetDates(items, ym, mode, date) {
 function reschedule(ctx, body = {}) {
   if (!WRITER(ctx.user)) throw new HttpError(403, 'Not permitted');
   const db = ctx.db;
+  if (body.filter) body = { ...body, filter: scopedPlannerQuery(ctx, body.filter) };
   const ym = String(body.target_month || '');
   if (!/^\d{4}-\d{2}$/.test(ym)) throw new HttpError(400, 'Choose a target month.');
   if (ym < monthOf(today())) throw new HttpError(400, 'The target month is in the past.');
@@ -201,6 +225,7 @@ function reschedule(ctx, body = {}) {
   // Resolve schedules and the occurrence being moved.
   const resolved = items.map(it => {
     const s = getRaw(db, 'pm_schedules', Number(it.schedule_id));
+    if (s) assertScheduleScope(ctx, s);
     return s ? { s, from: /^\d{4}-\d{2}-\d{2}$/.test(it.from || '') ? it.from : s.next_due } : null;
   }).filter(Boolean);
   const dates = targetDates(resolved, ym, body.day_mode || 'keep', body.date);
@@ -262,12 +287,15 @@ function reschedule(ctx, body = {}) {
 function scheduleAssets(ctx, body = {}) {
   if (!WRITER(ctx.user)) throw new HttpError(403, 'Not permitted');
   const db = ctx.db;
+  if (body.filter) body = { ...body, filter: scopedPlannerQuery(ctx, body.filter) };
   const ym = String(body.target_month || '');
   if (!/^\d{4}-\d{2}$/.test(ym) || ym < monthOf(today())) throw new HttpError(400, 'Choose a current or future target month.');
   let ids = Array.isArray(body.asset_ids) ? body.asset_ids.map(Number).filter(Boolean) : [];
   if (!ids.length && body.filter) ids = unscheduled(ctx, { ...body.filter, limit: 5000 }).rows.map(r => r.asset_id);
   if (!ids.length) throw new HttpError(400, 'Select at least one asset.');
   const assets = ids.map(id => getRaw(db, 'assets', id)).filter(Boolean);
+  for (const asset of assets) assertAssetScope(ctx, asset);
+  if (assets.length !== ids.length) throw new HttpError(404, 'One or more assets were not found');
   const dates = targetDates(assets.map(a => ({ from: `${ym}-15` })), ym, body.day_mode === 'date' ? 'date' : 'spread', body.date);
   const result = { created: 0, skipped: [] };
   const run = () => assets.forEach((a, i) => {
