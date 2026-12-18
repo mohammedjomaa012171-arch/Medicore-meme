@@ -96,9 +96,106 @@ function attachLabels(db, e, rows) {
 }
 
 // ---------- row scoping (who can see which rows) ----------
+const DEPARTMENT_SCOPED_ROLES = new Set(['technician', 'viewer', 'requester']);
+
 function scope(user, e) {
-  if (user.role === 'requester' && e.name === 'service_requests') return { sql: 'created_by = ?', params: [user.username] };
+  if (!user || !DEPARTMENT_SCOPED_ROLES.has(user.role)) return null;
+
+  // Public requesters may only read service requests they submitted.
+  if (user.role === 'requester' && e.name === 'service_requests') {
+    return { sql: 'created_by = ?', params: [user.username] };
+  }
+
+  const departmentId = Number(user.department_id) || 0;
+  if (!departmentId) return { sql: '1 = 0', params: [] };
+
+  if (e.name === 'departments') return { sql: 'id = ?', params: [departmentId] };
+  if (e.name === 'facilities') {
+    return { sql: 'id = (SELECT facility_id FROM departments WHERE id = ?)', params: [departmentId] };
+  }
+  if (e.name === 'teams') {
+    return { sql: 'id IN (SELECT team_id FROM team_members WHERE user_id = ?)', params: [user.id] };
+  }
+  if (e.name === 'team_members') {
+    return { sql: 'user_id = ?', params: [user.id] };
+  }
+
+  const columns = new Set(e.columns.map(f => f.name));
+  if (columns.has('department_id')) {
+    return { sql: 'department_id = ?', params: [departmentId] };
+  }
+  if (columns.has('asset_id')) {
+    return { sql: 'asset_id IN (SELECT id FROM assets WHERE department_id = ?)', params: [departmentId] };
+  }
+  if (columns.has('work_order_id')) {
+    return {
+      sql: "work_order_id IN (SELECT wo.id FROM work_orders wo LEFT JOIN assets a ON a.id = wo.asset_id WHERE COALESCE(wo.department_id, a.department_id) = ?)",
+      params: [departmentId],
+    };
+  }
+  if (columns.has('inventory_id')) {
+    return { sql: 'inventory_id IN (SELECT id FROM inventories WHERE department_id = ?)', params: [departmentId] };
+  }
+  if (columns.has('facility_id')) {
+    return {
+      sql: 'facility_id = (SELECT facility_id FROM departments WHERE id = ?)',
+      params: [departmentId],
+    };
+  }
+
+  // Device models, procedures and other master reference data are shared
+  // across the hospital. Asset and transaction records remain department-scoped.
   return null;
+}
+
+function isDepartmentScoped(user) {
+  return !!user && DEPARTMENT_SCOPED_ROLES.has(user.role);
+}
+
+function assertRowScope(ctx, e, id) {
+  if (ctx.internal || !isDepartmentScoped(ctx.user)) return;
+  const sc = scope(ctx.user, e);
+  if (!sc) return;
+  const row = ctx.db.prepare(`SELECT 1 FROM "${e.name}" WHERE id = ? AND (${sc.sql})`).get(id, ...sc.params);
+  if (!row) throw new HttpError(404, 'Not found');
+}
+
+function enforceWriteScope(ctx, e, data, old = null) {
+  if (ctx.internal || !isDepartmentScoped(ctx.user)) return;
+  const columns = new Set(e.columns.map(f => f.name));
+  const departmentId = Number(ctx.user.department_id) || 0;
+
+  if (columns.has('department_id')) {
+    if (!departmentId) throw new HttpError(403, 'Your account must be assigned to a department.');
+    const requested = data.department_id ?? old?.department_id;
+    if (requested != null && Number(requested) !== departmentId) throw new HttpError(404, 'Department not found');
+    if (!old && data.department_id == null) data.department_id = departmentId;
+  }
+
+  if (columns.has('facility_id')) {
+    if (!departmentId) throw new HttpError(403, 'Your account must be assigned to a department.');
+    const homeFacility = ctx.db.prepare('SELECT facility_id FROM departments WHERE id = ?').get(departmentId)?.facility_id ?? null;
+    const requested = data.facility_id ?? old?.facility_id;
+    if (requested != null && Number(requested) !== Number(homeFacility)) throw new HttpError(404, 'Facility not found');
+    if (!old && data.facility_id == null && homeFacility != null) data.facility_id = homeFacility;
+  }
+
+  // Every reference on a write is checked through the same scoped read path.
+  // This prevents attaching a local record to another department's asset,
+  // work order, inventory, user, team or department.
+  const merged = { ...old, ...data };
+  for (const f of e.columns.filter(field => field.type === 'ref')) {
+    const value = merged[f.name];
+    if (value == null) continue;
+    try {
+      get(ctx, f.ref, Number(value));
+    } catch (err) {
+      if (err instanceof HttpError && (err.status === 403 || err.status === 404)) {
+        throw new HttpError(404, `${f.label}: referenced record not found`);
+      }
+      throw err;
+    }
+  }
 }
 
 // Saved views: named server-side filters offered in the UI.
@@ -297,7 +394,9 @@ function create(ctx, ename, input) {
   const e = entity(ename);
   if (!ctx.internal && (e.readonlyApi || !can(ctx.user, e, 'write'))) throw new HttpError(403, 'Not permitted');
   const data = prepareData(ctx, e, input, true);
+  enforceWriteScope(ctx, e, data, null);
   for (const h of hooks.beforeSave[ename] || []) h(ctx, data, null);
+  enforceWriteScope(ctx, e, data, null);
   if (e.autoNumber && !data[e.autoNumber.field]) data[e.autoNumber.field] = nextNumber(ctx.db, e.autoNumber);
   validate(ctx, e, data);
   uniqueCheck(ctx, e, data, null);
@@ -315,9 +414,12 @@ function update(ctx, ename, id, input) {
   if (!ctx.internal && (e.readonlyApi || !can(ctx.user, e, 'write'))) throw new HttpError(403, 'Not permitted');
   const old = getRaw(ctx.db, ename, id);
   if (!old) throw new HttpError(404, `${e.label} not found`);
+  assertRowScope(ctx, e, id);
   const data = prepareData(ctx, e, input, false);
+  enforceWriteScope(ctx, e, data, old);
   for (const h of hooks.beforeSave[ename] || []) h(ctx, data, old);
   const merged = { ...old, ...data };
+  enforceWriteScope(ctx, e, merged, old);
   validate(ctx, e, merged);
   uniqueCheck(ctx, e, merged, id);
   const changes = {};
@@ -337,6 +439,7 @@ function remove(ctx, ename, id) {
   if (!ctx.internal && !can(ctx.user, e, 'delete')) throw new HttpError(403, 'Not permitted');
   const old = getRaw(ctx.db, ename, id);
   if (!old) throw new HttpError(404, `${e.label} not found`);
+  assertRowScope(ctx, e, id);
   for (const h of hooks.beforeDelete[ename] || []) h(ctx, old);
   // Refuse to orphan records that reference this one.
   for (const other of Object.values(entities)) {
@@ -355,4 +458,4 @@ function redact(e, obj) {
   const o = { ...obj }; delete o.password_hash; return o;
 }
 
-module.exports = { HttpError, on, list, get, getRaw, create, update, remove, audit, attachLabels, labelsFor, rowLabel, VIEWS, today, nowIso, insertRow, updateRow, coerce };
+module.exports = { HttpError, on, list, get, getRaw, create, update, remove, audit, attachLabels, labelsFor, rowLabel, VIEWS, today, nowIso, insertRow, updateRow, coerce, scope, assertRowScope };
