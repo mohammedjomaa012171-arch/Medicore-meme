@@ -11,6 +11,32 @@ const sqlType = f => SQL_TYPE[f.type] || 'TEXT';
 
 // Tables that are not exposed through the generic entity API.
 const SYSTEM_TABLES = `
+CREATE TABLE IF NOT EXISTS label_print_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  facility_id INTEGER REFERENCES facilities(id),
+  department_ids_json TEXT NOT NULL DEFAULT '[]',
+  asset_ids_json TEXT NOT NULL,
+  asset_count INTEGER NOT NULL,
+  quantity INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND 100),
+  priority TEXT NOT NULL DEFAULT 'Normal' CHECK (priority IN ('Normal','High','Urgent')),
+  status TEXT NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending','Approved','Printing','Printed','Rejected')),
+  requested_by_id INTEGER NOT NULL,
+  requested_by_name TEXT NOT NULL,
+  requested_by_username TEXT NOT NULL,
+  department_summary TEXT NOT NULL DEFAULT '',
+  station_name TEXT NOT NULL DEFAULT 'MediCore Hospital Print Station',
+  label_material TEXT NOT NULL DEFAULT 'Industrial PET/polyester, permanent acrylic adhesive, resin thermal-transfer ribbon',
+  approved_by_id INTEGER,
+  approved_by_name TEXT,
+  printed_by_id INTEGER,
+  printed_by_name TEXT,
+  printed_at TEXT,
+  reprint_count INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_label_print_status ON label_print_requests(status, created_at);
+CREATE INDEX IF NOT EXISTS ix_label_print_requester ON label_print_requests(requested_by_id, created_at);
 CREATE TABLE IF NOT EXISTS password_resets (
   token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, created_at TEXT NOT NULL,
   expires_at TEXT NOT NULL, used_at TEXT, ip TEXT);
@@ -130,6 +156,30 @@ function migrate(db) {
     }
   }
   for (const sql of INDEXES) db.exec(sql);
+
+  // QR print requests are facility-owned. Add these columns safely when
+  // upgrading an earlier MediCore build that already had the print queue.
+  const labelPrintColumns = new Set(db.prepare('PRAGMA table_info("label_print_requests")').all().map(r => r.name));
+  if (!labelPrintColumns.has('facility_id')) db.exec('ALTER TABLE label_print_requests ADD COLUMN facility_id INTEGER');
+  if (!labelPrintColumns.has('department_ids_json')) db.exec("ALTER TABLE label_print_requests ADD COLUMN department_ids_json TEXT NOT NULL DEFAULT '[]'");
+  db.exec('CREATE INDEX IF NOT EXISTS ix_label_print_facility ON label_print_requests(facility_id, status, created_at)');
+
+  // Backfill older print requests only when every referenced asset belongs to
+  // one known facility. Ambiguous legacy jobs remain inaccessible until reviewed.
+  const legacyLabelRequests = db.prepare('SELECT id, asset_ids_json FROM label_print_requests WHERE facility_id IS NULL').all();
+  const backfillLabelRequest = db.prepare('UPDATE label_print_requests SET facility_id = ?, department_ids_json = ? WHERE id = ?');
+  for (const request of legacyLabelRequests) {
+    try {
+      const ids = JSON.parse(request.asset_ids_json || '[]').map(Number).filter(Number.isSafeInteger);
+      if (!ids.length) continue;
+      const assets = db.prepare(`SELECT id, facility_id, department_id, current_department_id FROM assets WHERE id IN (${ids.map(() => '?').join(',')})`).all(...ids);
+      if (assets.length !== ids.length) continue;
+      const facilities = [...new Set(assets.map(a => Number(a.facility_id)).filter(n => n > 0))];
+      if (facilities.length !== 1) continue;
+      const departments = [...new Set(assets.flatMap(a => [a.department_id, a.current_department_id]).map(Number).filter(n => n > 0))];
+      backfillLabelRequest.run(facilities[0], JSON.stringify(departments), request.id);
+    } catch { /* Keep malformed or ambiguous legacy requests unassigned. */ }
+  }
 
   // Backfill new purchase-order ownership for existing installations. Prefer
   // the linked work order's facility, then the creator's home facility.

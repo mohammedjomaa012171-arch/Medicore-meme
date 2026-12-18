@@ -462,3 +462,15 @@ html[dir="rtl"] #portal details summary { cursor:pointer; }
   #portal .portal-tools .btn { min-height:40px; }
   #portal .form .btn { width:100%; justify-content:center; }
 }
+
+/* MediCore hospital QR label request and print station */
+.label-request-controls { display:flex; align-items:flex-end; gap:.65rem; flex-wrap:wrap; padding:.75rem; border:1px solid var(--line); border-radius:10px; background:var(--panel); }
+.label-request-controls label { display:flex; flex-direction:column; gap:.25rem; min-width:130px; font-size:.82rem; color:var(--muted); }
+.label-request-controls input, .label-request-controls select { min-width:110px; }
+.label-request-card { display:grid; gap:.8rem; }
+.label-request-card .section-title { display:flex; align-items:center; justify-content:space-between; gap:.75rem; }
+.label-request-card .fields { grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); }
+@media (max-width:600px) {
+  .label-request-controls { align-items:stretch; }
+  .label-request-controls label, .label-request-controls input, .label-request-controls select, .label-request-controls .btn { width:100%; }
+}
