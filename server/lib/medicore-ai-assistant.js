@@ -276,7 +276,7 @@ function offlineAnswer(question, context) {
       trend?.method ? '' : null,
       trend?.method ? 'اتجاه الصيانة: ' + trend.method : null,
       '',
-      'حدود الاستخدام: لا يقرأ هذا الوضع كتيبات الشركة المصنّعة ولا يشخّص سبب العطل ولا يحدد صلاحية الجهاز. يجب أن يراجع مهندس أجهزة طبية مؤهل النتائج، ولا يجوز استخدامه لتجاوز وسائل الحماية أو اعتماد إعادة الجهاز للخدمة.',
+      'حدود الاستخدام: هذا الوضع لا يستخرج الكتيبات بنفسه؛ بل يعرض مقتطفات فنية معتمدة عند توفرها، ولا يشخّص سبب العطل ولا يحدد صلاحية الجهاز. يجب أن يراجع مهندس أجهزة طبية مؤهل النتائج، ولا يجوز استخدامه لتجاوز وسائل الحماية أو اعتماد إعادة الجهاز للخدمة.',
     ].filter(x => x !== null).join('\n');
   }
   return [
@@ -299,7 +299,7 @@ function offlineAnswer(question, context) {
     trend?.method ? '' : null,
     trend?.method ? 'Maintenance trend method: ' + trend.method : null,
     '',
-    'Limitations: this mode does not read OEM manuals, diagnose a fault or determine equipment fitness for use. A qualified biomedical engineer must review the findings. Never use it to bypass protective systems or authorize return to clinical service.',
+    'Limitations: this mode does not extract OEM manuals itself; it may display approved source excerpts when available, but it does not diagnose a fault or determine equipment fitness for use. A qualified biomedical engineer must review the findings. Never use it to bypass protective systems or authorize return to clinical service.',
   ].filter(x => x !== null).join('\n');
 }
 
