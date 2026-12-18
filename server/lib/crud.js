@@ -124,6 +124,9 @@ function scope(user, e) {
   if (columns.has('department_id')) {
     return { sql: 'department_id = ?', params: [departmentId] };
   }
+  if (columns.has('inventory_id')) {
+    return { sql: 'inventory_id IN (SELECT id FROM inventories WHERE department_id = ?)', params: [departmentId] };
+  }
   if (columns.has('asset_id')) {
     return { sql: 'asset_id IN (SELECT id FROM assets WHERE department_id = ?)', params: [departmentId] };
   }
@@ -132,9 +135,6 @@ function scope(user, e) {
       sql: "work_order_id IN (SELECT wo.id FROM work_orders wo LEFT JOIN assets a ON a.id = wo.asset_id WHERE COALESCE(wo.department_id, a.department_id) = ?)",
       params: [departmentId],
     };
-  }
-  if (columns.has('inventory_id')) {
-    return { sql: 'inventory_id IN (SELECT id FROM inventories WHERE department_id = ?)', params: [departmentId] };
   }
   if (columns.has('facility_id')) {
     return {
