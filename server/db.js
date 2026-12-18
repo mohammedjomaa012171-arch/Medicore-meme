@@ -54,6 +54,9 @@ const EXTRA_COLUMNS = {
 const INDEXES = [
   'CREATE INDEX IF NOT EXISTS ix_assets_model ON assets(model_id)',
   'CREATE INDEX IF NOT EXISTS ix_assets_dept ON assets(department_id)',
+  'CREATE INDEX IF NOT EXISTS ix_users_department ON users(department_id)',
+  'CREATE INDEX IF NOT EXISTS ix_wo_department ON work_orders(department_id)',
+  'CREATE INDEX IF NOT EXISTS ix_inventory_department ON inventories(department_id)',
   'CREATE INDEX IF NOT EXISTS ix_wo_asset ON work_orders(asset_id)',
   'CREATE INDEX IF NOT EXISTS ix_wo_status ON work_orders(status)',
   'CREATE INDEX IF NOT EXISTS ix_wo_pm ON work_orders(pm_schedule_id)',
@@ -98,6 +101,18 @@ function migrate(db) {
     }
   }
   for (const sql of INDEXES) db.exec(sql);
+
+  // Backfill department ownership for older work orders where the linked
+  // asset already has an owning department. This keeps historical records
+  // visible only to the appropriate department after the scope migration.
+  db.exec(`UPDATE work_orders
+    SET department_id = (SELECT department_id FROM assets WHERE assets.id = work_orders.asset_id)
+    WHERE department_id IS NULL AND asset_id IS NOT NULL
+      AND EXISTS (SELECT 1 FROM assets WHERE assets.id = work_orders.asset_id AND assets.department_id IS NOT NULL)`);
+  db.exec(`UPDATE service_requests
+    SET department_id = (SELECT department_id FROM assets WHERE assets.id = service_requests.asset_id)
+    WHERE department_id IS NULL AND asset_id IS NOT NULL
+      AND EXISTS (SELECT 1 FROM assets WHERE assets.id = service_requests.asset_id AND assets.department_id IS NOT NULL)`);
 
   const count = db.prepare('SELECT COUNT(*) AS n FROM lookups').get().n;
   if (!count) {
