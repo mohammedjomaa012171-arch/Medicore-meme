@@ -381,9 +381,11 @@ route('POST', '/api/label-requests', async (ctx) => {
   }
   const now = new Date().toISOString();
   const name = String(ctx.user.full_name || ctx.user.username).slice(0, 160);
+  const stationName = String(dbm.getSetting(db, 'label_printer_station', 'MediCore Hospital Print Station')).slice(0, 120);
+  const materialSpec = String(dbm.getSetting(db, 'label_material_spec', 'Industrial PET/polyester + permanent acrylic adhesive + resin thermal-transfer ribbon')).slice(0, 500);
   const result = db.prepare(`INSERT INTO label_print_requests
-    (asset_ids_json, asset_count, quantity, priority, requested_by_id, requested_by_name, requested_by_username, department_summary, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(JSON.stringify(ids), ids.length, quantity, priority, ctx.user.id, name, ctx.user.username, [...departments].join(', '), now, now);
+    (asset_ids_json, asset_count, quantity, priority, requested_by_id, requested_by_name, requested_by_username, department_summary, station_name, label_material, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(JSON.stringify(ids), ids.length, quantity, priority, ctx.user.id, name, ctx.user.username, [...departments].join(', '), stationName, materialSpec, now, now);
   const id = Number(result.lastInsertRowid);
   crud.audit(ctx, 'label-print-request', 'assets', ids[0], `QR label print request #${id}: ${ids.length} asset(s), ${quantity} copy/copies each`, { request_id: id, asset_ids: ids, quantity, priority, requester: name });
   return { id, status: 'Pending', requested_by_name: name, asset_count: ids.length };
