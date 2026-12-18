@@ -19,12 +19,12 @@ The integration uses the OpenAI Chat Completions HTTPS API and Node.js built-in 
 ## What leaves the hospital server
 
 When a biomedical staff member explicitly submits a question, MediCore sends:
-- Equipment category, manufacturer, model, general description, criticality and registered service status.
+- Structured equipment category, manufacturer, model, criticality and registered service status.
 - Engineering review priority, evidence codes/findings and advisory recommendations.
-- Relevant preventive-maintenance, recall, inspection, calibration and cybersecurity evidence.
+- Structured preventive-maintenance, recall, inspection status, calibration and cybersecurity evidence. Free-text inspection findings and notes are excluded.
 - The staff member's engineering question.
 
-The integration intentionally omits asset tags, serial numbers, facility and department names, user identity, work-order identifiers, patient records and patient-identifiable information. Staff must not enter patient names, medical record numbers, clinical notes or other patient-identifiable information in the question.
+The integration intentionally omits asset tags, serial numbers, free-text equipment descriptions, free-text inspection findings, facility and department names, user identity, work-order identifiers and patient records. The staff-entered question is transmitted as submitted, so staff must not include patient-identifiable information. Staff must not enter patient names, medical record numbers, clinical notes or other patient-identifiable information in the question.
 
 Review the organization's privacy, security and procurement requirements before enabling any external AI provider. The administrator is responsible for API credentials, provider billing, network access and approval to transmit this limited equipment context.
 
