@@ -34,9 +34,8 @@ test('AI context includes technical evidence and excludes serial numbers and pat
   });
   const serialized = JSON.stringify(context);
   assert.match(serialized, /PM_OVERDUE/);
-  assert.match(serialized, /Battery alarm observed/);
-  assert.doesNotMatch(serialized, /SERIAL-SECRET/);
-  assert.doesNotMatch(serialized, /asset_tag/);
+  assert.doesNotMatch(serialized, /SERIAL-SECRET|Battery alarm observed|Patient monitor/);
+  assert.doesNotMatch(serialized, /asset_tag|equipment_description|latest_inspection_findings/);
   assert.doesNotMatch(serialized, /patient_name|medical_record_number|clinical_notes/i);
 });
 
