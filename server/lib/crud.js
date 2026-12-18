@@ -360,6 +360,23 @@ function validate(ctx, e, merged) {
     if (dept && linkedAsset) sameFacility(dept.facility_id, linkedAsset.facility_id, 'Service request asset and department');
   }
 
+  if (e.name === 'test_runs') {
+    const linkedAsset = asset(merged.asset_id);
+    const linkedWorkOrder = getRaw(ctx.db, 'work_orders', Number(merged.work_order_id));
+    if (!linkedWorkOrder) throw new HttpError(400, 'The test record must reference an existing work order.');
+    if (linkedAsset && Number(linkedWorkOrder.asset_id) !== Number(linkedAsset.id)) {
+      throw new HttpError(400, 'The test record asset must match the linked work order asset.');
+    }
+    if (linkedAsset && linkedWorkOrder.asset_id != null) sameFacility(linkedAsset.facility_id, asset(linkedWorkOrder.asset_id)?.facility_id, 'Test record and work order');
+    if (merged.technician_id != null) {
+      const technician = staffUser(merged.technician_id);
+      if (!technician) throw new HttpError(400, 'Test technician does not exist.');
+      const deptId = linkedAsset?.department_id || department(linkedWorkOrder.department_id)?.id;
+      if (deptId != null) assertTechnicianMembership(technician.id, deptId);
+      sameFacility(technician.facility_id, linkedAsset?.facility_id || department(linkedWorkOrder.department_id)?.facility_id, 'Test technician and equipment');
+    }
+  }
+
   if (e.name === 'users' && Number(merged.facility_scope_all) === 1 && merged.role !== 'admin') {
     throw new HttpError(400, 'Global facility access can only be granted to an administrator.');
   }
