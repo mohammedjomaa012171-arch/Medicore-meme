@@ -46,6 +46,34 @@ test('Libre end-to-end', async (t) => {
     assert.equal(me.data.user.role, 'admin');
   });
 
+  await t.test('hospital QR label print request lifecycle', async () => {
+    const asset = (await api('GET', '/api/e/assets?q=RGH-00001')).data.rows[0];
+    assert.ok(asset, 'sample equipment exists');
+    const created = await api('POST', '/api/label-requests', {
+      asset_ids: [asset.id], quantity: 2, priority: 'Urgent', code_type: 'qr', qr_content: 'url', label_size: 'small'
+    });
+    assert.equal(created.status, 200, JSON.stringify(created.data));
+    const requestId = created.data.rows[0].id;
+    let queue = await api('GET', '/api/label-requests');
+    let request = queue.data.rows.find(r => r.id === requestId);
+    assert.equal(request.requested_by_name, 'Admin User');
+    assert.equal(request.quantity, 2);
+    assert.equal(request.status, 'Pending');
+    assert.equal(request.label_material, 'PET polyester');
+    assert.equal((await api('POST', `/api/label-requests/${requestId}/approve`, {})).status, 200);
+    assert.equal((await api('POST', `/api/label-requests/${requestId}/start`, {})).status, 200);
+    assert.equal((await api('POST', `/api/label-requests/${requestId}/printed`, {})).status, 200);
+    queue = await api('GET', '/api/label-requests');
+    request = queue.data.rows.find(r => r.id === requestId);
+    assert.equal(request.status, 'Printed');
+    assert.equal(request.printed_by_name, 'Admin User');
+    assert.equal(request.print_count, 1);
+    assert.equal((await api('POST', `/api/label-requests/${requestId}/reprint`, {})).status, 200);
+    queue = await api('GET', '/api/label-requests');
+    assert.equal(queue.data.rows.find(r => r.id === requestId).status, 'Approved');
+    assert.equal((await api('POST', '/api/label-requests', { asset_ids: [asset.id], quantity: 101 })).status, 400);
+  });
+
   await t.test('csrf header required', async () => {
     const res = await fetch(base + '/api/e/vendors', { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: '{"name":"x"}' });
     assert.equal(res.status, 403);
