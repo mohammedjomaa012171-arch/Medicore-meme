@@ -231,8 +231,9 @@ route('POST', '/api/setup', async (ctx) => {
   dbm.tx(db, () => {
     if (b.org_name) dbm.setSetting(db, 'org_name', String(b.org_name).slice(0, 120));
     const sctx = { db, user: null, ip: ctx.ip, internal: true };
+    // The first setup account is the explicitly bootstrapped system administrator.
     const u = crud.create(sctx, 'users', { username: b.username, full_name: b.full_name, email: b.email || null, role: 'admin', active: 1 });
-    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, u.id);
+    db.prepare('UPDATE users SET password_hash = ?, facility_scope_all = 1 WHERE id = ?').run(hash, u.id);
     if (b.sample_data) require('./sample-data').load(db, u);
   });
   return { ok: true };
