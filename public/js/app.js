@@ -3146,7 +3146,7 @@ async function viewMediCoreAiAssistant(el) {
       askButton.textContent = 'Consulting AI…';
       output.replaceChildren(h('div', { class: 'muted' }, 'Preparing an advisory response from the selected equipment evidence…'));
       try {
-        const result = await api('POST', '/api/medicore/ai/ask', { asset_id: Number(asset.value), question: question.value.trim() });
+        const result = await api('POST', '/api/medicore/ai/ask', { asset_id: Number(asset.value), question: question.value.trim(), external_ai_consent: true });
         output.replaceChildren(
           h('div', { class: 'card' },
             h('div', { class: 'toolbar' }, pill('AI advisory'), h('span', { class: 'muted small' }, result.model || 'Configured model')),
@@ -3156,7 +3156,8 @@ async function viewMediCoreAiAssistant(el) {
       } catch (e) {
         output.replaceChildren(h('div', { class: 'banner bad' }, e.message || 'AI request failed.'));
       } finally {
-        askButton.disabled = !status.enabled || !consent.checked;
+        consent.checked = false;
+        askButton.disabled = true;
         askButton.textContent = 'Ask MediCore AI';
       }
     } }, 'Ask MediCore AI');
