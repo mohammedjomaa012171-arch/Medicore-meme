@@ -1,0 +1,149 @@
+// MediCore CMMS AI - facility and department authorization tests.
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const dbm = require('../server/db');
+const crud = require('../server/lib/crud');
+const dataScope = require('../server/lib/data-scope');
+
+function fixture() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'medicore-scope-'));
+  const db = dbm.open(dir);
+  const insert = (sql, ...values) => Number(db.prepare(sql).run(...values).lastInsertRowid);
+
+  const facilityA = insert('INSERT INTO facilities (name) VALUES (?)', 'Hospital A');
+  const facilityB = insert('INSERT INTO facilities (name) VALUES (?)', 'Hospital B');
+  const departmentA1 = insert('INSERT INTO departments (name, facility_id) VALUES (?, ?)', 'Imaging', facilityA);
+  const departmentA2 = insert('INSERT INTO departments (name, facility_id) VALUES (?, ?)', 'ICU', facilityA);
+  const departmentB1 = insert('INSERT INTO departments (name, facility_id) VALUES (?, ?)', 'Emergency', facilityB);
+
+  const addUser = (username, role, facility_id, facility_scope_all = 0) => insert(
+    'INSERT INTO users (username, full_name, role, email, facility_id, facility_scope_all, active) VALUES (?, ?, ?, ?, ?, ?, 1)',
+    username, username, role, username + '@example.test', facility_id, facility_scope_all,
+  );
+  const technicianId = addUser('tech-a', 'technician', facilityA);
+  const supervisorId = addUser('supervisor-a', 'supervisor', facilityA);
+  const localAdminId = addUser('admin-a', 'admin', facilityA, 0);
+  const globalAdminId = addUser('admin-global', 'admin', facilityA, 1);
+
+  insert('INSERT INTO user_departments (user_id, department_id, active) VALUES (?, ?, 1)', technicianId, departmentA1);
+
+  const assetA1 = insert(
+    'INSERT INTO assets (asset_tag, description, facility_id, department_id, status) VALUES (?, ?, ?, ?, ?)',
+    'A-001', 'Patient monitor A', facilityA, departmentA1, 'Active',
+  );
+  const assetA2 = insert(
+    'INSERT INTO assets (asset_tag, description, facility_id, department_id, status) VALUES (?, ?, ?, ?, ?)',
+    'A-002', 'Ventilator A', facilityA, departmentA2, 'Active',
+  );
+  const assetB1 = insert(
+    'INSERT INTO assets (asset_tag, description, facility_id, department_id, status) VALUES (?, ?, ?, ?, ?)',
+    'B-001', 'Defibrillator B', facilityB, departmentB1, 'Active',
+  );
+  const workOrderA1 = insert(
+    'INSERT INTO work_orders (type, status, asset_id, department_id) VALUES (?, ?, ?, ?)',
+    'Corrective', 'Open', assetA1, departmentA1,
+  );
+  const workOrderA2 = insert(
+    'INSERT INTO work_orders (type, status, asset_id, department_id) VALUES (?, ?, ?, ?)',
+    'Corrective', 'Open', assetA2, departmentA2,
+  );
+  const workOrderB1 = insert(
+    'INSERT INTO work_orders (type, status, asset_id, department_id) VALUES (?, ?, ?, ?)',
+    'Corrective', 'Open', assetB1, departmentB1,
+  );
+
+  const context = (id, username, role, facility_id, facility_scope_all = 0) => ({
+    db, ip: 'test', user: { id, username, role, facility_id, facility_scope_all },
+  });
+
+  return {
+    dir, db, insert, facilityA, facilityB, departmentA1, departmentA2, departmentB1,
+    technicianId, supervisorId, localAdminId, globalAdminId, assetA1, assetA2, assetB1,
+    workOrderA1, workOrderA2, workOrderB1, context,
+  };
+}
+
+test('technicians are limited to explicit multi-department memberships', async t => {
+  const f = fixture();
+  t.after(() => { f.db.close(); fs.rmSync(f.dir, { recursive: true, force: true }); });
+  const tech = f.context(f.technicianId, 'tech-a', 'technician', f.facilityA);
+
+  assert.deepEqual(crud.list(tech, 'departments').rows.map(r => r.id), [f.departmentA1]);
+  assert.deepEqual(crud.list(tech, 'assets').rows.map(r => r.id), [f.assetA1]);
+  assert.deepEqual(crud.list(tech, 'work_orders').rows.map(r => r.id), [f.workOrderA1]);
+  assert.throws(() => crud.get(tech, 'assets', f.assetA2), { status: 404 });
+  assert.throws(() => crud.get(tech, 'work_orders', f.workOrderB1), { status: 404 });
+
+  // Supervisors see their home facility, while technicians see only assigned departments.
+  const supervisor = f.context(f.supervisorId, 'supervisor-a', 'supervisor', f.facilityA);
+  assert.deepEqual(
+    new Set(crud.list(supervisor, 'assets').rows.map(r => r.id)),
+    new Set([f.assetA1, f.assetA2]),
+  );
+  assert.throws(() => crud.get(supervisor, 'assets', f.assetB1), { status: 404 });
+});
+
+test('department membership can grant a technician access to more than one department', async t => {
+  const f = fixture();
+  t.after(() => { f.db.close(); fs.rmSync(f.dir, { recursive: true, force: true }); });
+  const supervisor = f.context(f.supervisorId, 'supervisor-a', 'supervisor', f.facilityA);
+  crud.create(supervisor, 'user_departments', {
+    user_id: f.technicianId, department_id: f.departmentA2, active: 1,
+  });
+  const tech = f.context(f.technicianId, 'tech-a', 'technician', f.facilityA);
+  assert.deepEqual(
+    new Set(crud.list(tech, 'assets').rows.map(r => r.id)),
+    new Set([f.assetA1, f.assetA2]),
+  );
+});
+
+test('cross-scope writes are rejected and an attempted reassignment is rolled back', async t => {
+  const f = fixture();
+  t.after(() => { f.db.close(); fs.rmSync(f.dir, { recursive: true, force: true }); });
+  const tech = f.context(f.technicianId, 'tech-a', 'technician', f.facilityA);
+
+  assert.throws(
+    () => crud.update(tech, 'assets', f.assetA1, { department_id: f.departmentA2 }),
+    { status: 403 },
+  );
+  assert.equal(f.db.prepare('SELECT department_id FROM assets WHERE id=?').get(f.assetA1).department_id, f.departmentA1);
+
+  const before = f.db.prepare('SELECT COUNT(*) n FROM assets').get().n;
+  assert.throws(
+    () => crud.create(tech, 'assets', {
+      description: 'Unauthorized cross-facility asset',
+      facility_id: f.facilityB,
+      department_id: f.departmentB1,
+    }),
+    { status: 403 },
+  );
+  assert.equal(f.db.prepare('SELECT COUNT(*) n FROM assets').get().n, before);
+});
+
+test('facility-wide access is limited to the home facility unless explicitly granted to an admin', async t => {
+  const f = fixture();
+  t.after(() => { f.db.close(); fs.rmSync(f.dir, { recursive: true, force: true }); });
+  const localAdmin = f.context(f.localAdminId, 'admin-a', 'admin', f.facilityA, 0);
+  const globalAdmin = f.context(f.globalAdminId, 'admin-global', 'admin', f.facilityA, 1);
+  assert.deepEqual(
+    new Set(crud.list(localAdmin, 'assets').rows.map(r => r.id)),
+    new Set([f.assetA1, f.assetA2]),
+  );
+  assert.deepEqual(
+    new Set(crud.list(globalAdmin, 'assets').rows.map(r => r.id)),
+    new Set([f.assetA1, f.assetA2, f.assetB1]),
+  );
+});
+
+test('scope helpers fail closed for users without a home facility', async t => {
+  const f = fixture();
+  t.after(() => { f.db.close(); fs.rmSync(f.dir, { recursive: true, force: true }); });
+  const unassigned = f.context(f.technicianId, 'tech-a', 'technician', null);
+  assert.deepEqual(crud.list(unassigned, 'assets').rows, []);
+  assert.equal(dataScope.canAccessDepartment(unassigned, f.departmentA1), false);
+});
