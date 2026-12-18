@@ -235,7 +235,9 @@ route('POST', '/api/setup', async (ctx) => {
     // The first setup account is the explicitly bootstrapped system administrator.
     const u = crud.create(sctx, 'users', { username: b.username, full_name: b.full_name, email: b.email || null, role: 'admin', active: 1 });
     db.prepare('UPDATE users SET password_hash = ?, facility_scope_all = 1 WHERE id = ?').run(hash, u.id);
-    if (b.sample_data) require('./sample-data').load(db, u);
+    // Reload the full row so setup-time background seeding sees the explicit global scope.
+    const bootstrapAdmin = db.prepare('SELECT * FROM users WHERE id = ?').get(u.id);
+    if (b.sample_data) require('./sample-data').load(db, bootstrapAdmin);
   });
   return { ok: true };
 }, { public: true });
