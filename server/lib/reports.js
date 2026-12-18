@@ -416,9 +416,13 @@ const REPORTS = {
   recall_compliance: {
     title: 'Recall & Alert Compliance', filters: [],
     run(db, q, user) {
+      const scoped = entityScope(user, 'recall_assets', 'ra');
+      const join = scoped.sql === '1 = 1' ? 'LEFT JOIN' : 'JOIN';
       const rows = db.prepare(`SELECT r.recall_number, r.title, r.source, r.classification, r.issued_date, r.due_date, r.status,
           COUNT(ra.id) affected, SUM(CASE WHEN ra.status IN ('Action Complete','Not Affected','Removed from Service') THEN 1 ELSE 0 END) resolved
-        FROM recalls r LEFT JOIN recall_assets ra ON ra.recall_id = r.id GROUP BY r.id ORDER BY r.issued_date DESC`).all();
+        FROM recalls r ${join} recall_assets ra ON ra.recall_id = r.id
+        ${scoped.sql === '1 = 1' ? '' : 'WHERE ' + scoped.sql}
+        GROUP BY r.id ORDER BY r.issued_date DESC`).all(...scoped.params);
       for (const r of rows) r.pct = r.affected ? r2(100 * r.resolved / r.affected) : null;
       return { columns: cols('recall_number:Recall #,title:Title,source:Source,classification:Class,issued_date:Issued:date,due_date:Due:date,status:Status,affected:Affected:int,resolved:Resolved:int,pct:Complete %:pct'), rows };
     },
@@ -429,6 +433,8 @@ const REPORTS = {
       const { from, to } = range(q);
       const p = [from, to]; let rw = '';
       if (q.result) { rw = 'AND t.result = ?'; p.push(q.result); }
+      const scoped = entityScope(user, 'test_runs', 't');
+      if (scoped.sql !== '1 = 1') { rw += 'AND ' + scoped.sql; p.push(...scoped.params); }
       const rows = db.prepare(`SELECT t.run_number, substr(t.completed_at,1,10) completed, t.result, a.asset_tag, m.manufacturer, m.model,
           pr.code || ' ' || pr.name procedure, t.procedure_version, u.full_name technician, w.wo_number,
           (SELECT COUNT(*) FROM test_results x WHERE x.run_id = t.id AND x.result = 'Fail') failed_steps, t.test_equipment
@@ -440,13 +446,19 @@ const REPORTS = {
   },
   contract_utilization: {
     title: 'Contract Utilization & Cost Comparison', filters: [],
-    run(db) {
-      const rows = db.prepare(`SELECT c.name, c.contract_number, v.name vendor, c.contract_type, c.start_date, c.end_date, c.annual_cost,
-          (SELECT COUNT(*) FROM assets a WHERE a.contract_id = c.id) assets,
-          (SELECT COUNT(*) FROM work_orders w JOIN assets a ON a.id = w.asset_id WHERE a.contract_id = c.id AND w.completed_at >= date('now','-365 days')) wos_12m,
-          (SELECT COALESCE(SUM(COALESCE(w.labor_cost,0)+COALESCE(w.parts_cost,0)),0) FROM work_orders w JOIN assets a ON a.id = w.asset_id WHERE a.contract_id = c.id AND w.completed_at >= date('now','-365 days')) inhouse_cost_12m,
-          (SELECT COALESCE(SUM(w.external_cost),0) FROM work_orders w JOIN assets a ON a.id = w.asset_id WHERE a.contract_id = c.id AND w.completed_at >= date('now','-365 days')) vendor_billed_12m
-        FROM contracts c LEFT JOIN vendors v ON v.id = c.vendor_id ORDER BY c.end_date`).all();
+    run(db, q, user) {
+      const scoped = dataScope.scopeSql(user, entities.assets);
+      const cte = scoped
+        ? `WITH scoped_assets AS (SELECT * FROM assets WHERE ${scoped.sql})`
+        : 'WITH scoped_assets AS (SELECT * FROM assets)';
+      const rows = db.prepare(`${cte}
+        SELECT c.name, c.contract_number, v.name vendor, c.contract_type, c.start_date, c.end_date, c.annual_cost,
+          (SELECT COUNT(*) FROM scoped_assets a WHERE a.contract_id = c.id) assets,
+          (SELECT COUNT(*) FROM work_orders w JOIN scoped_assets a ON a.id = w.asset_id WHERE a.contract_id = c.id AND w.completed_at >= date('now','-365 days')) wos_12m,
+          (SELECT COALESCE(SUM(COALESCE(w.labor_cost,0)+COALESCE(w.parts_cost,0)),0) FROM work_orders w JOIN scoped_assets a ON a.id = w.asset_id WHERE a.contract_id = c.id AND w.completed_at >= date('now','-365 days')) inhouse_cost_12m,
+          (SELECT COALESCE(SUM(w.external_cost),0) FROM work_orders w JOIN scoped_assets a ON a.id = w.asset_id WHERE a.contract_id = c.id AND w.completed_at >= date('now','-365 days')) vendor_billed_12m
+        FROM contracts c LEFT JOIN vendors v ON v.id = c.vendor_id
+        WHERE EXISTS (SELECT 1 FROM scoped_assets a WHERE a.contract_id = c.id) ORDER BY c.end_date`).all(...(scoped ? scoped.params : []));
       return { columns: cols('name:Contract,contract_number:#,vendor:Vendor,contract_type:Type,start_date:Start:date,end_date:End:date,annual_cost:Annual Cost:money,assets:Assets:int,wos_12m:WOs 12mo:int,inhouse_cost_12m:In-house Cost 12mo:money,vendor_billed_12m:Extra Vendor Billing 12mo:money'), rows };
     },
   },
