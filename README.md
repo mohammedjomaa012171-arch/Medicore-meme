@@ -36,6 +36,7 @@ For a persistent Windows startup service, see [docs/INSTALL.md](docs/INSTALL.md)
 | [docs/INSTALL.md](docs/INSTALL.md) | Windows installation, configuration, upgrades and backup/restore |
 | [docs/REMOTE-ACCESS.md](docs/REMOTE-ACCESS.md) | VPN, secure tunnel, IIS/Caddy reverse proxy and HTTPS |
 | [docs/USER-GUIDE.md](docs/USER-GUIDE.md) | Day-to-day use by role |
+| [docs/SECURITY-DEPARTMENT-SCOPING.md](docs/SECURITY-DEPARTMENT-SCOPING.md) | Department access boundaries and account setup |
 | [docs/MEDICORE-BRANDING.md](docs/MEDICORE-BRANDING.md) | MediCore identity and upstream attribution |
 | [docs/MEDICORE-MOBILE-UX.md](docs/MEDICORE-MOBILE-UX.md) | Mobile navigation and responsive behavior |
 | [docs/MEDICORE-PWA-INSTALLATION.md](docs/MEDICORE-PWA-INSTALLATION.md) | Install MediCore on Android and iPhone |
