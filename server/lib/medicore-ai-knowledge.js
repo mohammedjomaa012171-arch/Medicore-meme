@@ -211,8 +211,8 @@ function ingestChunks(ctx, id, input = {}) {
   if (['approved', 'superseded', 'rejected'].includes(source.status)) {
     fail(409, 'Create a new source revision before adding or changing approved knowledge content.');
   }
-  if (ctx.user.role === 'technician' && Number(source.submitted_by) !== Number(ctx.user.id)) {
-    fail(403, 'Technicians may add extracted text only to their own submitted sources.');
+  if (Number(source.submitted_by) !== Number(ctx.user.id)) {
+    fail(403, 'Only the original source submitter may add extracted text; an independent reviewer must approve it.');
   }
   if (chunkCount(ctx, source.id) > 0) fail(409, 'This source already has extracted text. Submit a new revision instead of replacing evidence.');
   if (!Array.isArray(input.chunks) || input.chunks.length < 1 || input.chunks.length > MAX_CHUNKS) {
