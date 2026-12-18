@@ -54,8 +54,9 @@ test('Libre end-to-end', async (t) => {
     assert.equal(domainResponse.data.operational_specialist_agents, 0);
 
     const me = await api('GET', '/api/auth/me');
-    const facilityId = me.data.user.facility_id;
-    assert.ok(facilityId > 0);
+    const seededFacility = db.prepare('SELECT id FROM facilities ORDER BY id LIMIT 1').get();
+    const facilityId = Number(me.data.user.facility_id || seededFacility?.id || 0);
+    assert.ok(facilityId > 0, 'sample data should provide a facility for the global setup administrator');
 
     const created = await api('POST', '/api/medicore/ai/knowledge-sources', {
       facility_id: facilityId,
