@@ -303,7 +303,6 @@ const REPORTS = {
       if (assetScoped.sql !== '1 = 1') { fw += ' AND ' + assetScoped.sql; p.push(...assetScoped.params); }
       if (q.facility_id) { fw += ' AND a.facility_id = ?'; p.push(Number(q.facility_id)); }
       if (q.category) { fw += ' AND m.category = ?'; p.push(q.category); }
-      if (q.category) { fw += ' AND m.category = ?'; p.push(q.category); }
       const rows = db.prepare(`SELECT m.manufacturer, m.model, m.category, COUNT(DISTINCT a.id) assets,
           COUNT(wo.id) failures,
           AVG((julianday(wo.completed_at) - julianday(COALESCE(wo.started_at, wo.requested_at))) * 24) mttr_hours,
