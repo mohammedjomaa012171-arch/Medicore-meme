@@ -85,6 +85,13 @@ Only admin, supervisor and technician roles can use this workflow. Non-operation
 
 Alerts are derived from Daily Biomedical Rounds rather than stored as a second alert register. A later completed inspection supersedes an earlier observation for the same asset; simply starting an incomplete round does not clear an alert. The v1 recommendation rules are deterministic and transparent, not a connected generative-AI model. They are advisory only: they do not change asset status, create or close work orders, or authorize a return to clinical use.
 
+## MediCore MEME Reports
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/medicore/reports/rounds?from=YYYY-MM-DD&to=YYYY-MM-DD` | Read-only round summaries by date, department and day (admin, supervisor, technician). Optional `facility_id` and `department_id` filters are supported. |
+
+The report returns summary counts, department aggregates and daily activity. Invalid calendar dates, reversed date ranges and invalid numeric filters are rejected. Metrics describe recorded inspections only; they are not a certification of equipment safety, regulatory compliance or clinical availability.
+
 ## Inventory Mode & Unable To Locate
 | Method | Path | Body |
 |---|---|---|

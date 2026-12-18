@@ -17,6 +17,7 @@ const reports = require('./lib/reports');
 const inventory = require('./lib/inventory');
 const biomedicalRounds = require('./lib/biomedical-rounds');
 const medicoreAlerts = require('./lib/medicore-alerts');
+const medicoreReports = require('./lib/medicore-reports');
 const deviceLookup = require('./lib/device-lookup');
 const pmPlanner = require('./lib/pm-planner');
 const emailReports = require('./lib/email-reports');
@@ -412,6 +413,7 @@ route('POST', '/api/device-lookup/recall', async (ctx) => deviceLookup.importRec
 // Inventory Mode
 // MediCore CMMS AI - Daily Biomedical Rounds (distinct from physical inventory).
 route('GET', '/api/medicore/alerts', (ctx) => medicoreAlerts.list(ctx));
+route('GET', '/api/medicore/reports/rounds', (ctx) => medicoreReports.list(ctx, ctx.query));
 route('GET', '/api/medicore/rounds', (ctx) => biomedicalRounds.list(ctx));
 route('POST', '/api/medicore/rounds', async (ctx) => biomedicalRounds.start(ctx, await jsonBody(ctx.req)));
 route('GET', '/api/medicore/rounds/:id', (ctx, p) => biomedicalRounds.get(ctx, Number(p.id)));

@@ -421,7 +421,7 @@ async function boot() {
 
 function authShell(title, ...kids) {
   $('#app').replaceChildren(h('div', { class: 'auth' }, h('div', { class: 'card stack' },
-    h('div', { class: 'logo' }, h('img', { src: '/medicore-logo.svg', alt: 'MediCore — Innovative Solutions for Better Healthcare' })),
+    h('div', { class: 'logo' }, h('img', { src: '/medicore-logo.svg', alt: 'MediCore CMMS AI — Healthcare Technology Management' })),
     h('div', { class: 'auth-tools' }, languageButton()),
     h('h1', { class: 'auth-title' }, title),
     ...kids,
@@ -562,13 +562,13 @@ async function logout() {
 // ======================================================================
 async function startApp() {
   S.meta = await api('GET', '/api/meta');
-  document.title = `${S.meta.org_name} - MediCore`; 
+  document.title = `MediCore CMMS AI - ${S.meta.org_name}`; 
   const groups = {};
   for (const e of Object.values(S.meta.entities)) if (e.group) (groups[e.group] = groups[e.group] || []).push(e);
   const order = ['Maintenance', 'Equipment', 'Help Desk', 'Inventory', 'Vendors & Contracts', 'Compliance', 'Knowledge', 'People', 'Organization'];
   const isMgr = ['admin', 'supervisor'].includes(S.user.role);
   const side = h('nav', { class: 'side', id: 'main-nav', 'aria-label': 'Main navigation' },
-    h('div', { class: 'brand' }, h('img', { src: '/medicore-logo-light.svg', alt: 'MediCore — Innovative Solutions for Better Healthcare' })),
+    h('div', { class: 'brand' }, h('img', { src: '/medicore-logo-light.svg', alt: 'MediCore CMMS AI — Healthcare Technology Management' })),
     S.user.role !== 'requester' ? h('a', { href: '#/dashboard' }, 'Dashboard') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/my-work' }, 'My Work') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/scan' }, 'Scan / Find Asset') : null,
@@ -576,6 +576,7 @@ async function startApp() {
     ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-rounds' }, 'Daily Biomedical Rounds') : null,
     ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-overview' }, 'MediCore MEME Overview') : null,
     ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-alerts' }, 'Biomedical Alerts') : null,
+    ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-reports' }, 'MEME Reports') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/lookup' }, 'Device Lookup') : null,
     ...order.filter(g => groups[g]).flatMap(g => [h('div', { class: 'grp' }, g), ...groups[g].flatMap(e => [h('a', { href: `#/list/${e.name}` }, e.plural),
       e.name === 'pm_schedules' && S.user.role !== 'requester' ? h('a', { href: '#/pm-planner' }, 'PM Planner') : null])]),
@@ -703,6 +704,7 @@ async function route() {
     if (parts[0] === 'medicore-rounds') return parts[1] ? await viewBiomedicalRound(content, Number(parts[1])) : await viewBiomedicalRounds(content);
     if (parts[0] === 'medicore-overview') return await viewMemeOverview(content);
     if (parts[0] === 'medicore-alerts') return await viewBiomedicalAlerts(content);
+    if (parts[0] === 'medicore-reports') return await viewMemeReports(content);
     if (parts[0] === 'run') return await viewRun(content, Number(parts[1]));
     if (parts[0] === 'labels') return await viewLabels(content, params);
     if (parts[0] === 'about') return viewAbout(content);
@@ -2836,7 +2838,7 @@ async function viewLabels(el, params) {
 }
 
 function viewAbout(el) {
-  el.replaceChildren(h('div', { class: 'card', style: 'max-width:720px' }, h('h1', {}, 'MediCore'), h('p', { class: 'muted' }, 'Innovative Solutions for Better Healthcare'),
+  el.replaceChildren(h('div', { class: 'card', style: 'max-width:720px' }, h('h1', {}, 'MediCore CMMS AI'), h('p', { class: 'muted' }, 'Healthcare Technology Management · Biomedical Equipment Management'),
     h('p', {}, `Version ${S.meta.version}`),
     h('p', {}, 'MediCore provides a clear, branded workspace for healthcare technology management and medical equipment service.'),
     h('p', {}, 'This edition is based on Libre CMMS. Copyright © 2026 CreativeMed LLC. Licensed under the GNU Affero General Public License v3.0 or later. This program comes with ABSOLUTELY NO WARRANTY. The source code is available to all users of this server under the terms of the AGPL.'),
@@ -2847,6 +2849,71 @@ function viewAbout(el) {
  
 
  
+
+ 
+// MEME Reports: read-only summaries of completed and in-progress inspection rounds.
+async function viewMemeReports(el) {
+  const toDate = new Date();
+  const fromDate = new Date(Date.now() - 29 * 86400000);
+  const fromInput = h('input', { type: 'date', value: fromDate.toISOString().slice(0, 10) });
+  const toInput = h('input', { type: 'date', value: toDate.toISOString().slice(0, 10) });
+  const host = h('div');
+  const load = async () => {
+    try {
+      if (!fromInput.value || !toInput.value) return toast('Choose both report dates', true);
+      const report = await api('GET', '/api/medicore/reports/rounds?' + qs({ from: fromInput.value, to: toInput.value }));
+      const s = report.summary || {};
+      const pct = (done, total) => total ? Math.round(done / total * 100) + '%' : '—';
+      const deptRows = report.by_department.length ? report.by_department.map(r => h('tr', {},
+        h('td', {}, r.facility || '—'), h('td', {}, r.department || '—'), h('td', {}, r.rounds),
+        h('td', {}, r.inspected_checks + ' / ' + r.expected_checks),
+        h('td', {}, pct(r.inspected_checks, r.expected_checks)),
+        h('td', {}, r.needs_attention_checks), h('td', {}, r.out_of_service_checks),
+        h('td', {}, r.followups_required))) :
+        [h('tr', {}, h('td', { colspan: '8', class: 'muted' }, 'No round data in this date range.'))];
+      const dayRows = report.by_day.length ? report.by_day.map(r => h('tr', {},
+        h('td', {}, r.round_date), h('td', {}, r.rounds),
+        h('td', {}, r.inspected_checks + ' / ' + r.expected_checks),
+        h('td', {}, r.needs_attention_checks), h('td', {}, r.out_of_service_checks))) :
+        [h('tr', {}, h('td', { colspan: '5', class: 'muted' }, 'No daily records available.'))];
+      host.replaceChildren(
+        h('div', { class: 'kpis' },
+          h('div', { class: 'kpi' }, h('div', { class: 'v' }, s.rounds ?? 0), h('div', { class: 'l' }, 'Rounds')),
+          h('div', { class: 'kpi ok' }, h('div', { class: 'v' }, s.completed_rounds ?? 0), h('div', { class: 'l' }, 'Completed rounds')),
+          h('div', { class: 'kpi warn' }, h('div', { class: 'v' }, s.in_progress_rounds ?? 0), h('div', { class: 'l' }, 'In-progress rounds')),
+          h('div', { class: 'kpi' }, h('div', { class: 'v' }, pct(s.inspected_checks || 0, s.expected_checks || 0)), h('div', { class: 'l' }, 'Inspection completion')),
+          h('div', { class: 'kpi' }, h('div', { class: 'v' }, s.operational_checks ?? 0), h('div', { class: 'l' }, 'Operational checks')),
+          h('div', { class: 'kpi warn' }, h('div', { class: 'v' }, s.needs_attention_checks ?? 0), h('div', { class: 'l' }, 'Needs attention')),
+          h('div', { class: 'kpi bad' }, h('div', { class: 'v' }, s.out_of_service_checks ?? 0), h('div', { class: 'l' }, 'Out of service')),
+          h('div', { class: 'kpi' }, h('div', { class: 'v' }, s.followups_required ?? 0), h('div', { class: 'l' }, 'Follow-ups required'))),
+        h('div', { class: 'card' }, h('h2', {}, 'Performance by department'),
+          h('div', { class: 'table-wrap' }, h('table', {},
+            h('thead', {}, h('tr', {}, ['Facility','Department','Rounds','Inspected','Completion','Needs attention','Out of service','Follow-ups'].map(x => h('th', {}, x)))),
+            h('tbody', {}, deptRows)))),
+        h('div', { class: 'card' }, h('h2', {}, 'Daily activity'),
+          h('div', { class: 'table-wrap' }, h('table', {},
+            h('thead', {}, h('tr', {}, ['Date','Rounds','Inspected / Expected','Needs attention','Out of service'].map(x => h('th', {}, x)))),
+            h('tbody', {}, dayRows)))),
+        h('p', { class: 'muted small' }, 'Reports summarize recorded round observations only. They do not independently confirm equipment safety, regulatory compliance, or return-to-service status.')
+      );
+    } catch (e) {
+      host.replaceChildren(h('div', { class: 'banner warn' }, e.message || 'Unable to load MEME reports.'));
+    }
+  };
+  el.replaceChildren(
+    h('div', { class: 'page-head' },
+      h('div', {}, h('h1', {}, 'MediCore MEME Reports'),
+        h('div', { class: 'muted' }, 'Biomedical inspection coverage and department trends.')),
+      h('a', { class: 'btn', href: '#/medicore-overview' }, 'MEME Overview')),
+    h('div', { class: 'card toolbar' },
+      h('div', {}, h('label', {}, 'From'), fromInput),
+      h('div', {}, h('label', {}, 'To'), toInput),
+      h('button', { class: 'btn primary', onclick: load }, 'Generate report')),
+    host
+  );
+  await load();
+}
+
 // Biomedical Alerts: current actionable findings from the latest round evidence.
 // Guidance is rule-based and advisory; no maintenance or clinical action is executed.
 async function viewBiomedicalAlerts(el) {
@@ -2879,7 +2946,7 @@ async function viewBiomedicalAlerts(el) {
         h('a', { class: 'btn', href: '#/assets/' + alert.asset_id }, 'Open asset record'),
         alert.open_work_order_id
           ? h('a', { class: 'btn primary', href: '#/work_orders/' + alert.open_work_order_id }, 'Open ' + (alert.open_work_order_number || 'linked work order'))
-          : h('span', { class: 'muted small' }, 'No open work order is currently linked. Review before creating one.'),
+          : h('a', { class: 'btn primary', href: '#/work_orders/new?' + qs({ asset_id: alert.asset_id, department_id: alert.department_id, type: 'Corrective', problem: ('MediCore biomedical round #' + alert.round_id + ': ' + (alert.findings || 'Follow-up requested')).slice(0, 900) }) }, 'Prepare work order'),
         h('a', { class: 'btn', href: '#/medicore-rounds/' + alert.round_id }, 'Open inspection round'))
     ));
     el.replaceChildren(
@@ -2931,6 +2998,7 @@ async function viewMemeOverview(el) {
           h('div', { class: 'muted' }, 'Biomedical equipment management · ' + new Date().toLocaleDateString())),
         h('div', { class: 'actions' },
           h('a', { class: 'btn primary', href: '#/medicore-rounds' }, 'Start / View Rounds'),
+          h('a', { class: 'btn', href: '#/medicore-reports' }, 'MEME Reports'),
           h('a', { class: 'btn', href: '#/dashboard' }, 'Full CMMS Dashboard'))),
       h('div', { class: 'kpis' },
         tile(Number(k.active_assets || 0).toLocaleString(), 'Active medical assets', '#/list/assets?view=active'),
