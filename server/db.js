@@ -92,6 +92,8 @@ const INDEXES = [
   'CREATE INDEX IF NOT EXISTS ix_wo_team ON work_orders(team_id)',
   'CREATE INDEX IF NOT EXISTS ix_wo_assigned ON work_orders(assigned_to)',
   'CREATE UNIQUE INDEX IF NOT EXISTS ux_team_member ON team_members(team_id, user_id)',
+  'CREATE UNIQUE INDEX IF NOT EXISTS ux_user_department ON user_departments(user_id, department_id)',
+  'CREATE INDEX IF NOT EXISTS ix_user_departments_department ON user_departments(department_id, active)',
   'CREATE INDEX IF NOT EXISTS ix_assets_curdept ON assets(current_department_id)',
   'CREATE INDEX IF NOT EXISTS ix_assets_tag_nocase ON assets(asset_tag COLLATE NOCASE)',
   'CREATE INDEX IF NOT EXISTS ix_utl_asset ON utl_events(asset_id, status)',
@@ -110,6 +112,8 @@ function open(dataDir) {
 // upgrading Libre is: replace the program files, restart.
 function migrate(db) {
   db.exec(SYSTEM_TABLES);
+  const usersTableBefore = new Set(db.prepare('PRAGMA table_info("users")').all().map(r => r.name));
+  const needsGlobalAdminBackfill = !usersTableBefore.has('facility_scope_all');
   const AUDIT_COLS = ['created_at', 'updated_at', 'created_by', 'updated_by'];
   for (const e of Object.values(entities)) {
     const cols = e.columns.filter(f => !AUDIT_COLS.includes(f.name)).map(f => `"${f.name}" ${sqlType(f)}`);
@@ -126,6 +130,45 @@ function migrate(db) {
     }
   }
   for (const sql of INDEXES) db.exec(sql);
+
+  // Backfill new purchase-order ownership for existing installations. Prefer
+  // the linked work order's facility, then the creator's home facility.
+  db.exec(`UPDATE purchase_orders
+    SET facility_id = COALESCE(
+      (SELECT a.facility_id FROM work_orders w LEFT JOIN assets a ON a.id = w.asset_id WHERE w.id = purchase_orders.work_order_id),
+      (SELECT d.facility_id FROM work_orders w LEFT JOIN departments d ON d.id = w.department_id WHERE w.id = purchase_orders.work_order_id),
+      (SELECT u.facility_id FROM users u WHERE u.username = purchase_orders.created_by)
+    )
+    WHERE facility_id IS NULL`);
+
+  // On upgrade from a schema that predates facility scopes, retain the oldest
+  // administrator as the global system administrator. New installs use the
+  // explicit first-run setup path instead.
+  if (needsGlobalAdminBackfill) {
+    const firstAdmin = db.prepare("SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1").get();
+    if (firstAdmin) db.prepare('UPDATE users SET facility_scope_all = 1 WHERE id = ?').run(firstAdmin.id);
+
+    // Preserve access on a legacy single-facility installation without
+    // silently granting technicians every department. Their historical
+    // assigned work and PM schedules become explicit department memberships.
+    const onlyFacility = db.prepare('SELECT id FROM facilities ORDER BY id').all();
+    if (onlyFacility.length === 1) {
+      const facilityId = Number(onlyFacility[0].id);
+      db.prepare('UPDATE users SET facility_id = ? WHERE facility_id IS NULL').run(facilityId);
+      db.prepare(`INSERT OR IGNORE INTO user_departments (user_id, department_id, active)
+        SELECT DISTINCT u.id, COALESCE(w.department_id, a.department_id), 1
+        FROM users u JOIN work_orders w ON w.assigned_to = u.id
+        LEFT JOIN assets a ON a.id = w.asset_id
+        JOIN departments d ON d.id = COALESCE(w.department_id, a.department_id)
+        WHERE u.role = 'technician' AND u.facility_id = d.facility_id
+        UNION
+        SELECT DISTINCT u.id, a.department_id, 1
+        FROM users u JOIN pm_schedules s ON s.assigned_to = u.id
+        JOIN assets a ON a.id = s.asset_id
+        JOIN departments d ON d.id = a.department_id
+        WHERE u.role = 'technician' AND u.facility_id = d.facility_id`).run();
+    }
+  }
 
   const count = db.prepare('SELECT COUNT(*) AS n FROM lookups').get().n;
   if (!count) {

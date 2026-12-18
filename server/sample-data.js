@@ -19,8 +19,14 @@ function load(db, admin) {
     for (const [n, cc] of [['ICU', '6010'], ['Emergency', '6020'], ['Surgery', '6030'], ['Med-Surg 3W', '6040'], ['Clinical Engineering', '8800']]) {
       dept[n] = c('departments', { name: n, facility_id: fac.id, cost_center: cc }).id;
     }
-    const tech1 = c('users', { username: 'mtorres', full_name: 'Morgan Torres', role: 'technician', labor_rate: 48, email: 'mtorres@example.org', skills: 'Infusion, defibrillators, monitoring' });
-    const tech2 = c('users', { username: 'achen', full_name: 'Alex Chen', role: 'technician', labor_rate: 52, email: 'achen@example.org', skills: 'Imaging support, ventilators' });
+    const tech1 = c('users', { username: 'mtorres', full_name: 'Morgan Torres', role: 'technician', facility_id: fac.id, labor_rate: 48, email: 'mtorres@example.org', skills: 'Infusion, defibrillators, monitoring' });
+    const tech2 = c('users', { username: 'achen', full_name: 'Alex Chen', role: 'technician', facility_id: fac.id, labor_rate: 52, email: 'achen@example.org', skills: 'Imaging support, ventilators' });
+    for (const departmentId of [dept.ICU, dept.Emergency, dept['Med-Surg 3W']]) {
+      c('user_departments', { user_id: tech1.id, department_id: departmentId, active: 1 });
+    }
+    for (const departmentId of [dept.ICU, dept['Med-Surg 3W']]) {
+      c('user_departments', { user_id: tech2.id, department_id: departmentId, active: 1 });
+    }
     const teamInf = c('teams', { name: 'Infusion & Monitoring', lead_id: tech1.id, facility_id: fac.id, specialty: 'Infusion pumps, patient monitors, defibrillators', active: 1 });
     const teamCC = c('teams', { name: 'Critical Care Equipment', lead_id: tech2.id, facility_id: fac.id, specialty: 'Ventilators, anesthesia', active: 1 });
     c('team_members', { team_id: teamInf.id, user_id: tech1.id });

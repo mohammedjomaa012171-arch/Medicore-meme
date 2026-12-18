@@ -5,6 +5,7 @@
 // records, inventory, recalls, service requests and notifications.
 const crypto = require('node:crypto');
 const crud = require('./crud');
+const dataScope = require('./data-scope');
 const { tx, getSetting } = require('../db');
 const { verifyPassword } = require('./auth');
 const { HttpError, on, getRaw, today, nowIso } = crud;
@@ -28,7 +29,26 @@ function notify(db, userIds, message, link, dedupeKey) {
   for (const uid of new Set(userIds.filter(Boolean))) ins.run(uid, message, link || null, nowIso(), dedupeKey || null);
 }
 const managers = db => db.prepare("SELECT id FROM users WHERE role IN ('admin','supervisor') AND active = 1").all().map(r => r.id);
-const teamMembers = (db, teamId) => db.prepare('SELECT m.user_id FROM team_members m JOIN users u ON u.id = m.user_id WHERE m.team_id = ? AND u.active = 1').all(teamId).map(r => r.user_id);
+const managersForFacility = (db, facilityId) => {
+  if (!facilityId) return [];
+  return db.prepare(`SELECT id FROM users
+    WHERE active = 1 AND role IN ('admin','supervisor')
+      AND (facility_id = ? OR facility_scope_all = 1)`).all(Number(facilityId)).map(r => r.id);
+};
+const assignedForFacility = (db, userId, facilityId) => {
+  if (!userId || !facilityId) return [];
+  const row = db.prepare('SELECT id FROM users WHERE id = ? AND active = 1 AND facility_id = ?').get(Number(userId), Number(facilityId));
+  return row ? [row.id] : [];
+};
+const teamMembers = (db, teamId) => db.prepare(`SELECT m.user_id FROM team_members m
+  JOIN users u ON u.id = m.user_id JOIN teams t ON t.id = m.team_id
+  WHERE m.team_id = ? AND u.active = 1 AND u.facility_id = t.facility_id`).all(teamId).map(r => r.user_id);
+const workOrderFacility = (db, workOrder) => {
+  if (!workOrder) return null;
+  if (workOrder.asset_id) return db.prepare('SELECT facility_id FROM assets WHERE id = ?').get(workOrder.asset_id)?.facility_id ?? null;
+  if (workOrder.department_id) return db.prepare('SELECT facility_id FROM departments WHERE id = ?').get(workOrder.department_id)?.facility_id ?? null;
+  return null;
+};
 
 function requireSignature(ctx, password) {
   const u = getRaw(ctx.db, 'users', ctx.user.id);
@@ -118,7 +138,7 @@ function resolveUtl(ctx, assetId, resolution, exceptWoId = null) {
       unable_to_locate: 0, status: wo.assigned_to ? 'Assigned' : 'Open',
       work_performed: `${wo.work_performed ? wo.work_performed + '\n' : ''}Asset located ${today()}: ${resolution}`,
     });
-    notify(db, wo.assigned_to ? [wo.assigned_to] : managers(db), `${a.asset_tag} has been located (${resolution}). ${wo.wo_number} is ready to complete.`, `#/work_orders/${wo.id}`, `located-${wo.id}-${today()}`);
+    notify(db, wo.assigned_to ? assignedForFacility(db, wo.assigned_to, a.facility_id) : managersForFacility(db, a.facility_id), `${a.asset_tag} has been located (${resolution}). ${wo.wo_number} is ready to complete.`, `#/work_orders/${wo.id}`, `located-${wo.id}-${today()}`);
   }
   if (n || a.utl_since) crud.audit(ctx, 'located', 'assets', a.id, `Located: ${resolution}`);
   return n;
@@ -346,9 +366,10 @@ function receivePo(ctx, poId) {
 // Work order actions with electronic signatures.
 function woAction(ctx, id, action, body = {}) {
   const db = ctx.db;
-  const wo = getRaw(db, 'work_orders', id);
-  if (!wo) throw new HttpError(404, 'Work order not found');
   if (!WRITER(ctx.user)) throw new HttpError(403, 'Not permitted');
+  const scoped = crud.get(ctx, 'work_orders', id);
+  const wo = getRaw(db, 'work_orders', scoped.id);
+  if (!wo) throw new HttpError(404, 'Work order not found');
   return tx(db, () => {
     switch (action) {
       case 'start':
@@ -395,7 +416,7 @@ function woAction(ctx, id, action, body = {}) {
           work_performed: `${wo.work_performed ? wo.work_performed + '\n' : ''}Unable to locate asset (${today()}, ${ctx.user.full_name}): ${notes}`,
         });
         markUtl(ctx, wo.asset_id, { source: wo.pm_schedule_id ? 'PM Work Order' : 'Work Order', work_order_id: id, notes });
-        notify(db, managers(db).filter(u => u !== ctx.user.id), `${wo.wo_number}: asset could not be located`, `#/work_orders/${id}`, `utl-${id}`);
+        notify(db, managersForFacility(db, workOrderFacility(db, wo)).filter(u => u !== ctx.user.id), `${wo.wo_number}: asset could not be located`, `#/work_orders/${id}`, `utl-${id}`);
         return getRaw(db, 'work_orders', id);
       }
       case 'located': {
@@ -454,7 +475,11 @@ function bulkWorkOrders(ctx, body = {}) {
   if (!cancel && !Object.keys(changes).length) throw new HttpError(400, 'Nothing to change.');
 
   let ids;
-  if (Array.isArray(body.ids)) ids = [...new Set(body.ids.map(Number).filter(Boolean))];
+  if (Array.isArray(body.ids)) {
+    ids = [...new Set(body.ids.map(Number).filter(Boolean))];
+    // Reject the whole request when any requested ID is outside the caller's scope.
+    for (const id of ids) crud.get(ctx, 'work_orders', id);
+  }
   else if (body.filter && typeof body.filter === 'object') {
     const { offset, limit, sort, dir, ...f } = body.filter; // eslint-disable-line no-unused-vars
     const r = crud.list(ctx, 'work_orders', { ...f, limit: BULK_MAX + 1, export: 1 });
@@ -497,19 +522,39 @@ function bulkWorkOrders(ctx, body = {}) {
   return result;
 }
 
-function workload(db) {
+function workload(ctx) {
+  const db = ctx.db;
   const t = today();
+  const userScope = dataScope.scopeSql(ctx.user, 'users');
+  const workOrderScope = dataScope.scopeSql(ctx.user, 'work_orders');
+  const teamScope = dataScope.scopeSql(ctx.user, 'teams');
+  const userFilter = userScope ? `u.id IN (SELECT id FROM users WHERE ${userScope.sql})` : '1 = 1';
+  const workOrderFilter = alias => workOrderScope ? `${alias}.id IN (SELECT id FROM work_orders WHERE ${workOrderScope.sql})` : '1 = 1';
+  const teamFilter = alias => teamScope ? `${alias}.id IN (SELECT id FROM teams WHERE ${teamScope.sql})` : '1 = 1';
   const techs = db.prepare(`SELECT u.id, u.full_name, u.role, u.available, u.skills,
-      (SELECT COUNT(*) FROM work_orders w WHERE w.assigned_to = u.id AND w.status NOT IN ('Completed','Closed','Cancelled')) open,
-      (SELECT COUNT(*) FROM work_orders w WHERE w.assigned_to = u.id AND w.status NOT IN ('Completed','Closed','Cancelled') AND w.due_date < ?) overdue,
-      (SELECT COUNT(*) FROM work_orders w WHERE w.assigned_to = u.id AND w.status NOT IN ('Completed','Closed','Cancelled') AND w.priority IN ('Urgent','Emergency')) urgent,
-      (SELECT group_concat(t.name, ', ') FROM team_members m JOIN teams t ON t.id = m.team_id WHERE m.user_id = u.id) teams
-    FROM users u WHERE u.active = 1 AND u.role IN ('technician','supervisor','admin') ORDER BY u.full_name`).all(t);
+      (SELECT COUNT(*) FROM work_orders w WHERE w.assigned_to = u.id AND w.status NOT IN ('Completed','Closed','Cancelled') AND ${workOrderFilter('w')}) open,
+      (SELECT COUNT(*) FROM work_orders w WHERE w.assigned_to = u.id AND w.status NOT IN ('Completed','Closed','Cancelled') AND w.due_date < ? AND ${workOrderFilter('w')}) overdue,
+      (SELECT COUNT(*) FROM work_orders w WHERE w.assigned_to = u.id AND w.status NOT IN ('Completed','Closed','Cancelled') AND w.priority IN ('Urgent','Emergency') AND ${workOrderFilter('w')}) urgent,
+      (SELECT group_concat(t.name, ', ') FROM team_members m JOIN teams t ON t.id = m.team_id WHERE m.user_id = u.id AND ${teamFilter('t')}) teams
+    FROM users u WHERE u.active = 1 AND u.role IN ('technician','supervisor','admin') AND ${userFilter}
+    ORDER BY u.full_name`).all(
+      ...(workOrderScope ? workOrderScope.params : []),
+      t, ...(workOrderScope ? workOrderScope.params : []),
+      ...(workOrderScope ? workOrderScope.params : []),
+      ...(teamScope ? teamScope.params : []),
+      ...(userScope ? userScope.params : []),
+    );
+  const userPredicate = userScope ? `u.id IN (SELECT id FROM users WHERE ${userScope.sql})` : '1 = 1';
   const teams = db.prepare(`SELECT t.id, t.name, t.specialty,
-      (SELECT COUNT(*) FROM team_members m WHERE m.team_id = t.id) members,
-      (SELECT COUNT(*) FROM work_orders w WHERE w.team_id = t.id AND w.status NOT IN ('Completed','Closed','Cancelled')) open,
-      (SELECT COUNT(*) FROM work_orders w WHERE w.team_id = t.id AND w.assigned_to IS NULL AND w.status NOT IN ('Completed','Closed','Cancelled')) queue
-    FROM teams t WHERE t.active = 1 ORDER BY t.name`).all();
+      (SELECT COUNT(*) FROM team_members m JOIN users u ON u.id = m.user_id WHERE m.team_id = t.id AND ${userPredicate}) members,
+      (SELECT COUNT(*) FROM work_orders w WHERE w.team_id = t.id AND w.status NOT IN ('Completed','Closed','Cancelled') AND ${workOrderFilter('w')}) open,
+      (SELECT COUNT(*) FROM work_orders w WHERE w.team_id = t.id AND w.assigned_to IS NULL AND w.status NOT IN ('Completed','Closed','Cancelled') AND ${workOrderFilter('w')}) queue
+    FROM teams t WHERE t.active = 1 AND ${teamFilter('t')} ORDER BY t.name`).all(
+      ...(userScope ? userScope.params : []),
+      ...(workOrderScope ? workOrderScope.params : []),
+      ...(workOrderScope ? workOrderScope.params : []),
+      ...(teamScope ? teamScope.params : []),
+    );
   return { techs, teams };
 }
 
@@ -517,9 +562,11 @@ function workload(db) {
 function generatePMs(ctx) {
   const db = ctx.db;
   const t = today();
+  const scoped = ctx.user ? dataScope.scopeSql(ctx.user, 'pm_schedules') : null;
   const due = db.prepare(`SELECT * FROM pm_schedules WHERE active = 1
     AND (deferred_until IS NULL OR deferred_until <= ?)
-    AND date(next_due, '-' || COALESCE(lead_days, 14) || ' days') <= ?`).all(t, t);
+    AND date(next_due, '-' || COALESCE(lead_days, 14) || ' days') <= ?
+    ${scoped ? 'AND ' + scoped.sql : ''}`).all(t, t, ...(scoped ? scoped.params : []));
   const created = [];
   for (const s of due) {
     const exists = db.prepare(`SELECT id FROM work_orders WHERE pm_schedule_id = ? AND (status NOT IN ('Completed','Closed','Cancelled') OR due_date = ?)`).get(s.id, s.next_due);
@@ -539,6 +586,7 @@ function generatePMs(ctx) {
 
 function approveDeferral(ctx, scheduleId, body) {
   if (!MANAGER(ctx.user)) throw new HttpError(403, 'Supervisor role required.');
+  crud.get(ctx, 'pm_schedules', scheduleId);
   if (!body.until || !body.reason) throw new HttpError(400, 'Deferral date and reason are required.');
   return crud.update(sys(ctx), 'pm_schedules', scheduleId, { deferred_until: body.until, deferral_reason: body.reason, deferral_approved_by: `${ctx.user.full_name} ${today()}` });
 }
@@ -551,7 +599,8 @@ function bulkSchedule(ctx, body) {
   const interval = Number(body.interval_months || model.pm_interval_months);
   if (!interval) throw new HttpError(400, 'PM interval required (set it on the model or provide it).');
   const assets = ctx.db.prepare(`SELECT id FROM assets WHERE model_id = ? AND status NOT IN ('Retired','Disposed')
-    AND id NOT IN (SELECT asset_id FROM pm_schedules WHERE active = 1 AND COALESCE(procedure_id,0) = COALESCE(?,0))`).all(model.id, body.procedure_id || null);
+    AND id NOT IN (SELECT asset_id FROM pm_schedules WHERE active = 1 AND COALESCE(procedure_id,0) = COALESCE(?,0))`).all(model.id, body.procedure_id || null)
+    .filter(a => dataScope.canAccessAsset(ctx, a.id));
   return tx(ctx.db, () => assets.map(a => crud.create(ctx, 'pm_schedules', {
     asset_id: a.id, procedure_id: body.procedure_id || null, interval_months: interval, next_due: body.next_due || today(),
     program: body.program || 'Manufacturer Recommended', assigned_to: body.assigned_to || null, active: 1,
@@ -628,6 +677,7 @@ function limitsFor(step) {
 function startRun(ctx, body) {
   const db = ctx.db;
   if (!WRITER(ctx.user)) throw new HttpError(403, 'Not permitted');
+  crud.get(ctx, 'work_orders', Number(body.work_order_id));
   const wo = getRaw(db, 'work_orders', body.work_order_id);
   if (!wo) throw new HttpError(404, 'Work order not found');
   if (['Closed', 'Cancelled'].includes(wo.status)) throw new HttpError(409, 'Work order is closed.');
@@ -635,8 +685,11 @@ function startRun(ctx, body) {
   if (!p) throw new HttpError(404, 'Procedure not found');
   if (p.status !== 'Approved') throw new HttpError(409, 'Only approved procedures can be used for testing.');
   // Test equipment calibration check.
-  const teIds = [].concat(body.test_equipment_ids || []).map(Number).filter(Boolean);
-  const te = teIds.map(i => getRaw(db, 'assets', i)).filter(Boolean);
+  const teIds = [...new Set([].concat(body.test_equipment_ids || []).map(Number).filter(Boolean))];
+  const te = teIds.map(i => {
+    const row = crud.get(ctx, 'assets', i);
+    return getRaw(db, 'assets', row.id);
+  });
   const overdue = te.filter(t => !t.cal_due_date || t.cal_due_date < today());
   if (overdue.length && !body.override_cal) {
     throw new HttpError(409, `Test equipment calibration overdue or missing: ${overdue.map(t => t.asset_tag).join(', ')}`);
@@ -694,7 +747,8 @@ function evaluate(r, value) {
 
 function recordResults(ctx, runId, entries) {
   const db = ctx.db;
-  const run = getRaw(db, 'test_runs', runId);
+  const scopedRun = crud.get(ctx, 'test_runs', runId);
+  const run = getRaw(db, 'test_runs', scopedRun.id);
   if (!run) throw new HttpError(404, 'Test record not found');
   if (run.status !== 'In Progress') throw new HttpError(409, 'Test record is already completed.');
   if (!WRITER(ctx.user)) throw new HttpError(403, 'Not permitted');
@@ -736,14 +790,15 @@ function completeRun(ctx, runId, body) {
           results.filter(r => r.result === 'Fail').map(r => `#${r.seq} ${r.prompt}: ${r.value ?? ''} ${r.unit || ''} (limits ${r.lower_limit ?? '-'}..${r.upper_limit ?? '-'})`).join('\n'),
       });
       if (run.asset_id) crud.update(sys(ctx), 'assets', run.asset_id, { status: 'Out of Service' });
-      notify(db, [wo.assigned_to, ...managers(db)], `Test FAILED on ${wo.wo_number}; follow-up ${followup.wo_number} created`, `#/work_orders/${followup.id}`, `fail-${runId}`);
+      notify(db, [...assignedForFacility(db, wo.assigned_to, workOrderFacility(db, wo)), ...managersForFacility(db, workOrderFacility(db, wo))], `Test FAILED on ${wo.wo_number}; follow-up ${followup.wo_number} created`, `#/work_orders/${followup.id}`, `fail-${runId}`);
     }
     return { ...getRun(ctx, runId), followup };
   });
 }
 
 function discardRun(ctx, runId) {
-  if (!MANAGER(ctx.user) && getRaw(ctx.db, 'test_runs', runId)?.technician_id !== ctx.user.id) throw new HttpError(403, 'Not permitted');
+  const scopedRun = crud.get(ctx, 'test_runs', runId);
+  if (!MANAGER(ctx.user) && scopedRun.technician_id !== ctx.user.id) throw new HttpError(403, 'Not permitted');
   const run = getRaw(ctx.db, 'test_runs', runId);
   if (!run || run.status !== 'In Progress') throw new HttpError(409, 'Only in-progress records can be discarded.');
   tx(ctx.db, () => {
@@ -790,7 +845,8 @@ function matchRecall(ctx, id) {
   }
   const match = serialMatcher(r.serial_numbers);
   const ids = [...modelIds];
-  const assets = ids.length ? db.prepare(`SELECT id, serial_number FROM assets WHERE model_id IN (${ids.map(() => '?').join(',')}) AND status NOT IN ('Disposed')`).all(...ids) : [];
+  const assets = (ids.length ? db.prepare(`SELECT id, serial_number FROM assets WHERE model_id IN (${ids.map(() => '?').join(',')}) AND status NOT IN ('Disposed')`).all(...ids) : [])
+    .filter(a => dataScope.canAccessAsset(ctx, a.id));
   let added = 0;
   tx(db, () => {
     for (const a of assets.filter(a => match(a.serial_number))) {
@@ -807,7 +863,8 @@ function recallWorkOrders(ctx, id) {
   const db = ctx.db;
   const r = getRaw(db, 'recalls', id);
   if (!r) throw new HttpError(404, 'Recall not found');
-  const rows = db.prepare("SELECT * FROM recall_assets WHERE recall_id = ? AND work_order_id IS NULL AND status = 'Affected'").all(id);
+  const rows = db.prepare("SELECT * FROM recall_assets WHERE recall_id = ? AND work_order_id IS NULL AND status = 'Affected'").all(id)
+    .filter(row => dataScope.canAccessAsset(ctx, row.asset_id));
   return tx(db, () => rows.map(ra => {
     const wo = crud.create(sys(ctx), 'work_orders', {
       type: 'Recall / FCA', asset_id: ra.asset_id, recall_id: id, priority: r.classification === 'Class I' ? 'Urgent' : 'High',
@@ -833,7 +890,7 @@ on('beforeSave', 'service_requests', (ctx, data, old) => {
 on('afterSave', 'service_requests', (ctx, row, old) => {
   if (row && !old) {
     ctx.db.prepare('UPDATE service_requests SET public_token = ? WHERE id = ?').run(crypto.randomBytes(9).toString('base64url'), row.id);
-    notify(ctx.db, managers(ctx.db), `New service request ${row.request_number} (${row.urgency}): ${String(row.problem).slice(0, 80)}`, `#/service_requests/${row.id}`, `sr-${row.id}`);
+    notify(ctx.db, managersForFacility(ctx.db, row.department_id ? getRaw(ctx.db, 'departments', row.department_id)?.facility_id : row.asset_id ? getRaw(ctx.db, 'assets', row.asset_id)?.facility_id : null), `New service request ${row.request_number} (${row.urgency}): ${String(row.problem).slice(0, 80)}`, `#/service_requests/${row.id}`, `sr-${row.id}`);
   }
 });
 
@@ -916,30 +973,38 @@ on('afterSave', 'users', (ctx, row, old) => {
 function runAlerts(ctx) {
   const db = ctx.db;
   const t = today();
-  const mgr = managers(db);
   const sla = { Emergency: Number(getSetting(db, 'sla_emergency_hours', 1)), Urgent: Number(getSetting(db, 'sla_urgent_hours', 4)), High: Number(getSetting(db, 'sla_high_hours', 24)) };
   for (const [prio, hours] of Object.entries(sla)) {
     const cutoff = new Date(Date.now() - hours * 3600e3).toISOString();
-    for (const wo of db.prepare(`SELECT id, wo_number, assigned_to FROM work_orders WHERE priority = ? AND status IN ('Open','Assigned') AND requested_at < ?`).all(prio, cutoff)) {
-      notify(db, [...mgr, wo.assigned_to], `ESCALATION: ${prio} ${wo.wo_number} not started within ${hours}h`, `#/work_orders/${wo.id}`, `esc-${wo.id}`);
+    for (const wo of db.prepare(`SELECT w.id, w.wo_number, w.assigned_to,
+        COALESCE(a.facility_id, d.facility_id) facility_id
+      FROM work_orders w LEFT JOIN assets a ON a.id = w.asset_id
+      LEFT JOIN departments d ON d.id = w.department_id
+      WHERE w.priority = ? AND w.status IN ('Open','Assigned') AND w.requested_at < ?`).all(prio, cutoff)) {
+      notify(db, [...managersForFacility(db, wo.facility_id), ...assignedForFacility(db, wo.assigned_to, wo.facility_id)], `ESCALATION: ${prio} ${wo.wo_number} not started within ${hours}h`, `#/work_orders/${wo.id}`, `esc-${wo.id}`);
     }
   }
-  for (const wo of db.prepare(`SELECT id, wo_number, assigned_to FROM work_orders WHERE status NOT IN ('Completed','Closed','Cancelled') AND due_date < ?`).all(t)) {
-    notify(db, wo.assigned_to ? [wo.assigned_to] : mgr, `Overdue: ${wo.wo_number}`, `#/work_orders/${wo.id}`, `overdue-${wo.id}`);
+  for (const wo of db.prepare(`SELECT w.id, w.wo_number, w.assigned_to,
+      COALESCE(a.facility_id, d.facility_id) facility_id
+    FROM work_orders w LEFT JOIN assets a ON a.id = w.asset_id
+    LEFT JOIN departments d ON d.id = w.department_id
+    WHERE w.status NOT IN ('Completed','Closed','Cancelled') AND w.due_date < ?`).all(t)) {
+    notify(db, wo.assigned_to ? assignedForFacility(db, wo.assigned_to, wo.facility_id) : managersForFacility(db, wo.facility_id), `Overdue: ${wo.wo_number}`, `#/work_orders/${wo.id}`, `overdue-${wo.id}`);
   }
-  for (const c of db.prepare(`SELECT c.*, u.full_name FROM certifications c JOIN users u ON u.id = c.user_id WHERE expires_date BETWEEN ? AND ?`).all(t, addDays(t, 60))) {
-    notify(db, [c.user_id, ...mgr], `Certification expiring ${c.expires_date}: ${c.full_name} - ${c.name}`, `#/certifications/${c.id}`, `cert-${c.id}-${c.expires_date}`);
+  for (const c of db.prepare(`SELECT c.*, u.full_name, u.facility_id FROM certifications c JOIN users u ON u.id = c.user_id WHERE expires_date BETWEEN ? AND ?`).all(t, addDays(t, 60))) {
+    notify(db, [c.user_id, ...managersForFacility(db, c.facility_id)], `Certification expiring ${c.expires_date}: ${c.full_name} - ${c.name}`, `#/certifications/${c.id}`, `cert-${c.id}-${c.expires_date}`);
   }
-  for (const c of db.prepare('SELECT * FROM contracts WHERE end_date >= ?').all(t)) {
-    if (c.end_date <= addDays(t, c.renewal_notice_days || 60)) notify(db, mgr, `Contract renewal: ${c.name} expires ${c.end_date}`, `#/contracts/${c.id}`, `contract-${c.id}-${c.end_date}`);
+  for (const c of db.prepare(`SELECT DISTINCT c.id, c.name, c.end_date, c.renewal_notice_days, a.facility_id
+      FROM contracts c JOIN assets a ON a.contract_id = c.id WHERE c.end_date >= ?`).all(t)) {
+    if (c.end_date <= addDays(t, c.renewal_notice_days || 60)) notify(db, managersForFacility(db, c.facility_id), `Contract renewal: ${c.name} expires ${c.end_date}`, `#/contracts/${c.id}`, `contract-${c.id}-${c.end_date}-${c.facility_id}`);
   }
   for (const a of db.prepare('SELECT * FROM assets WHERE is_test_equipment = 1 AND cal_due_date <= ?').all(addDays(t, 30))) {
-    notify(db, mgr, `Test equipment ${a.asset_tag} calibration due ${a.cal_due_date}`, `#/assets/${a.id}`, `cal-${a.id}-${a.cal_due_date}`);
+    notify(db, managersForFacility(db, a.facility_id), `Test equipment ${a.asset_tag} calibration due ${a.cal_due_date}`, `#/assets/${a.id}`, `cal-${a.id}-${a.cal_due_date}`);
   }
 }
 
 module.exports = {
-  markUtl, resolveUtl, managers, sys,
+  markUtl, resolveUtl, managers, managersForFacility, sys,
   addMonths, addDays, coverage, woAction, approvePo, poApproval, bulkWorkOrders, workload, generatePMs, approveDeferral, bulkSchedule, procAction, startRun, getRun,
   recordResults, completeRun, discardRun, matchRecall, recallWorkOrders, publicSubmit, publicStatus, publicFeedback,
   convertRequest, adjustStock, receivePo, runAlerts, notify, findAssetByText, limitsFor, serialMatcher,

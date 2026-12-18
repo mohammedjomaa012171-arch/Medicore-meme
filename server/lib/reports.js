@@ -5,13 +5,25 @@
 // { title, columns: [{key, label, type}], rows } and can be exported to CSV.
 const { today } = require('./crud');
 const { addMonths, addDays } = require('./logic');
+const dataScope = require('./data-scope');
+const { entities } = require('../schema');
 
 const DONE = "('Completed','Closed')";
 const OPEN = "('Completed','Closed','Cancelled')";
 const PM_TYPES = "('Preventive','Inspection','Calibration','Safety Inspection')";
 
-function assetFilter(q, alias = 'a') {
+function entityScope(user, entity, alias) {
+  if (!user) return { sql: '1 = 1', params: [] };
+  const scoped = dataScope.scopeSql(user, entities[entity]);
+  return scoped
+    ? { sql: `${alias}.id IN (SELECT id FROM "${entity}" WHERE ${scoped.sql})`, params: scoped.params }
+    : { sql: '1 = 1', params: [] };
+}
+
+function assetFilter(q, alias = 'a', user = null) {
   const w = []; const p = [];
+  const scoped = entityScope(user, 'assets', alias);
+  if (scoped.sql !== '1 = 1') { w.push(scoped.sql); p.push(...scoped.params); }
   if (q.facility_id) { w.push(`${alias}.facility_id = ?`); p.push(Number(q.facility_id)); }
   if (q.department_id) { w.push(`${alias}.department_id = ?`); p.push(Number(q.department_id)); }
   if (q.model_id) { w.push(`${alias}.model_id = ?`); p.push(Number(q.model_id)); }
@@ -23,60 +35,80 @@ const range = q => ({ from: q.from || addDays(today(), -365), to: q.to || today(
 const r2 = x => (x == null ? null : Math.round(x * 100) / 100);
 
 function dashboard(db, user) {
+  const dataScope = require('./data-scope');
+  const { entities } = require('../schema');
   const t = today();
   const one = (sql, ...p) => db.prepare(sql).get(...p);
+  const scopedRows = (entity, alias) => {
+    const scoped = dataScope.scopeSql(user, entities[entity]);
+    return scoped
+      ? { sql: `${alias}.id IN (SELECT id FROM "${entity}" WHERE ${scoped.sql})`, params: scoped.params }
+      : { sql: '1 = 1', params: [] };
+  };
+  const a = scopedRows('assets', 'a');
+  const w = scopedRows('work_orders', 'w');
+  const pm = scopedRows('pm_schedules', 's');
+  const sr = scopedRows('service_requests', 'sr');
+  const cert = scopedRows('certifications', 'c');
+  const inv = scopedRows('inventories', 'i');
+  const tests = scopedRows('test_runs', 'tr');
+  const recallAssets = scopedRows('recall_assets', 'ra');
   const monthStart = t.slice(0, 8) + '01';
   const series = [];
   for (let i = 5; i >= 0; i--) {
     const start = addMonths(monthStart, -i);
-    // The current month counts only PMs due so far; PMs due later this month are not late yet.
     const end = i === 0 ? addDays(t, 1) : addMonths(start, 1);
-    const r = one(`SELECT COUNT(*) total, SUM(CASE WHEN status IN ${DONE} THEN 1 ELSE 0 END) done,
-      SUM(CASE WHEN status IN ${DONE} AND substr(completed_at,1,10) <= date(due_date, '+' || COALESCE((SELECT grace_days FROM pm_schedules s WHERE s.id = pm_schedule_id), 30) || ' days') THEN 1 ELSE 0 END) ontime
-      FROM work_orders WHERE pm_schedule_id IS NOT NULL AND status <> 'Cancelled' AND due_date >= ? AND due_date < ?`, start, end);
+    const r = one(`SELECT COUNT(*) total, SUM(CASE WHEN w.status IN ${DONE} THEN 1 ELSE 0 END) done,
+      SUM(CASE WHEN w.status IN ${DONE} AND substr(w.completed_at,1,10) <= date(w.due_date, '+' || COALESCE((SELECT grace_days FROM pm_schedules s WHERE s.id = w.pm_schedule_id), 30) || ' days') THEN 1 ELSE 0 END) ontime
+      FROM work_orders w WHERE ${w.sql} AND w.pm_schedule_id IS NOT NULL AND w.status <> 'Cancelled' AND w.due_date >= ? AND w.due_date < ?`,
+      ...w.params, start, end);
     series.push({ month: start.slice(0, 7), total: r.total, done: r.done || 0, ontime: r.ontime || 0, pct: r.total ? r2(100 * (r.done || 0) / r.total) : null });
   }
-  const mttr = one(`SELECT AVG((julianday(completed_at) - julianday(COALESCE(started_at, requested_at))) * 24) h, COUNT(*) n
-    FROM work_orders WHERE type = 'Corrective' AND status IN ${DONE} AND completed_at >= ?`, addDays(t, -90) + 'T');
-  const byPriority = db.prepare(`SELECT priority, COUNT(*) n FROM work_orders WHERE status NOT IN ${OPEN} GROUP BY priority`).all();
-  const byType = db.prepare(`SELECT type, COUNT(*) n FROM work_orders WHERE status NOT IN ${OPEN} GROUP BY type ORDER BY n DESC`).all();
+  const mttr = one(`SELECT AVG((julianday(w.completed_at) - julianday(COALESCE(w.started_at, w.requested_at))) * 24) h, COUNT(*) n
+    FROM work_orders w WHERE ${w.sql} AND w.type = 'Corrective' AND w.status IN ${DONE} AND w.completed_at >= ?`,
+    ...w.params, addDays(t, -90) + 'T');
+  const byPriority = db.prepare(`SELECT w.priority, COUNT(*) n FROM work_orders w WHERE ${w.sql} AND w.status NOT IN ${OPEN} GROUP BY w.priority`).all(...w.params);
+  const byType = db.prepare(`SELECT w.type, COUNT(*) n FROM work_orders w WHERE ${w.sql} AND w.status NOT IN ${OPEN} GROUP BY w.type ORDER BY n DESC`).all(...w.params);
   const kpi = {
-    active_assets: one("SELECT COUNT(*) n FROM assets WHERE status NOT IN ('Retired','Disposed')").n,
-    down_assets: one("SELECT COUNT(*) n FROM assets WHERE status IN ('Out of Service','Awaiting Parts')").n,
-    open_wos: one(`SELECT COUNT(*) n FROM work_orders WHERE status NOT IN ${OPEN}`).n,
-    overdue_wos: one(`SELECT COUNT(*) n FROM work_orders WHERE status NOT IN ${OPEN} AND due_date < ?`, t).n,
-    unassigned_wos: one(`SELECT COUNT(*) n FROM work_orders WHERE status NOT IN ${OPEN} AND assigned_to IS NULL`).n,
+    active_assets: one(`SELECT COUNT(*) n FROM assets a WHERE ${a.sql} AND a.status NOT IN ('Retired','Disposed')`, ...a.params).n,
+    down_assets: one(`SELECT COUNT(*) n FROM assets a WHERE ${a.sql} AND a.status IN ('Out of Service','Awaiting Parts')`, ...a.params).n,
+    open_wos: one(`SELECT COUNT(*) n FROM work_orders w WHERE ${w.sql} AND w.status NOT IN ${OPEN}`, ...w.params).n,
+    overdue_wos: one(`SELECT COUNT(*) n FROM work_orders w WHERE ${w.sql} AND w.status NOT IN ${OPEN} AND w.due_date < ?`, ...w.params, t).n,
+    unassigned_wos: one(`SELECT COUNT(*) n FROM work_orders w WHERE ${w.sql} AND w.status NOT IN ${OPEN} AND w.assigned_to IS NULL`, ...w.params).n,
     pm_completion_pct: series[series.length - 1].pct,
     pm_completion_prev_pct: series[series.length - 2].pct,
-    overdue_pms: one('SELECT COUNT(*) n FROM pm_schedules WHERE active = 1 AND next_due < ? AND (deferred_until IS NULL OR deferred_until < ?)', t, t).n,
+    overdue_pms: one(`SELECT COUNT(*) n FROM pm_schedules s WHERE ${pm.sql} AND s.active = 1 AND s.next_due < ? AND (s.deferred_until IS NULL OR s.deferred_until < ?)`, ...pm.params, t, t).n,
     mttr_hours: r2(mttr.h), mttr_count: mttr.n,
-    new_requests: one("SELECT COUNT(*) n FROM service_requests WHERE status IN ('New','Triaged')").n,
+    new_requests: one(`SELECT COUNT(*) n FROM service_requests sr WHERE ${sr.sql} AND sr.status IN ('New','Triaged')`, ...sr.params).n,
     low_stock: one('SELECT COUNT(*) n FROM parts WHERE min_qty IS NOT NULL AND quantity_on_hand <= min_qty').n,
-    open_recalls: one("SELECT COUNT(*) n FROM recalls WHERE status IN ('Open','In Progress')").n,
-    recall_assets_open: one("SELECT COUNT(*) n FROM recall_assets ra JOIN recalls r ON r.id = ra.recall_id WHERE ra.status = 'Affected' AND r.status IN ('Open','In Progress')").n,
-    contracts_expiring: one("SELECT COUNT(*) n FROM contracts WHERE end_date BETWEEN ? AND date(?, '+90 days')", t, t).n,
-    cal_due: one("SELECT COUNT(*) n FROM assets WHERE is_test_equipment = 1 AND cal_due_date <= date(?, '+30 days')", t).n,
-    certs_expiring: one("SELECT COUNT(*) n FROM certifications WHERE expires_date <= date(?, '+60 days')", t).n,
-    awaiting_signoff: one("SELECT COUNT(*) n FROM work_orders WHERE status = 'Completed' AND supervisor_signature IS NULL").n,
-    utl_assets: one("SELECT COUNT(*) n FROM assets WHERE utl_since IS NOT NULL AND status NOT IN ('Retired','Disposed')").n,
-    inventories_open: one("SELECT COUNT(*) n FROM inventories WHERE status = 'In Progress'").n,
-    failed_tests_30d: one("SELECT COUNT(*) n FROM test_runs WHERE result = 'Fail' AND completed_at >= ?", addDays(t, -30)).n,
+    open_recalls: one(`SELECT COUNT(DISTINCT r.id) n FROM recalls r JOIN recall_assets ra ON ra.recall_id = r.id WHERE ${recallAssets.sql} AND r.status IN ('Open','In Progress')`, ...recallAssets.params).n,
+    recall_assets_open: one(`SELECT COUNT(*) n FROM recall_assets ra JOIN recalls r ON r.id = ra.recall_id WHERE ${recallAssets.sql} AND ra.status = 'Affected' AND r.status IN ('Open','In Progress')`, ...recallAssets.params).n,
+    contracts_expiring: one(`SELECT COUNT(DISTINCT c.id) n FROM contracts c JOIN assets a ON a.contract_id = c.id WHERE ${a.sql} AND c.end_date BETWEEN ? AND date(?, '+90 days')`, ...a.params, t, t).n,
+    cal_due: one(`SELECT COUNT(*) n FROM assets a WHERE ${a.sql} AND a.is_test_equipment = 1 AND a.cal_due_date <= date(?, '+30 days')`, ...a.params, t).n,
+    certs_expiring: one(`SELECT COUNT(*) n FROM certifications c WHERE ${cert.sql} AND c.expires_date <= date(?, '+60 days')`, ...cert.params, t).n,
+    awaiting_signoff: one(`SELECT COUNT(*) n FROM work_orders w WHERE ${w.sql} AND w.status = 'Completed' AND w.supervisor_signature IS NULL`, ...w.params).n,
+    utl_assets: one(`SELECT COUNT(*) n FROM assets a WHERE ${a.sql} AND a.utl_since IS NOT NULL AND a.status NOT IN ('Retired','Disposed')`, ...a.params).n,
+    inventories_open: one(`SELECT COUNT(*) n FROM inventories i WHERE ${inv.sql} AND i.status = 'In Progress'`, ...inv.params).n,
+    failed_tests_30d: one(`SELECT COUNT(*) n FROM test_runs tr WHERE ${tests.sql} AND tr.result = 'Fail' AND tr.completed_at >= ?`, ...tests.params, addDays(t, -30)).n,
   };
-  // My work = assigned to me, plus unassigned work in my teams' queues.
-  const mine = db.prepare(`SELECT id, wo_number, type, priority, status, due_date, asset_id, assigned_to,
-      (SELECT asset_tag || ' ' || COALESCE(description,'') FROM assets WHERE id = asset_id) asset,
-      (SELECT name FROM teams WHERE id = team_id) team
-    FROM work_orders WHERE status NOT IN ${OPEN}
-      AND (assigned_to = ? OR (assigned_to IS NULL AND team_id IN (SELECT team_id FROM team_members WHERE user_id = ?)))
-    ORDER BY CASE priority WHEN 'Emergency' THEN 0 WHEN 'Urgent' THEN 1 WHEN 'High' THEN 2 WHEN 'Normal' THEN 3 ELSE 4 END, due_date LIMIT 25`).all(user.id, user.id);
+  const mine = db.prepare(`SELECT w.id, w.wo_number, w.type, w.priority, w.status, w.due_date, w.asset_id, w.assigned_to,
+      (SELECT a.asset_tag || ' ' || COALESCE(a.description,'') FROM assets a WHERE a.id = w.asset_id) asset,
+      (SELECT t.name FROM teams t WHERE t.id = w.team_id) team
+    FROM work_orders w WHERE w.status NOT IN ${OPEN}
+      AND (w.assigned_to = ? OR (w.assigned_to IS NULL AND w.team_id IN (SELECT team_id FROM team_members WHERE user_id = ?)))
+      AND ${w.sql}
+    ORDER BY CASE w.priority WHEN 'Emergency' THEN 0 WHEN 'Urgent' THEN 1 WHEN 'High' THEN 2 WHEN 'Normal' THEN 3 ELSE 4 END, w.due_date LIMIT 25`)
+    .all(user.id, user.id, ...w.params);
   return { kpi, pm_series: series, by_priority: byPriority, by_type: byType, my_work: mine };
 }
 
 const REPORTS = {
   unable_to_locate: {
     title: 'Unable To Locate (UTL) Assets', filters: ['facility_id', 'department_id', 'utl_status', 'source', 'from', 'to'],
-    run(db, q) {
+    run(db, q, user) {
       const w = []; const p = [];
+      const scoped = entityScope(user, 'utl_events', 'u');
+      if (scoped.sql !== '1 = 1') { w.push(scoped.sql); p.push(...scoped.params); }
       if (q.from) { w.push('substr(u.reported_at,1,10) >= ?'); p.push(q.from); }
       if (q.to) { w.push('substr(u.reported_at,1,10) <= ?'); p.push(q.to); }
       if (q.facility_id) { w.push('u.facility_id = ?'); p.push(Number(q.facility_id)); }
@@ -98,10 +130,12 @@ const REPORTS = {
   },
   utl_by_department: {
     title: 'Unable To Locate Metrics by Department', filters: ['facility_id', 'from', 'to'],
-    run(db, q) {
+    run(db, q, user) {
       const { from, to } = range(q);
-      const p = []; let fw = '';
-      if (q.facility_id) { fw = 'WHERE d.facility_id = ?'; p.push(Number(q.facility_id)); }
+      const p = []; const scoped = entityScope(user, 'departments', 'd'); const filters = [];
+      if (scoped.sql !== '1 = 1') { filters.push(scoped.sql); p.push(...scoped.params); }
+      if (q.facility_id) { filters.push('d.facility_id = ?'); p.push(Number(q.facility_id)); }
+      const fw = filters.length ? 'WHERE ' + filters.join(' AND ') : '';
       const rows = db.prepare(`SELECT f.name facility, d.name department, d.cost_center,
           (SELECT COUNT(*) FROM assets a WHERE a.department_id = d.id AND a.status NOT IN ('Retired','Disposed')) assets,
           (SELECT COUNT(*) FROM assets a WHERE a.department_id = d.id AND a.utl_since IS NOT NULL AND a.status NOT IN ('Retired','Disposed')) utl_now,
@@ -119,8 +153,10 @@ const REPORTS = {
   },
   inventory_flags: {
     title: 'Inventory Red & Yellow Flags', filters: ['inventory_id', 'facility_id', 'department_id', 'flag', 'from', 'to'],
-    run(db, q) {
+    run(db, q, user) {
       const w = ["i.status = 'Completed'"]; const p = [];
+      const scoped = entityScope(user, 'inventories', 'i');
+      if (scoped.sql !== '1 = 1') { w.push(scoped.sql); p.push(...scoped.params); }
       if (q.inventory_id) { w.push('i.id = ?'); p.push(Number(q.inventory_id)); } else {
         const { from, to } = range(q);
         w.push('substr(i.completed_at,1,10) BETWEEN ? AND ?'); p.push(from, to);
@@ -146,8 +182,8 @@ const REPORTS = {
   },
   asset_inventory: {
     title: 'Asset Inventory', filters: ['facility_id', 'department_id', 'category', 'manufacturer', 'status'],
-    run(db, q) {
-      const { w, p } = assetFilter(q);
+    run(db, q, user) {
+      const { w, p } = assetFilter(q, 'a', user);
       if (q.status) { w.push('a.status = ?'); p.push(q.status); }
       const rows = db.prepare(`SELECT a.asset_tag, a.control_number, m.manufacturer, m.model, m.category, a.serial_number, a.status, a.criticality,
           f.name facility, d.name department, a.room, a.install_date, a.purchase_price, a.warranty_expires, a.replacement_date
@@ -158,10 +194,13 @@ const REPORTS = {
   },
   pm_compliance: {
     title: 'PM Compliance by Department', filters: ['facility_id', 'from', 'to'],
-    run(db, q) {
+    run(db, q, user) {
       const { from, to } = range(q);
-      const p = [from, to]; let fw = '';
-      if (q.facility_id) { fw = 'AND a.facility_id = ?'; p.push(Number(q.facility_id)); }
+      const p = [from, to]; const filters = [];
+      const scoped = entityScope(user, 'work_orders', 'w');
+      if (scoped.sql !== '1 = 1') { filters.push(scoped.sql); p.push(...scoped.params); }
+      if (q.facility_id) { filters.push('a.facility_id = ?'); p.push(Number(q.facility_id)); }
+      const fw = filters.length ? 'AND ' + filters.join(' AND ') : '';
       const rows = db.prepare(`SELECT COALESCE(f.name,'(none)') facility, COALESCE(d.name,'(none)') department, COUNT(*) scheduled,
           SUM(CASE WHEN w.status IN ${DONE} THEN 1 ELSE 0 END) completed,
           SUM(CASE WHEN w.status IN ${DONE} AND substr(w.completed_at,1,10) <= date(w.due_date, '+' || COALESCE(s.grace_days,30) || ' days') THEN 1 ELSE 0 END) on_time,
@@ -183,8 +222,8 @@ const REPORTS = {
   },
   overdue_pm: {
     title: 'Overdue & Upcoming PM', filters: ['facility_id', 'department_id'],
-    run(db, q) {
-      const { w, p } = assetFilter(q);
+    run(db, q, user) {
+      const { w, p } = assetFilter(q, 'a', user);
       const rows = db.prepare(`SELECT a.asset_tag, m.manufacturer, m.model, d.name department, a.room, a.criticality, s.program, s.interval_months, s.next_due,
           CAST(julianday('now') - julianday(s.next_due) AS INTEGER) days_overdue, s.deferred_until, u.full_name technician
         FROM pm_schedules s JOIN assets a ON a.id = s.asset_id LEFT JOIN models m ON m.id = a.model_id LEFT JOIN departments d ON d.id = a.department_id
@@ -195,9 +234,11 @@ const REPORTS = {
   },
   wo_history: {
     title: 'Work Order History', filters: ['facility_id', 'department_id', 'from', 'to', 'type', 'technician_id'],
-    run(db, q) {
+    run(db, q, user) {
       const { from, to } = range(q);
-      const { w, p } = assetFilter(q);
+      const { w, p } = assetFilter(q, 'a', user);
+      const woScoped = entityScope(user, 'work_orders', 'wo');
+      if (woScoped.sql !== '1 = 1') { w.push(woScoped.sql); p.push(...woScoped.params); }
       w.push('substr(wo.requested_at,1,10) BETWEEN ? AND ?'); p.push(from, to);
       if (q.type) { w.push('wo.type = ?'); p.push(q.type); }
       if (q.technician_id) { w.push('wo.assigned_to = ?'); p.push(Number(q.technician_id)); }
@@ -213,16 +254,18 @@ const REPORTS = {
   },
   cost_by_asset: {
     title: 'Maintenance Cost by Asset', filters: ['facility_id', 'department_id', 'category', 'from', 'to'],
-    run(db, q) {
+    run(db, q, user) {
       const { from, to } = range(q);
-      const { w, p } = assetFilter(q);
+      const { w, p } = assetFilter(q, 'a', user);
+      const woScope = entityScope(user, 'work_orders', 'wo');
+      const woFilter = woScope.sql === '1 = 1' ? '' : ` AND ${woScope.sql}`;
       const rows = db.prepare(`SELECT a.asset_tag, m.manufacturer, m.model, d.name department, a.purchase_price,
           COUNT(wo.id) work_orders, SUM(CASE WHEN wo.type = 'Corrective' THEN 1 ELSE 0 END) repairs,
           COALESCE(SUM(wo.labor_cost),0) labor, COALESCE(SUM(wo.parts_cost),0) parts, COALESCE(SUM(wo.external_cost),0) external,
           (SELECT COALESCE(c.annual_cost,0) FROM contracts c WHERE c.id = a.contract_id) contract_annual
         FROM assets a LEFT JOIN models m ON m.id = a.model_id LEFT JOIN departments d ON d.id = a.department_id
-        LEFT JOIN work_orders wo ON wo.asset_id = a.id AND wo.status IN ${DONE} AND substr(wo.completed_at,1,10) BETWEEN ? AND ?
-        ${w.length ? 'WHERE ' + w.join(' AND ') : ''} GROUP BY a.id HAVING work_orders > 0 OR contract_annual > 0 ORDER BY (labor + parts + external) DESC`).all(from, to, ...p);
+        LEFT JOIN work_orders wo ON wo.asset_id = a.id AND wo.status IN ${DONE} AND substr(wo.completed_at,1,10) BETWEEN ? AND ? ${woFilter}
+        ${w.length ? 'WHERE ' + w.join(' AND ') : ''} GROUP BY a.id HAVING work_orders > 0 OR contract_annual > 0 ORDER BY (labor + parts + external) DESC`).all(from, to, ...woScope.params, ...p);
       for (const r of rows) {
         r.total = r2(r.labor + r.parts + r.external);
         r.cost_ratio_pct = r.purchase_price ? r2(100 * r.total / r.purchase_price) : null;
@@ -232,10 +275,15 @@ const REPORTS = {
   },
   cost_by_department: {
     title: 'Maintenance Cost by Department / Cost Center', filters: ['facility_id', 'from', 'to'],
-    run(db, q) {
+    run(db, q, user) {
       const { from, to } = range(q);
-      const p = [from, to]; let fw = '';
-      if (q.facility_id) { fw = 'AND a.facility_id = ?'; p.push(Number(q.facility_id)); }
+      const p = [from, to]; const filters = [];
+      const assetScoped = entityScope(user, 'assets', 'a');
+      const woScoped = entityScope(user, 'work_orders', 'wo');
+      if (assetScoped.sql !== '1 = 1') { filters.push(assetScoped.sql); p.push(...assetScoped.params); }
+      if (woScoped.sql !== '1 = 1') { filters.push(woScoped.sql); p.push(...woScoped.params); }
+      if (q.facility_id) { filters.push('a.facility_id = ?'); p.push(Number(q.facility_id)); }
+      const fw = filters.length ? 'AND ' + filters.join(' AND ') : '';
       const rows = db.prepare(`SELECT COALESCE(f.name,'(none)') facility, COALESCE(d.name,'(none)') department, d.cost_center,
           COUNT(DISTINCT a.id) assets, COUNT(wo.id) work_orders,
           COALESCE(SUM(wo.labor_hours),0) labor_hours, COALESCE(SUM(wo.labor_cost),0) labor, COALESCE(SUM(wo.parts_cost),0) parts, COALESCE(SUM(wo.external_cost),0) external
@@ -248,10 +296,13 @@ const REPORTS = {
   },
   reliability: {
     title: 'Reliability by Model (MTBF / MTTR)', filters: ['facility_id', 'category', 'from', 'to'],
-    run(db, q) {
+    run(db, q, user) {
       const { from, to } = range(q);
       const days = Math.max(1, (Date.parse(to) - Date.parse(from)) / 864e5);
       const p = [from, to]; let fw = '';
+      const assetScoped = entityScope(user, 'assets', 'a');
+      const woScoped = entityScope(user, 'work_orders', 'wo');
+      if (assetScoped.sql !== '1 = 1') { fw += ' AND ' + assetScoped.sql; p.push(...assetScoped.params); }
       if (q.facility_id) { fw += ' AND a.facility_id = ?'; p.push(Number(q.facility_id)); }
       if (q.category) { fw += ' AND m.category = ?'; p.push(q.category); }
       const rows = db.prepare(`SELECT m.manufacturer, m.model, m.category, COUNT(DISTINCT a.id) assets,
@@ -261,7 +312,8 @@ const REPORTS = {
           SUM(CASE WHEN wo.failure_code = 'No Problem Found' THEN 1 ELSE 0 END) npf
         FROM models m JOIN assets a ON a.model_id = m.id AND a.status NOT IN ('Retired','Disposed')
         LEFT JOIN work_orders wo ON wo.asset_id = a.id AND wo.type = 'Corrective' AND wo.status IN ${DONE} AND substr(wo.completed_at,1,10) BETWEEN ? AND ?
-        WHERE 1=1 ${fw} GROUP BY m.id ORDER BY failures DESC`).all(...p);
+          ${woScoped.sql !== '1 = 1' ? 'AND ' + woScoped.sql : ''}
+        WHERE 1=1 ${fw} GROUP BY m.id ORDER BY failures DESC`).all(...p.slice(0, 2), ...woScoped.params, ...p.slice(2));
       for (const r of rows) {
         r.mtbf_days = r.failures ? r2((r.assets * days) / r.failures) : null;
         r.failures_per_asset_year = r2(r.failures / r.assets / (days / 365));
@@ -273,29 +325,41 @@ const REPORTS = {
   },
   repeat_repairs: {
     title: 'Repeat Repairs (same asset within 30 days)', filters: ['facility_id', 'from', 'to'],
-    run(db, q) {
+    run(db, q, user) {
       const { from, to } = range(q);
+      const assetScoped = entityScope(user, 'assets', 'a');
+      const wo1Scoped = entityScope(user, 'work_orders', 'w1');
+      const wo2Scoped = entityScope(user, 'work_orders', 'w2');
       const rows = db.prepare(`SELECT a.asset_tag, m.manufacturer, m.model, w1.wo_number first_wo, substr(w1.completed_at,1,10) first_completed,
           w2.wo_number repeat_wo, substr(w2.requested_at,1,10) repeat_requested, w2.problem
         FROM work_orders w1 JOIN work_orders w2 ON w2.asset_id = w1.asset_id AND w2.id <> w1.id AND w2.type = 'Corrective'
           AND w2.requested_at > w1.completed_at AND julianday(w2.requested_at) - julianday(w1.completed_at) <= 30
         JOIN assets a ON a.id = w1.asset_id LEFT JOIN models m ON m.id = a.model_id
-        WHERE w1.type = 'Corrective' AND w1.status IN ${DONE} AND substr(w1.completed_at,1,10) BETWEEN ? AND ? ${q.facility_id ? 'AND a.facility_id = ?' : ''}
-        ORDER BY w2.requested_at DESC`).all(from, to, ...(q.facility_id ? [Number(q.facility_id)] : []));
+        WHERE w1.type = 'Corrective' AND w1.status IN ${DONE} AND substr(w1.completed_at,1,10) BETWEEN ? AND ?
+          ${q.facility_id ? 'AND a.facility_id = ?' : ''}
+          ${assetScoped.sql !== '1 = 1' ? 'AND ' + assetScoped.sql : ''}
+          ${wo1Scoped.sql !== '1 = 1' ? 'AND ' + wo1Scoped.sql : ''}
+          ${wo2Scoped.sql !== '1 = 1' ? 'AND ' + wo2Scoped.sql : ''}
+        ORDER BY w2.requested_at DESC`).all(from, to, ...(q.facility_id ? [Number(q.facility_id)] : []), ...assetScoped.params, ...wo1Scoped.params, ...wo2Scoped.params);
       return { columns: cols('asset_tag:Asset,manufacturer:Manufacturer,model:Model,first_wo:Original WO,first_completed:Completed:date,repeat_wo:Repeat WO,repeat_requested:Repeat Requested:date,problem:Problem'), rows };
     },
   },
   replacement_planning: {
     title: 'Equipment Replacement Priority', filters: ['facility_id', 'department_id', 'category'],
-    run(db, q) {
-      const { w, p } = assetFilter(q);
+    run(db, q, user) {
+      const { w, p } = assetFilter(q, 'a', user);
       const t = today();
-      const rows = db.prepare(`SELECT a.id, a.asset_tag, m.manufacturer, m.model, m.category, d.name department, a.criticality, a.install_date,
+      const woScope = dataScope.scopeSql(user, entities.work_orders);
+      const cte = woScope
+        ? `WITH scoped_work_orders AS (SELECT * FROM work_orders WHERE ${woScope.sql})`
+        : 'WITH scoped_work_orders AS (SELECT * FROM work_orders)';
+      const rows = db.prepare(`${cte}
+        SELECT a.id, a.asset_tag, m.manufacturer, m.model, m.category, d.name department, a.criticality, a.install_date,
           COALESCE(a.expected_life_years, m.expected_life_years) life, a.purchase_price, COALESCE(a.end_of_support, m.end_of_support) eos,
-          (SELECT COALESCE(SUM(COALESCE(labor_cost,0)+COALESCE(parts_cost,0)+COALESCE(external_cost,0)),0) FROM work_orders WHERE asset_id = a.id AND status IN ${DONE}) lifetime_cost,
-          (SELECT COUNT(*) FROM work_orders WHERE asset_id = a.id AND type = 'Corrective' AND requested_at >= date('now','-365 days')) failures_12m
+          (SELECT COALESCE(SUM(COALESCE(labor_cost,0)+COALESCE(parts_cost,0)+COALESCE(external_cost,0)),0) FROM scoped_work_orders WHERE asset_id = a.id AND status IN ${DONE}) lifetime_cost,
+          (SELECT COUNT(*) FROM scoped_work_orders WHERE asset_id = a.id AND type = 'Corrective' AND requested_at >= date('now','-365 days')) failures_12m
         FROM assets a LEFT JOIN models m ON m.id = a.model_id LEFT JOIN departments d ON d.id = a.department_id
-        WHERE a.status NOT IN ('Retired','Disposed') ${w.length ? 'AND ' + w.join(' AND ') : ''}`).all(...p);
+        WHERE a.status NOT IN ('Retired','Disposed') ${w.length ? 'AND ' + w.join(' AND ') : ''}`).all(...(woScope ? woScope.params : []), ...p);
       for (const r of rows) {
         const age = r.install_date ? (Date.parse(t) - Date.parse(r.install_date)) / (365.25 * 864e5) : null;
         r.age_years = age == null ? null : r2(age);
@@ -314,24 +378,38 @@ const REPORTS = {
   },
   technician_productivity: {
     title: 'Technician Productivity', filters: ['from', 'to'],
-    run(db, q) {
+    run(db, q, user) {
       const { from, to } = range(q);
+      const scopedUsers = dataScope.scopeSql(user, entities.users);
+      const scopedWorkOrders = dataScope.scopeSql(user, entities.work_orders);
+      const userSql = scopedUsers ? `u.id IN (SELECT id FROM users WHERE ${scopedUsers.sql})` : '1 = 1';
+      const woSql = scopedWorkOrders ? `w.id IN (SELECT id FROM work_orders WHERE ${scopedWorkOrders.sql})` : '1 = 1';
       const rows = db.prepare(`SELECT u.full_name technician, u.role,
-          (SELECT COUNT(*) FROM work_orders w WHERE w.assigned_to = u.id AND w.status IN ${DONE} AND substr(w.completed_at,1,10) BETWEEN ? AND ?) completed,
-          (SELECT COUNT(*) FROM work_orders w WHERE w.assigned_to = u.id AND w.status IN ${DONE} AND w.pm_schedule_id IS NOT NULL AND substr(w.completed_at,1,10) BETWEEN ? AND ?) pms,
-          (SELECT COUNT(*) FROM work_orders w WHERE w.assigned_to = u.id AND w.status NOT IN ${OPEN}) open_now,
-          (SELECT COALESCE(SUM(hours),0) FROM wo_labor l WHERE l.user_id = u.id AND l.work_date BETWEEN ? AND ?) hours,
-          (SELECT COALESCE(SUM(hours),0) FROM wo_labor l WHERE l.user_id = u.id AND l.overtime = 1 AND l.work_date BETWEEN ? AND ?) overtime,
-          (SELECT AVG((julianday(completed_at) - julianday(COALESCE(started_at, requested_at))) * 24) FROM work_orders w WHERE w.assigned_to = u.id AND w.type = 'Corrective' AND w.status IN ${DONE} AND substr(w.completed_at,1,10) BETWEEN ? AND ?) mttr
-        FROM users u WHERE u.role IN ('technician','supervisor','admin') AND u.active = 1 ORDER BY completed DESC`).all(from, to, from, to, from, to, from, to, from, to);
+          (SELECT COUNT(*) FROM work_orders w WHERE w.assigned_to = u.id AND w.status IN ${DONE} AND substr(w.completed_at,1,10) BETWEEN ? AND ? AND ${woSql}) completed,
+          (SELECT COUNT(*) FROM work_orders w WHERE w.assigned_to = u.id AND w.status IN ${DONE} AND w.pm_schedule_id IS NOT NULL AND substr(w.completed_at,1,10) BETWEEN ? AND ? AND ${woSql}) pms,
+          (SELECT COUNT(*) FROM work_orders w WHERE w.assigned_to = u.id AND w.status NOT IN ${OPEN} AND ${woSql}) open_now,
+          (SELECT COALESCE(SUM(hours),0) FROM wo_labor l WHERE l.user_id = u.id AND l.work_date BETWEEN ? AND ?
+            AND l.work_order_id IN (SELECT id FROM work_orders WHERE ${scopedWorkOrders ? scopedWorkOrders.sql : '1 = 1'})) hours,
+          (SELECT COALESCE(SUM(hours),0) FROM wo_labor l WHERE l.user_id = u.id AND l.overtime = 1 AND l.work_date BETWEEN ? AND ?
+            AND l.work_order_id IN (SELECT id FROM work_orders WHERE ${scopedWorkOrders ? scopedWorkOrders.sql : '1 = 1'})) overtime,
+          (SELECT AVG((julianday(w.completed_at) - julianday(COALESCE(w.started_at, w.requested_at))) * 24) FROM work_orders w WHERE w.assigned_to = u.id AND w.type = 'Corrective' AND w.status IN ${DONE} AND substr(w.completed_at,1,10) BETWEEN ? AND ? AND ${woSql}) mttr
+        FROM users u WHERE u.role IN ('technician','supervisor','admin') AND u.active = 1 AND ${userSql} ORDER BY completed DESC`).all(
+          from, to, ...(scopedWorkOrders ? scopedWorkOrders.params : []),
+          from, to, ...(scopedWorkOrders ? scopedWorkOrders.params : []),
+          ...(scopedWorkOrders ? scopedWorkOrders.params : []),
+          from, to, ...(scopedWorkOrders ? scopedWorkOrders.params : []),
+          from, to, ...(scopedWorkOrders ? scopedWorkOrders.params : []),
+          from, to, ...(scopedWorkOrders ? scopedWorkOrders.params : []),
+          ...(scopedUsers ? scopedUsers.params : []),
+        );
       for (const r of rows) r.mttr = r2(r.mttr);
       return { columns: cols('technician:Technician,role:Role,completed:WOs Completed:int,pms:PMs Completed:int,open_now:Open Now:int,hours:Labor Hrs:number,overtime:Overtime Hrs:number,mttr:Avg Repair Time (hrs):number'), rows };
     },
   },
   cybersecurity: {
     title: 'Networked Device / Cybersecurity Inventory', filters: ['facility_id', 'department_id'],
-    run(db, q) {
-      const { w, p } = assetFilter(q);
+    run(db, q, user) {
+      const { w, p } = assetFilter(q, 'a', user);
       const rows = db.prepare(`SELECT a.asset_tag, m.manufacturer, m.model, d.name department, a.hostname, a.ip_address, a.mac_address, a.network_segment,
           a.os_version, a.software_version, a.firmware_version, a.patch_status, a.cyber_risk, COALESCE(a.end_of_support, m.end_of_support) end_of_support, a.sbom_reference
         FROM assets a LEFT JOIN models m ON m.id = a.model_id LEFT JOIN departments d ON d.id = a.department_id
@@ -343,20 +421,26 @@ const REPORTS = {
   },
   recall_compliance: {
     title: 'Recall & Alert Compliance', filters: [],
-    run(db) {
+    run(db, q, user) {
+      const scoped = entityScope(user, 'recall_assets', 'ra');
+      const join = scoped.sql === '1 = 1' ? 'LEFT JOIN' : 'JOIN';
       const rows = db.prepare(`SELECT r.recall_number, r.title, r.source, r.classification, r.issued_date, r.due_date, r.status,
           COUNT(ra.id) affected, SUM(CASE WHEN ra.status IN ('Action Complete','Not Affected','Removed from Service') THEN 1 ELSE 0 END) resolved
-        FROM recalls r LEFT JOIN recall_assets ra ON ra.recall_id = r.id GROUP BY r.id ORDER BY r.issued_date DESC`).all();
+        FROM recalls r ${join} recall_assets ra ON ra.recall_id = r.id
+        ${scoped.sql === '1 = 1' ? '' : 'WHERE ' + scoped.sql}
+        GROUP BY r.id ORDER BY r.issued_date DESC`).all(...scoped.params);
       for (const r of rows) r.pct = r.affected ? r2(100 * r.resolved / r.affected) : null;
       return { columns: cols('recall_number:Recall #,title:Title,source:Source,classification:Class,issued_date:Issued:date,due_date:Due:date,status:Status,affected:Affected:int,resolved:Resolved:int,pct:Complete %:pct'), rows };
     },
   },
   test_results: {
     title: 'Test & Calibration Records', filters: ['from', 'to', 'result'],
-    run(db, q) {
+    run(db, q, user) {
       const { from, to } = range(q);
       const p = [from, to]; let rw = '';
       if (q.result) { rw = 'AND t.result = ?'; p.push(q.result); }
+      const scoped = entityScope(user, 'test_runs', 't');
+      if (scoped.sql !== '1 = 1') { rw += ' AND ' + scoped.sql; p.push(...scoped.params); }
       const rows = db.prepare(`SELECT t.run_number, substr(t.completed_at,1,10) completed, t.result, a.asset_tag, m.manufacturer, m.model,
           pr.code || ' ' || pr.name procedure, t.procedure_version, u.full_name technician, w.wo_number,
           (SELECT COUNT(*) FROM test_results x WHERE x.run_id = t.id AND x.result = 'Fail') failed_steps, t.test_equipment
@@ -368,19 +452,30 @@ const REPORTS = {
   },
   contract_utilization: {
     title: 'Contract Utilization & Cost Comparison', filters: [],
-    run(db) {
-      const rows = db.prepare(`SELECT c.name, c.contract_number, v.name vendor, c.contract_type, c.start_date, c.end_date, c.annual_cost,
-          (SELECT COUNT(*) FROM assets a WHERE a.contract_id = c.id) assets,
-          (SELECT COUNT(*) FROM work_orders w JOIN assets a ON a.id = w.asset_id WHERE a.contract_id = c.id AND w.completed_at >= date('now','-365 days')) wos_12m,
-          (SELECT COALESCE(SUM(COALESCE(w.labor_cost,0)+COALESCE(w.parts_cost,0)),0) FROM work_orders w JOIN assets a ON a.id = w.asset_id WHERE a.contract_id = c.id AND w.completed_at >= date('now','-365 days')) inhouse_cost_12m,
-          (SELECT COALESCE(SUM(w.external_cost),0) FROM work_orders w JOIN assets a ON a.id = w.asset_id WHERE a.contract_id = c.id AND w.completed_at >= date('now','-365 days')) vendor_billed_12m
-        FROM contracts c LEFT JOIN vendors v ON v.id = c.vendor_id ORDER BY c.end_date`).all();
+    run(db, q, user) {
+      const scopedAssets = dataScope.scopeSql(user, entities.assets);
+      const scopedWorkOrders = dataScope.scopeSql(user, entities.work_orders);
+      const assetCte = scopedAssets
+        ? `scoped_assets AS (SELECT * FROM assets WHERE ${scopedAssets.sql})`
+        : 'scoped_assets AS (SELECT * FROM assets)';
+      const workOrderCte = scopedWorkOrders
+        ? `scoped_work_orders AS (SELECT * FROM work_orders WHERE ${scopedWorkOrders.sql})`
+        : 'scoped_work_orders AS (SELECT * FROM work_orders)';
+      const rows = db.prepare(`WITH ${assetCte}, ${workOrderCte}
+        SELECT c.name, c.contract_number, v.name vendor, c.contract_type, c.start_date, c.end_date, c.annual_cost,
+          (SELECT COUNT(*) FROM scoped_assets a WHERE a.contract_id = c.id) assets,
+          (SELECT COUNT(*) FROM scoped_work_orders w JOIN scoped_assets a ON a.id = w.asset_id WHERE a.contract_id = c.id AND w.completed_at >= date('now','-365 days')) wos_12m,
+          (SELECT COALESCE(SUM(COALESCE(w.labor_cost,0)+COALESCE(w.parts_cost,0)),0) FROM scoped_work_orders w JOIN scoped_assets a ON a.id = w.asset_id WHERE a.contract_id = c.id AND w.completed_at >= date('now','-365 days')) inhouse_cost_12m,
+          (SELECT COALESCE(SUM(w.external_cost),0) FROM scoped_work_orders w JOIN scoped_assets a ON a.id = w.asset_id WHERE a.contract_id = c.id AND w.completed_at >= date('now','-365 days')) vendor_billed_12m
+        FROM contracts c LEFT JOIN vendors v ON v.id = c.vendor_id
+        WHERE EXISTS (SELECT 1 FROM scoped_assets a WHERE a.contract_id = c.id) ORDER BY c.end_date`).all(
+          ...(scopedAssets ? scopedAssets.params : []), ...(scopedWorkOrders ? scopedWorkOrders.params : []));
       return { columns: cols('name:Contract,contract_number:#,vendor:Vendor,contract_type:Type,start_date:Start:date,end_date:End:date,annual_cost:Annual Cost:money,assets:Assets:int,wos_12m:WOs 12mo:int,inhouse_cost_12m:In-house Cost 12mo:money,vendor_billed_12m:Extra Vendor Billing 12mo:money'), rows };
     },
   },
   parts_usage: {
     title: 'Parts Usage & Inventory Valuation', filters: ['from', 'to'],
-    run(db, q) {
+    run(db, q, user) {
       const { from, to } = range(q);
       const rows = db.prepare(`SELECT p.part_number, p.name, p.storeroom, p.quantity_on_hand, p.min_qty, p.max_qty, p.unit_cost,
           COALESCE(p.quantity_on_hand,0) * COALESCE(p.unit_cost,0) value,
@@ -392,13 +487,17 @@ const REPORTS = {
   },
   service_requests: {
     title: 'Service Request Response & Satisfaction', filters: ['from', 'to'],
-    run(db, q) {
+    run(db, q, user) {
       const { from, to } = range(q);
+      const scopedRequests = entityScope(user, 'service_requests', 'r');
+      const scopedWorkOrders = entityScope(user, 'work_orders', 'w');
+      const woFilter = scopedWorkOrders.sql === '1 = 1' ? '' : ` AND ${scopedWorkOrders.sql}`;
       const rows = db.prepare(`SELECT COALESCE(d.name,'(none)') department, COUNT(*) requests,
           AVG(CASE WHEN w.started_at IS NOT NULL THEN (julianday(w.started_at) - julianday(r.created_at)) * 24 END) response_hours,
           AVG(r.satisfaction) satisfaction, SUM(CASE WHEN r.satisfaction IS NOT NULL THEN 1 ELSE 0 END) rated
-        FROM service_requests r LEFT JOIN departments d ON d.id = r.department_id LEFT JOIN work_orders w ON w.id = r.work_order_id
-        WHERE substr(r.created_at,1,10) BETWEEN ? AND ? GROUP BY d.id ORDER BY requests DESC`).all(from, to);
+        FROM service_requests r LEFT JOIN departments d ON d.id = r.department_id LEFT JOIN work_orders w ON w.id = r.work_order_id ${woFilter}
+        WHERE substr(r.created_at,1,10) BETWEEN ? AND ? AND ${scopedRequests.sql}
+        GROUP BY d.id ORDER BY requests DESC`).all(...scopedWorkOrders.params, from, to, ...scopedRequests.params);
       for (const r of rows) { r.response_hours = r2(r.response_hours); r.satisfaction = r2(r.satisfaction); }
       return { columns: cols('department:Department,requests:Requests:int,response_hours:Avg Response (hrs):number,satisfaction:Avg Satisfaction (1-5):number,rated:Ratings:int'), rows };
     },
@@ -409,10 +508,10 @@ function cols(spec) {
   return spec.split(',').map(s => { const [key, label, type] = s.split(':'); return { key, label, type: type || 'text' }; });
 }
 
-function runReport(db, name, q) {
+function runReport(db, name, q, user = null) {
   const r = REPORTS[name];
   if (!r) return null;
-  const out = r.run(db, q || {});
+  const out = r.run(db, q || {}, user);
   return { name, title: r.title, filters: r.filters, ...out };
 }
 

@@ -6,6 +6,7 @@
 const { entities } = require('../schema');
 const { nextNumber } = require('../db');
 const { can } = require('./auth');
+const dataScope = require('./data-scope');
 
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -96,9 +97,9 @@ function attachLabels(db, e, rows) {
 }
 
 // ---------- row scoping (who can see which rows) ----------
-function scope(user, e) {
-  if (user.role === 'requester' && e.name === 'service_requests') return { sql: 'created_by = ?', params: [user.username] };
-  return null;
+function scope(ctx, e) {
+  if (ctx.internal) return null;
+  return dataScope.scopeSql(ctx.user, e);
 }
 
 // Saved views: named server-side filters offered in the UI.
@@ -157,7 +158,7 @@ function list(ctx, ename, q = {}) {
   const where = [];
   const params = [];
   const named = { me: ctx.user.id, today: today() };
-  const sc = scope(ctx.user, e);
+  const sc = scope(ctx, e);
   if (sc) { where.push(sc.sql); params.push(...sc.params); }
   if (q.view && VIEWS[ename] && VIEWS[ename][q.view]) {
     // Replace :named params positionally.
@@ -232,8 +233,7 @@ function get(ctx, ename, id) {
   if (!can(ctx.user, e, 'read')) throw new HttpError(403, 'Not permitted');
   const row = getRaw(ctx.db, ename, id);
   if (!row) throw new HttpError(404, `${e.label} not found`);
-  const sc = scope(ctx.user, e);
-  if (sc && !ctx.db.prepare(`SELECT 1 FROM "${ename}" WHERE id = ? AND ${sc.sql}`).get(id, ...sc.params)) throw new HttpError(404, 'Not found');
+  if (!dataScope.visible(ctx, e, id)) throw new HttpError(404, 'Not found');
   return attachLabels(ctx.db, e, [clean(e)(row)])[0];
 }
 
@@ -261,6 +261,163 @@ function prepareData(ctx, e, input, isNew) {
 }
 
 function validate(ctx, e, merged) {
+  const department = id => id == null ? null : getRaw(ctx.db, 'departments', Number(id));
+  const facility = id => id == null ? null : getRaw(ctx.db, 'facilities', Number(id));
+  const asset = id => id == null ? null : getRaw(ctx.db, 'assets', Number(id));
+  const staffUser = id => id == null ? null : getRaw(ctx.db, 'users', Number(id));
+  const team = id => id == null ? null : getRaw(ctx.db, 'teams', Number(id));
+  const sameFacility = (left, right, label) => {
+    if (left && right && Number(left) !== Number(right)) throw new HttpError(400, `${label} must belong to the same facility.`);
+  };
+  const assertTechnicianMembership = (userId, departmentId) => {
+    if (ctx.internal || userId == null || departmentId == null) return;
+    const assigned = staffUser(userId);
+    const dept = department(departmentId);
+    if (!assigned || !dept) throw new HttpError(400, 'Assigned user or department does not exist.');
+    sameFacility(assigned.facility_id, dept.facility_id, 'Assigned technician and department');
+    if (assigned.role === 'technician') {
+      if (!assigned.facility_id || Number(assigned.facility_id) !== Number(dept.facility_id)) {
+        throw new HttpError(400, 'The assigned technician must have a home facility matching the department.');
+      }
+      const membership = ctx.db.prepare('SELECT 1 FROM user_departments WHERE user_id = ? AND department_id = ? AND active = 1').get(assigned.id, dept.id);
+      if (!membership) throw new HttpError(400, 'The assigned technician is not authorized for this department.');
+    }
+  };
+
+  if (e.name === 'assets') {
+    const dept = department(merged.department_id);
+    if (merged.department_id != null && (!dept || merged.facility_id == null)) {
+      throw new HttpError(400, 'Choose a facility that owns the selected department.');
+    }
+    sameFacility(merged.facility_id, dept?.facility_id, 'Asset and department');
+    if (merged.current_department_id != null) {
+      const currentDept = department(merged.current_department_id);
+      if (!currentDept) throw new HttpError(400, 'Current department does not exist.');
+      sameFacility(merged.current_facility_id, currentDept.facility_id, 'Current asset location');
+    }
+    if (merged.parent_asset_id != null) {
+      const parent = asset(merged.parent_asset_id);
+      if (!parent) throw new HttpError(400, 'Parent asset does not exist.');
+      sameFacility(merged.facility_id, parent.facility_id, 'Parent and child assets');
+    }
+  }
+
+  if (e.name === 'work_orders') {
+    const linkedAsset = asset(merged.asset_id);
+    const dept = department(merged.department_id);
+    if (linkedAsset && !dept && linkedAsset.department_id != null) {
+      // The owning department is derived from the linked asset when omitted.
+      merged.department_id = linkedAsset.department_id;
+    }
+    const effectiveDept = department(merged.department_id);
+    if (linkedAsset && effectiveDept) sameFacility(linkedAsset.facility_id, effectiveDept.facility_id, 'Work order asset and department');
+    if (merged.assigned_to != null) assertTechnicianMembership(merged.assigned_to, effectiveDept?.id || linkedAsset?.department_id);
+    if (merged.team_id != null) {
+      const assignedTeam = team(merged.team_id);
+      if (!assignedTeam) throw new HttpError(400, 'Work order team does not exist.');
+      sameFacility(linkedAsset?.facility_id || effectiveDept?.facility_id, assignedTeam.facility_id, 'Work order and team');
+    }
+  }
+
+  if (e.name === 'pm_schedules') {
+    const linkedAsset = asset(merged.asset_id);
+    if (!linkedAsset) throw new HttpError(400, 'Choose an existing asset for the PM schedule.');
+    if (merged.assigned_to != null) assertTechnicianMembership(merged.assigned_to, linkedAsset.department_id);
+    if (merged.team_id != null) {
+      const assignedTeam = team(merged.team_id);
+      if (!assignedTeam) throw new HttpError(400, 'PM schedule team does not exist.');
+      sameFacility(linkedAsset.facility_id, assignedTeam.facility_id, 'PM schedule and team');
+    }
+  }
+
+  if (e.name === 'teams') {
+    if (merged.facility_id == null) throw new HttpError(400, 'A team must belong to a facility.');
+    const lead = staffUser(merged.lead_id);
+    if (lead) sameFacility(merged.facility_id, lead.facility_id, 'Team lead and team');
+  }
+
+  if (e.name === 'team_members') {
+    const assignedTeam = team(merged.team_id);
+    const assigned = staffUser(merged.user_id);
+    if (!assignedTeam || !assigned) throw new HttpError(400, 'Team and member must exist.');
+    sameFacility(assignedTeam.facility_id, assigned.facility_id, 'Team member and team');
+  }
+
+  if (e.name === 'purchase_orders') {
+    const linkedWorkOrder = merged.work_order_id == null ? null : getRaw(ctx.db, 'work_orders', Number(merged.work_order_id));
+    const linkedAsset = linkedWorkOrder?.asset_id == null ? null : asset(linkedWorkOrder.asset_id);
+    const linkedDepartment = linkedWorkOrder?.department_id == null ? null : department(linkedWorkOrder.department_id);
+    const derivedFacility = linkedAsset?.facility_id ?? linkedDepartment?.facility_id ?? null;
+    if (merged.facility_id == null && derivedFacility != null) merged.facility_id = derivedFacility;
+    if (merged.facility_id == null && ctx.user && !ctx.internal) merged.facility_id = ctx.user.facility_id || null;
+    if (linkedWorkOrder && merged.facility_id != null) {
+      const woFacility = linkedAsset?.facility_id ?? linkedDepartment?.facility_id ?? null;
+      sameFacility(merged.facility_id, woFacility, 'Purchase order and work order');
+    }
+  }
+
+  if (e.name === 'users' && merged.facility_id != null) {
+    const otherFacilityMembership = ctx.db.prepare(`SELECT 1 FROM user_departments ud
+      JOIN departments d ON d.id = ud.department_id WHERE ud.user_id = ? AND d.facility_id <> ? LIMIT 1`)
+      .get(merged.id || 0, Number(merged.facility_id));
+    if (otherFacilityMembership) throw new HttpError(400, 'Remove or reassign department memberships before changing the user home facility.');
+  }
+
+  if (e.name === 'user_departments') {
+    const assignedUser = staffUser(merged.user_id);
+    const dept = department(merged.department_id);
+    if (!assignedUser || !dept || !assignedUser.facility_id || Number(assignedUser.facility_id) !== Number(dept.facility_id)) {
+      throw new HttpError(400, 'The authorized department must belong to the user home facility.');
+    }
+  }
+
+  if (e.name === 'service_requests') {
+    const dept = department(merged.department_id);
+    const linkedAsset = asset(merged.asset_id);
+    if (dept && linkedAsset) sameFacility(dept.facility_id, linkedAsset.facility_id, 'Service request asset and department');
+  }
+
+  if (e.name === 'test_runs') {
+    const linkedAsset = asset(merged.asset_id);
+    const linkedWorkOrder = getRaw(ctx.db, 'work_orders', Number(merged.work_order_id));
+    if (!linkedWorkOrder) throw new HttpError(400, 'The test record must reference an existing work order.');
+    if (linkedAsset && Number(linkedWorkOrder.asset_id) !== Number(linkedAsset.id)) {
+      throw new HttpError(400, 'The test record asset must match the linked work order asset.');
+    }
+    if (linkedAsset && linkedWorkOrder.asset_id != null) sameFacility(linkedAsset.facility_id, asset(linkedWorkOrder.asset_id)?.facility_id, 'Test record and work order');
+    if (merged.technician_id != null) {
+      const technician = staffUser(merged.technician_id);
+      if (!technician) throw new HttpError(400, 'Test technician does not exist.');
+      const deptId = linkedAsset?.department_id || department(linkedWorkOrder.department_id)?.id;
+      if (deptId != null) assertTechnicianMembership(technician.id, deptId);
+      sameFacility(technician.facility_id, linkedAsset?.facility_id || department(linkedWorkOrder.department_id)?.facility_id, 'Test technician and equipment');
+    }
+  }
+
+  if (e.name === 'users' && Number(merged.facility_scope_all) === 1 && merged.role !== 'admin') {
+    throw new HttpError(400, 'Global facility access can only be granted to an administrator.');
+  }
+  if (e.name === 'users' && ctx.user && !ctx.internal) {
+    const old = merged.id ? getRaw(ctx.db, 'users', merged.id) : null;
+    const wasGlobal = old && old.role === 'admin' && Number(old.facility_scope_all) === 1 && old.active;
+    const remainsGlobal = merged.role === 'admin' && Number(merged.facility_scope_all) === 1 && Number(merged.active) !== 0;
+    if (wasGlobal && !remainsGlobal) {
+      const other = ctx.db.prepare("SELECT COUNT(*) n FROM users WHERE role='admin' AND facility_scope_all=1 AND active=1 AND id<>?")
+        .get(old.id).n;
+      if (!other) throw new HttpError(409, 'At least one active global administrator must remain.');
+    }
+  }
+  if (e.name === 'users' && Number(merged.facility_scope_all) === 1
+      && !ctx.internal && !dataScope.globalFacilityAdmin(ctx.user)) {
+    throw new HttpError(403, 'Only an existing global administrator can grant global facility access.');
+  }
+  if (e.name === 'user_departments') {
+    const assignedUser = getRaw(ctx.db, 'users', Number(merged.user_id));
+    const department = getRaw(ctx.db, 'departments', Number(merged.department_id));
+    if (!assignedUser || !department || !assignedUser.facility_id || Number(assignedUser.facility_id) !== Number(department.facility_id)) {
+      throw new HttpError(400, 'The authorized department must belong to the user home facility.');
+    }
+  }
   for (const f of e.columns) {
     if (f.required && (merged[f.name] == null || merged[f.name] === '')) throw new HttpError(400, `${f.label} is required`);
     if (f.type === 'select' && f.options && merged[f.name] != null && !f.options.includes(merged[f.name])) {
@@ -268,6 +425,12 @@ function validate(ctx, e, merged) {
     }
     if (f.type === 'ref' && merged[f.name] != null && !getRaw(ctx.db, f.ref, merged[f.name])) {
       throw new HttpError(400, `${f.label}: referenced record does not exist`);
+    }
+  }
+  if (e.name === 'users' && !ctx.internal) {
+    const isGlobalAdmin = merged.role === 'admin' && Number(merged.facility_scope_all) === 1;
+    if (!isGlobalAdmin && merged.facility_id == null) {
+      throw new HttpError(400, 'Assign a home facility before activating this user account.');
     }
   }
 }
@@ -304,6 +467,10 @@ function create(ctx, ename, input) {
   const who = ctx.user ? ctx.user.username : 'system';
   Object.assign(data, { created_at: nowIso(), updated_at: nowIso(), created_by: who, updated_by: who });
   const id = insertRow(ctx.db, ename, data);
+  if (!dataScope.visible(ctx, e, id)) {
+    ctx.db.prepare(`DELETE FROM "${ename}" WHERE id = ?`).run(id);
+    throw new HttpError(403, 'Record is outside your facility or department scope.');
+  }
   const row = getRaw(ctx.db, ename, id);
   audit(ctx, 'create', ename, id, rowLabel(ctx.db, e, row), redact(e, data));
   for (const h of hooks.afterSave[ename] || []) h(ctx, row, null);
@@ -314,7 +481,7 @@ function update(ctx, ename, id, input) {
   const e = entity(ename);
   if (!ctx.internal && (e.readonlyApi || !can(ctx.user, e, 'write'))) throw new HttpError(403, 'Not permitted');
   const old = getRaw(ctx.db, ename, id);
-  if (!old) throw new HttpError(404, `${e.label} not found`);
+  if (!old || !dataScope.visible(ctx, e, id)) throw new HttpError(404, 'Not found');
   const data = prepareData(ctx, e, input, false);
   for (const h of hooks.beforeSave[ename] || []) h(ctx, data, old);
   const merged = { ...old, ...data };
@@ -326,6 +493,11 @@ function update(ctx, ename, id, input) {
   const changed = Object.fromEntries(Object.keys(changes).map(k => [k, data[k]]));
   Object.assign(changed, { updated_at: nowIso(), updated_by: ctx.user ? ctx.user.username : 'system' });
   updateRow(ctx.db, ename, id, changed);
+  if (!dataScope.visible(ctx, e, id)) {
+    const restore = Object.fromEntries(Object.keys(data).map(key => [key, old[key]]));
+    updateRow(ctx.db, ename, id, restore);
+    throw new HttpError(403, 'Update would move the record outside your facility or department scope.');
+  }
   const row = getRaw(ctx.db, ename, id);
   audit(ctx, 'update', ename, id, rowLabel(ctx.db, e, row), redact(e, changes));
   for (const h of hooks.afterSave[ename] || []) h(ctx, row, old);
@@ -336,7 +508,7 @@ function remove(ctx, ename, id) {
   const e = entity(ename);
   if (!ctx.internal && !can(ctx.user, e, 'delete')) throw new HttpError(403, 'Not permitted');
   const old = getRaw(ctx.db, ename, id);
-  if (!old) throw new HttpError(404, `${e.label} not found`);
+  if (!old || !dataScope.visible(ctx, e, id)) throw new HttpError(404, 'Not found');
   for (const h of hooks.beforeDelete[ename] || []) h(ctx, old);
   // Refuse to orphan records that reference this one.
   for (const other of Object.values(entities)) {

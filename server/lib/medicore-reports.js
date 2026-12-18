@@ -3,6 +3,7 @@
 'use strict';
 
 const { HttpError } = require('./crud');
+const dataScope = require('./data-scope');
 const STAFF = ['admin', 'supervisor', 'technician'];
 
 function requireStaff(ctx) {
@@ -28,6 +29,8 @@ function list(ctx, query = {}) {
 
   const where = ['r.round_date BETWEEN ? AND ?'];
   const params = [from, to];
+  const scoped = dataScope.roundScope(ctx, 'r');
+  if (scoped) { where.push(scoped.sql); params.push(...scoped.params); }
   let facilityId = null, departmentId = null;
   if (query.facility_id != null && query.facility_id !== '') {
     facilityId = Number(query.facility_id);

@@ -12,6 +12,7 @@ const { entities, ROLES } = require('./schema');
 const dbm = require('./db');
 const auth = require('./lib/auth');
 const crud = require('./lib/crud');
+const dataScope = require('./lib/data-scope');
 const logic = require('./lib/logic');
 const reports = require('./lib/reports');
 const inventory = require('./lib/inventory');
@@ -231,9 +232,12 @@ route('POST', '/api/setup', async (ctx) => {
   dbm.tx(db, () => {
     if (b.org_name) dbm.setSetting(db, 'org_name', String(b.org_name).slice(0, 120));
     const sctx = { db, user: null, ip: ctx.ip, internal: true };
+    // The first setup account is the explicitly bootstrapped system administrator.
     const u = crud.create(sctx, 'users', { username: b.username, full_name: b.full_name, email: b.email || null, role: 'admin', active: 1 });
-    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, u.id);
-    if (b.sample_data) require('./sample-data').load(db, u);
+    db.prepare('UPDATE users SET password_hash = ?, facility_scope_all = 1 WHERE id = ?').run(hash, u.id);
+    // Reload the full row so setup-time background seeding sees the explicit global scope.
+    const bootstrapAdmin = db.prepare('SELECT * FROM users WHERE id = ?').get(u.id);
+    if (b.sample_data) require('./sample-data').load(db, bootstrapAdmin);
   });
   return { ok: true };
 }, { public: true });
@@ -321,6 +325,7 @@ route('POST', '/api/users/:id/password', async (ctx, p) => {
   const problem = auth.passwordProblem(b.password);
   if (problem) throw new HttpError(400, problem);
   const id = Number(p.id);
+  crud.get(ctx, 'users', id); // facility authorization before changing another account's credentials
   if (!crud.getRaw(db, 'users', id)) throw new HttpError(404, 'User not found');
   db.prepare('UPDATE users SET password_hash = ?, must_change_password = ?, failed_logins = 0, locked_until = NULL WHERE id = ?').run(auth.hashPassword(b.password), id === ctx.user.id ? 0 : 1, id);
   db.prepare('DELETE FROM sessions WHERE user_id = ? AND token <> ?').run(id, ctx.token);
@@ -344,6 +349,7 @@ route('GET', '/api/search', (ctx) => {
 route('GET', '/api/lookup/asset', (ctx) => {
   const a = logic.findAssetByText(db, ctx.query.code);
   if (!a) throw new HttpError(404, 'No asset matches that code');
+  crud.get(ctx, 'assets', a.id);
   return { id: a.id };
 });
 
@@ -390,7 +396,7 @@ route('GET', '/api/pm/progress', (ctx) => { const r = emailReports.pmPdfDownload
 route('GET', '/api/pm/progress.pdf', (ctx) => pdfResult(emailReports.pmPdfDownload(ctx, ctx.query)));
 route('POST', '/api/pm/progress/email', async (ctx) => emailReports.pmSend(ctx, await jsonBody(ctx.req)));
 route('POST', '/api/email/test', async (ctx) => {
-  need(ctx.user.role === 'admin');
+  need(dataScope.globalFacilityAdmin(ctx.user), 'Global administrator access required.');
   const b = await jsonBody(ctx.req);
   const to = b.to || crud.getRaw(db, 'users', ctx.user.id)?.email;
   try {
@@ -444,6 +450,7 @@ route('GET', '/api/assets/:id/flags', (ctx, p) => {
 });
 route('POST', '/api/assets/:id/utl', async (ctx, p) => {
   need(['admin', 'supervisor', 'technician'].includes(ctx.user.role));
+  crud.get(ctx, 'assets', Number(p.id));
   const b = await jsonBody(ctx.req);
   if (!String(b.notes || '').trim()) throw new HttpError(400, 'Describe where you searched (required).');
   dbm.tx(db, () => logic.markUtl(ctx, Number(p.id), { source: 'Manual', notes: b.notes }));
@@ -451,18 +458,23 @@ route('POST', '/api/assets/:id/utl', async (ctx, p) => {
 });
 route('POST', '/api/assets/:id/located', async (ctx, p) => {
   need(['admin', 'supervisor', 'technician'].includes(ctx.user.role));
+  crud.get(ctx, 'assets', Number(p.id));
   const b = await jsonBody(ctx.req);
   dbm.tx(db, () => logic.resolveUtl(ctx, Number(p.id), `Located manually${b.notes ? ': ' + b.notes : ''}`));
   return { row: crud.getRaw(db, 'assets', Number(p.id)) };
 });
 route('POST', '/api/wo/bulk', async (ctx) => logic.bulkWorkOrders(ctx, await jsonBody(ctx.req)));
-route('GET', '/api/workload', (ctx) => { need(ctx.user.role !== 'requester'); return logic.workload(db); });
+route('GET', '/api/workload', (ctx) => { need(ctx.user.role !== 'requester'); return logic.workload(ctx); });
 route('GET', '/api/distinct/:entity/:field', (ctx, p) => {
   const e = entities[p.entity];
   if (!e || !auth.can(ctx.user, e, 'read')) throw new HttpError(404, 'Not found');
   const f = e.columns.find(c => c.name === p.field && ['text', 'select'].includes(c.type));
   if (!f) throw new HttpError(404, 'Not found');
-  return { values: db.prepare(`SELECT DISTINCT "${f.name}" v FROM "${e.name}" WHERE "${f.name}" IS NOT NULL AND "${f.name}" <> '' ORDER BY 1 LIMIT 500`).all().map(r => r.v) };
+  const scoped = dataScope.scopeSql(ctx.user, e);
+  const where = [`"${f.name}" IS NOT NULL`, `"${f.name}" <> ''`];
+  const params = [];
+  if (scoped) { where.push(scoped.sql); params.push(...scoped.params); }
+  return { values: db.prepare(`SELECT DISTINCT "${f.name}" v FROM "${e.name}" WHERE ${where.join(' AND ')} ORDER BY 1 LIMIT 500`).all(...params).map(r => r.v) };
 });
 route('POST', '/api/wo/:id/:action', async (ctx, p) => ({ row: logic.woAction(ctx, Number(p.id), p.action, await jsonBody(ctx.req)) }));
 route('POST', '/api/pm/generate', (ctx) => { need(isManager(ctx.user)); return { created: logic.generatePMs(ctx) }; });
@@ -476,16 +488,19 @@ route('POST', '/api/runs/:id/complete', async (ctx, p) => logic.completeRun(ctx,
 route('DELETE', '/api/runs/:id', (ctx, p) => { logic.discardRun(ctx, Number(p.id)); return { ok: true }; });
 route('POST', '/api/recalls/:id/match', (ctx, p) => { need(['admin', 'supervisor', 'technician'].includes(ctx.user.role)); return logic.matchRecall(ctx, Number(p.id)); });
 route('POST', '/api/recalls/:id/workorders', (ctx, p) => { need(['admin', 'supervisor', 'technician'].includes(ctx.user.role)); return { created: logic.recallWorkOrders(ctx, Number(p.id)) }; });
-route('POST', '/api/requests/:id/convert', async (ctx, p) => ({ row: logic.convertRequest(ctx, Number(p.id), await jsonBody(ctx.req)) }));
+route('POST', '/api/requests/:id/convert', async (ctx, p) => {
+  crud.get(ctx, 'service_requests', Number(p.id));
+  return { row: logic.convertRequest(ctx, Number(p.id), await jsonBody(ctx.req)) };
+});
 route('POST', '/api/parts/:id/stock', async (ctx, p) => ({ row: logic.adjustStock(ctx, Number(p.id), await jsonBody(ctx.req)) }));
-route('POST', '/api/po/:id/approve', async (ctx, p) => ({ row: logic.approvePo(ctx, Number(p.id), await jsonBody(ctx.req)) }));
-route('GET', '/api/po/:id/approval', (ctx, p) => { const po = crud.getRaw(db, 'purchase_orders', Number(p.id)); if (!po) throw new HttpError(404, 'PO not found'); return logic.poApproval(db, po); });
-route('POST', '/api/po/:id/receive', (ctx, p) => ({ row: logic.receivePo(ctx, Number(p.id)) }));
+route('POST', '/api/po/:id/approve', async (ctx, p) => { crud.get(ctx, 'purchase_orders', Number(p.id)); return { row: logic.approvePo(ctx, Number(p.id), await jsonBody(ctx.req)) }; });
+route('GET', '/api/po/:id/approval', (ctx, p) => { crud.get(ctx, 'purchase_orders', Number(p.id)); const po = crud.getRaw(db, 'purchase_orders', Number(p.id)); if (!po) throw new HttpError(404, 'PO not found'); return logic.poApproval(db, po); });
+route('POST', '/api/po/:id/receive', (ctx, p) => { crud.get(ctx, 'purchase_orders', Number(p.id)); return { row: logic.receivePo(ctx, Number(p.id)) }; });
 
 // Reports
 route('GET', '/api/reports/:name', (ctx, p) => {
   need(ctx.user.role !== 'requester');
-  const r = reports.runReport(db, p.name, ctx.query);
+  const r = reports.runReport(db, p.name, ctx.query, ctx.user);
   if (!r) throw new HttpError(404, 'Unknown report');
   if (ctx.query.format === 'csv') return { __raw: reports.toCsv(r.columns, r.rows), type: 'text/csv; charset=utf-8', filename: `${p.name}-${crud.today()}.csv` };
   return r;
@@ -496,7 +511,7 @@ route('GET', '/api/audit', (ctx) => {
   const q = ctx.query;
   const recordScoped = q.entity && q.entity_id;
   if (recordScoped) crud.get(ctx, q.entity, Number(q.entity_id)); // permission check on the record
-  else need(isManager(ctx.user), 'Supervisor role required');
+  else need(dataScope.globalFacilityAdmin(ctx.user), 'Only a global administrator can view the unfiltered audit trail.');
   const w = []; const p = [];
   if (q.entity) { w.push('entity = ?'); p.push(q.entity); }
   if (q.entity_id) { w.push('entity_id = ?'); p.push(Number(q.entity_id)); }
@@ -548,6 +563,7 @@ route('GET', '/api/files/:id', (ctx, p) => {
 route('DELETE', '/api/files/:id', (ctx, p) => {
   const a = db.prepare('SELECT * FROM attachments WHERE id = ?').get(Number(p.id));
   if (!a) throw new HttpError(404, 'File not found');
+  attachmentPerm(ctx, a.entity, a.entity_id, 'read');
   need(isManager(ctx.user) || a.uploaded_by === ctx.user.username);
   db.prepare('DELETE FROM attachments WHERE id = ?').run(a.id);
   fs.rmSync(path.join(config.uploadDir, a.stored_name), { force: true });
@@ -570,7 +586,7 @@ const SETTING_KEYS = ['org_name', 'portal_enabled', 'portal_message', 'sla_emerg
   'smtp_host', 'smtp_port', 'smtp_security', 'smtp_user', 'smtp_from', 'smtp_from_name', 'smtp_reply_to', 'smtp_allow_self_signed',
   'email_utl_subject', 'email_utl_body', 'email_pm_subject', 'email_pm_body', 'pm_progress_auto', 'pm_progress_day', 'password_reset_enabled', 'po_approval_limit'];
 route('GET', '/api/settings', (ctx) => {
-  need(ctx.user.role === 'admin');
+  need(dataScope.globalFacilityAdmin(ctx.user), 'Global administrator access required.');
   const s = {}; for (const k of SETTING_KEYS) s[k] = dbm.getSetting(db, k, '') || emailReports.DEFAULT_TEMPLATES[k] || '';
   s.smtp_pass_set = !!dbm.getSetting(db, 'smtp_pass', ''); // the password itself is never sent to the browser
   if (!s.password_reset_enabled) s.password_reset_enabled = '1';
@@ -579,7 +595,7 @@ route('GET', '/api/settings', (ctx) => {
     server: { version: VERSION, node: process.version, dataDir: config.dataDir, port: config.port, https: config.https.enabled, backupDir: config.backup.dir } };
 });
 route('PUT', '/api/settings', async (ctx) => {
-  need(ctx.user.role === 'admin');
+  need(dataScope.globalFacilityAdmin(ctx.user), 'Global administrator access required.');
   const b = await jsonBody(ctx.req);
   for (const k of SETTING_KEYS) if (k in b) dbm.setSetting(db, k, String(b[k] ?? '').slice(0, 5000));
   if (typeof b.smtp_pass === 'string' && b.smtp_pass !== '') dbm.setSetting(db, 'smtp_pass', b.smtp_pass);
@@ -589,7 +605,7 @@ route('PUT', '/api/settings', async (ctx) => {
   return { ok: true };
 });
 route('PUT', '/api/lookups/:list', async (ctx, p) => {
-  need(ctx.user.role === 'admin');
+  need(dataScope.globalFacilityAdmin(ctx.user), 'Global administrator access required.');
   const b = await jsonBody(ctx.req);
   const values = [].concat(b.values || []).map(v => String(v).trim()).filter(Boolean);
   dbm.tx(db, () => {
@@ -601,19 +617,19 @@ route('PUT', '/api/lookups/:list', async (ctx, p) => {
   return { ok: true };
 });
 route('GET', '/api/backups', (ctx) => {
-  need(ctx.user.role === 'admin');
+  need(dataScope.globalFacilityAdmin(ctx.user), 'Global administrator access required.');
   fs.mkdirSync(config.backup.dir, { recursive: true });
   return { dir: config.backup.dir, rows: fs.readdirSync(config.backup.dir).filter(f => f.endsWith('.db')).sort().reverse()
     .map(f => ({ name: f, size: fs.statSync(path.join(config.backup.dir, f)).size })) };
 });
 route('POST', '/api/backups', (ctx) => {
-  need(ctx.user.role === 'admin');
+  need(dataScope.globalFacilityAdmin(ctx.user), 'Global administrator access required.');
   const f = dbm.backup(db, config.backup.dir, config.backup.keep);
   crud.audit(ctx, 'backup', null, null, `Manual backup ${path.basename(f)}`);
   return { file: path.basename(f) };
 });
 route('GET', '/api/backups/:name', (ctx, p) => {
-  need(ctx.user.role === 'admin');
+  need(dataScope.globalFacilityAdmin(ctx.user), 'Global administrator access required.');
   const name = path.basename(decodeURIComponent(p.name));
   if (!/^libre-[\w-]+\.db$/.test(name)) throw new HttpError(400, 'Bad name');
   crud.audit(ctx, 'backup-download', null, null, `Downloaded backup ${name}`);

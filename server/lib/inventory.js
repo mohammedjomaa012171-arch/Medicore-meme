@@ -8,6 +8,7 @@ const crud = require('./crud');
 const logic = require('./logic');
 const { tx } = require('../db');
 const { HttpError, getRaw, today, nowIso } = crud;
+const dataScope = require('./data-scope');
 
 const WRITER = u => u && ['admin', 'supervisor', 'technician'].includes(u.role);
 const OPEN_WO = "('Completed','Closed','Cancelled')";
@@ -70,6 +71,7 @@ function start(ctx, body) {
   const db = ctx.db;
   const dept = getRaw(db, 'departments', Number(body.department_id));
   if (!dept) throw new HttpError(400, 'Choose a department.');
+  if (!dataScope.canAccessDepartment(ctx, dept.id)) throw new HttpError(404, 'Department is outside your assigned scope.');
   const facilityId = Number(body.facility_id) || dept.facility_id;
   if (dept.facility_id && facilityId && dept.facility_id !== facilityId) throw new HttpError(400, 'That department belongs to a different facility.');
   const open = db.prepare("SELECT id FROM inventories WHERE department_id = ? AND status = 'In Progress'").get(dept.id);
@@ -101,7 +103,7 @@ function session(ctx, id) {
 function scan(ctx, id, body) {
   if (!WRITER(ctx.user)) throw new HttpError(403, 'Not permitted');
   const db = ctx.db;
-  const inv = getRaw(db, 'inventories', id);
+  const inv = crud.get(ctx, 'inventories', id);
   if (!inv) throw new HttpError(404, 'Inventory not found');
   if (inv.status !== 'In Progress') throw new HttpError(409, 'This inventory is no longer in progress.');
   let code = String(body.code || '').trim();
@@ -110,6 +112,7 @@ function scan(ctx, id, body) {
   if (!code) throw new HttpError(400, 'Scan or type an asset tag.');
   const room = String(body.room || '').trim().slice(0, 100) || null;
   const a = logic.findAssetByText(db, code);
+  if (a && !dataScope.canAccessAsset(ctx, a.id)) throw new HttpError(404, 'Asset is outside your assigned scope.');
   if (a) {
     const dup = db.prepare('SELECT * FROM inventory_scans WHERE inventory_id = ? AND asset_id = ?').get(id, a.id);
     if (dup) {
@@ -134,11 +137,11 @@ function scan(ctx, id, body) {
 function linkScan(ctx, id, scanId, body) {
   if (!WRITER(ctx.user)) throw new HttpError(403, 'Not permitted');
   const db = ctx.db;
+  const inv = crud.get(ctx, 'inventories', id);
   const s = db.prepare('SELECT * FROM inventory_scans WHERE id = ? AND inventory_id = ?').get(scanId, id);
   if (!s) throw new HttpError(404, 'Scan not found');
   const a = getRaw(db, 'assets', Number(body.asset_id));
-  if (!a) throw new HttpError(400, 'Asset not found');
-  const inv = getRaw(db, 'inventories', id);
+  if (!a || !dataScope.canAccessAsset(ctx, a.id)) throw new HttpError(404, 'Asset not found');
   const flags = [{ level: 'red', code: 'not_found', text: `"${s.scanned_code}" was not in the equipment inventory - added as ${a.asset_tag}` },
     ...assetFlags(db, a, inv.department_id).filter(f => f.code !== 'other_dept')];
   db.prepare('UPDATE inventory_scans SET asset_id = ?, result = ?, flag_level = ?, flag_text = ?, flags_json = ? WHERE id = ?')
@@ -149,7 +152,7 @@ function linkScan(ctx, id, scanId, body) {
 
 function removeScan(ctx, id, scanId) {
   if (!WRITER(ctx.user)) throw new HttpError(403, 'Not permitted');
-  const inv = getRaw(ctx.db, 'inventories', id);
+  const inv = crud.get(ctx, 'inventories', id);
   if (!inv || inv.status !== 'In Progress') throw new HttpError(409, 'Inventory is not in progress.');
   const n = ctx.db.prepare('DELETE FROM inventory_scans WHERE id = ? AND inventory_id = ?').run(scanId, id).changes;
   if (!n) throw new HttpError(404, 'Scan not found');
@@ -161,7 +164,7 @@ function removeScan(ctx, id, scanId) {
 function complete(ctx, id, body = {}) {
   if (!WRITER(ctx.user)) throw new HttpError(403, 'Not permitted');
   const db = ctx.db;
-  const inv = getRaw(db, 'inventories', id);
+  const inv = crud.get(ctx, 'inventories', id);
   if (!inv) throw new HttpError(404, 'Inventory not found');
   if (inv.status !== 'In Progress') throw new HttpError(409, 'Inventory is already finished.');
   const dept = getRaw(db, 'departments', inv.department_id);
@@ -174,6 +177,7 @@ function complete(ctx, id, body = {}) {
       if (seen.has(s.asset_id)) continue;
       seen.add(s.asset_id);
       const a = getRaw(db, 'assets', s.asset_id);
+      if (!a || !dataScope.canAccessAsset(ctx, a.id)) throw new HttpError(403, 'An inventory scan references an asset outside your assigned scope.');
       const from = [a.current_department_id ? getRaw(db, 'departments', a.current_department_id)?.name : null, a.current_room].filter(Boolean).join(' / ') || '(unknown)';
       const to = [dept.name, s.room].filter(Boolean).join(' / ');
       const upd = { current_facility_id: inv.facility_id || dept.facility_id || null, current_department_id: dept.id, last_seen_at: s.scanned_at || stamp, last_inventory_id: id };
@@ -210,7 +214,7 @@ function complete(ctx, id, body = {}) {
 
 function cancel(ctx, id) {
   if (!WRITER(ctx.user)) throw new HttpError(403, 'Not permitted');
-  const inv = getRaw(ctx.db, 'inventories', id);
+  const inv = crud.get(ctx, 'inventories', id);
   if (!inv || inv.status !== 'In Progress') throw new HttpError(409, 'Inventory is not in progress.');
   crud.update(logic.sys(ctx), 'inventories', id, { status: 'Cancelled', completed_at: nowIso(), completed_by: ctx.user.full_name });
   return getRaw(ctx.db, 'inventories', id);
