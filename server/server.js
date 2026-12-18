@@ -394,7 +394,7 @@ route('GET', '/api/pm/progress', (ctx) => { const r = emailReports.pmPdfDownload
 route('GET', '/api/pm/progress.pdf', (ctx) => pdfResult(emailReports.pmPdfDownload(ctx, ctx.query)));
 route('POST', '/api/pm/progress/email', async (ctx) => emailReports.pmSend(ctx, await jsonBody(ctx.req)));
 route('POST', '/api/email/test', async (ctx) => {
-  need(ctx.user.role === 'admin');
+  need(dataScope.globalFacilityAdmin(ctx.user), 'Global administrator access required.');
   const b = await jsonBody(ctx.req);
   const to = b.to || crud.getRaw(db, 'users', ctx.user.id)?.email;
   try {
@@ -584,7 +584,7 @@ const SETTING_KEYS = ['org_name', 'portal_enabled', 'portal_message', 'sla_emerg
   'smtp_host', 'smtp_port', 'smtp_security', 'smtp_user', 'smtp_from', 'smtp_from_name', 'smtp_reply_to', 'smtp_allow_self_signed',
   'email_utl_subject', 'email_utl_body', 'email_pm_subject', 'email_pm_body', 'pm_progress_auto', 'pm_progress_day', 'password_reset_enabled', 'po_approval_limit'];
 route('GET', '/api/settings', (ctx) => {
-  need(ctx.user.role === 'admin');
+  need(dataScope.globalFacilityAdmin(ctx.user), 'Global administrator access required.');
   const s = {}; for (const k of SETTING_KEYS) s[k] = dbm.getSetting(db, k, '') || emailReports.DEFAULT_TEMPLATES[k] || '';
   s.smtp_pass_set = !!dbm.getSetting(db, 'smtp_pass', ''); // the password itself is never sent to the browser
   if (!s.password_reset_enabled) s.password_reset_enabled = '1';
@@ -593,7 +593,7 @@ route('GET', '/api/settings', (ctx) => {
     server: { version: VERSION, node: process.version, dataDir: config.dataDir, port: config.port, https: config.https.enabled, backupDir: config.backup.dir } };
 });
 route('PUT', '/api/settings', async (ctx) => {
-  need(ctx.user.role === 'admin');
+  need(dataScope.globalFacilityAdmin(ctx.user), 'Global administrator access required.');
   const b = await jsonBody(ctx.req);
   for (const k of SETTING_KEYS) if (k in b) dbm.setSetting(db, k, String(b[k] ?? '').slice(0, 5000));
   if (typeof b.smtp_pass === 'string' && b.smtp_pass !== '') dbm.setSetting(db, 'smtp_pass', b.smtp_pass);
@@ -603,7 +603,7 @@ route('PUT', '/api/settings', async (ctx) => {
   return { ok: true };
 });
 route('PUT', '/api/lookups/:list', async (ctx, p) => {
-  need(ctx.user.role === 'admin');
+  need(dataScope.globalFacilityAdmin(ctx.user), 'Global administrator access required.');
   const b = await jsonBody(ctx.req);
   const values = [].concat(b.values || []).map(v => String(v).trim()).filter(Boolean);
   dbm.tx(db, () => {
@@ -615,19 +615,19 @@ route('PUT', '/api/lookups/:list', async (ctx, p) => {
   return { ok: true };
 });
 route('GET', '/api/backups', (ctx) => {
-  need(ctx.user.role === 'admin');
+  need(dataScope.globalFacilityAdmin(ctx.user), 'Global administrator access required.');
   fs.mkdirSync(config.backup.dir, { recursive: true });
   return { dir: config.backup.dir, rows: fs.readdirSync(config.backup.dir).filter(f => f.endsWith('.db')).sort().reverse()
     .map(f => ({ name: f, size: fs.statSync(path.join(config.backup.dir, f)).size })) };
 });
 route('POST', '/api/backups', (ctx) => {
-  need(ctx.user.role === 'admin');
+  need(dataScope.globalFacilityAdmin(ctx.user), 'Global administrator access required.');
   const f = dbm.backup(db, config.backup.dir, config.backup.keep);
   crud.audit(ctx, 'backup', null, null, `Manual backup ${path.basename(f)}`);
   return { file: path.basename(f) };
 });
 route('GET', '/api/backups/:name', (ctx, p) => {
-  need(ctx.user.role === 'admin');
+  need(dataScope.globalFacilityAdmin(ctx.user), 'Global administrator access required.');
   const name = path.basename(decodeURIComponent(p.name));
   if (!/^libre-[\w-]+\.db$/.test(name)) throw new HttpError(400, 'Bad name');
   crud.audit(ctx, 'backup-download', null, null, `Downloaded backup ${name}`);
