@@ -21,6 +21,7 @@ const medicoreAlerts = require('./lib/medicore-alerts');
 const medicoreReports = require('./lib/medicore-reports');
 const medicoreEngineeringReview = require('./lib/medicore-engineering-review');
 const medicoreAiAssistant = require('./lib/medicore-ai-assistant');
+const medicoreAiGovernance = require('./lib/medicore-ai-governance');
 const localAiClient = require('./lib/local-ai-client');
 const deviceLookup = require('./lib/device-lookup');
 const pmPlanner = require('./lib/pm-planner');
@@ -290,6 +291,9 @@ route('GET', '/api/public/info', () => ({
 }), { public: true });
 route('GET', '/api/public/asset/:tag', (ctx, p) => {
   rateLimit('portal:' + ctx.ip, 120, 60e3);
+  if (dbm.getSetting(db, 'portal_enabled', '1') !== '1') {
+    throw new HttpError(404, 'The public service portal is disabled.');
+  }
   const a = logic.findAssetByText(db, decodeURIComponent(p.tag));
   if (!a) throw new HttpError(404, 'Equipment not found');
   const m = a.model_id ? crud.getRaw(db, 'models', a.model_id) : null;
@@ -334,6 +338,7 @@ route('POST', '/api/users/:id/password', async (ctx, p) => {
   const id = Number(p.id);
   crud.get(ctx, 'users', id); // facility authorization before changing another account's credentials
   if (!crud.getRaw(db, 'users', id)) throw new HttpError(404, 'User not found');
+  crud.guardFounderAccountMutation(ctx, 'users', id, 'update', { password_hash: true });
   db.prepare('UPDATE users SET password_hash = ?, must_change_password = ?, failed_logins = 0, locked_until = NULL WHERE id = ?').run(auth.hashPassword(b.password), id === ctx.user.id ? 0 : 1, id);
   db.prepare('DELETE FROM sessions WHERE user_id = ? AND token <> ?').run(id, ctx.token);
   crud.audit(ctx, 'password-reset', 'users', id, 'Password set by administrator');
@@ -552,16 +557,44 @@ route('POST', '/api/device-lookup/recall', async (ctx) => deviceLookup.importRec
 // MediCore CMMS AI - Daily Biomedical Rounds (distinct from physical inventory).
 route('GET', '/api/medicore/alerts', (ctx) => medicoreAlerts.list(ctx));
 route('GET', '/api/medicore/reports/rounds', (ctx) => medicoreReports.list(ctx, ctx.query));
+function requireGovernedAiAction(ctx, action) {
+  if (!medicoreAiGovernance.aiActionPermitted(db, ctx.user, action)) {
+    throw new HttpError(503, 'MediCore AI is paused or this action is not permitted by Founder governance policy.');
+  }
+}
+
 route('GET', '/api/medicore/ai/status', (ctx) => medicoreAiAssistant.status(ctx));
-route('POST', '/api/medicore/ai/ask', async (ctx) =>
-  medicoreAiAssistant.ask(ctx, await jsonBody(ctx.req), medicoreEngineeringReview));
-route('POST', '/api/medicore/ai/design', async (ctx) =>
-  medicoreAiAssistant.design(ctx, await jsonBody(ctx.req)));
-route('POST', '/api/medicore/ai/test', async (ctx) =>
-  medicoreAiAssistant.testConnection(ctx, await jsonBody(ctx.req)));
+route('POST', '/api/medicore/ai/ask', async (ctx) => {
+  requireGovernedAiAction(ctx, 'answer');
+  return medicoreAiAssistant.ask(ctx, await jsonBody(ctx.req), medicoreEngineeringReview);
+});
+route('POST', '/api/medicore/ai/design', async (ctx) => {
+  requireGovernedAiAction(ctx, 'draft');
+  return medicoreAiAssistant.design(ctx, await jsonBody(ctx.req));
+});
+route('POST', '/api/medicore/ai/test', async (ctx) => {
+  requireGovernedAiAction(ctx, 'test');
+  return medicoreAiAssistant.testConnection(ctx, await jsonBody(ctx.req));
+});
 route('POST', '/api/medicore/ai/settings', async (ctx) => {
   const body = await jsonBody(ctx.req);
   return dbm.tx(db, () => medicoreAiAssistant.updateSettings(ctx, body));
+});
+route('GET', '/api/medicore/governance/status', (ctx) =>
+  medicoreAiGovernance.status(db, ctx.user));
+route('POST', '/api/medicore/governance/owner/claim', async (ctx) => {
+  rateLimit('governance-claim:' + ctx.ip, 5, 60 * 60e3);
+  const body = await jsonBody(ctx.req);
+  return dbm.tx(db, () => medicoreAiGovernance.claimFounder(db, ctx, body));
+});
+route('POST', '/api/medicore/governance/reauthenticate', async (ctx) => {
+  rateLimit('governance-reauth:' + ctx.user.id, 10, 15 * 60e3);
+  const body = await jsonBody(ctx.req);
+  return dbm.tx(db, () => medicoreAiGovernance.reauthenticate(db, ctx, body));
+});
+route('POST', '/api/medicore/governance/control', async (ctx) => {
+  const body = await jsonBody(ctx.req);
+  return dbm.tx(db, () => medicoreAiGovernance.control(db, ctx, body));
 });
 route('GET', '/api/medicore/engineering-review/decisions', (ctx) => medicoreEngineeringReview.listDecisions(ctx, ctx.query));
 route('POST', '/api/medicore/engineering-review/decisions', async (ctx) =>

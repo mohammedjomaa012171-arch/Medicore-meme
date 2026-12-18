@@ -44,6 +44,68 @@ CREATE INDEX IF NOT EXISTS ix_password_resets_user ON password_resets(user_id, c
 CREATE TABLE IF NOT EXISTS sessions (
   token TEXT PRIMARY KEY, user_id INTEGER NOT NULL, created_at TEXT NOT NULL,
   expires_at TEXT NOT NULL, ip TEXT, user_agent TEXT);
+CREATE TABLE IF NOT EXISTS medicore_ai_governance (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  mode TEXT NOT NULL DEFAULT 'assistant' CHECK (mode IN ('assistant','supervised','founder_autonomous')),
+  enabled INTEGER NOT NULL DEFAULT 1,
+  paused INTEGER NOT NULL DEFAULT 0,
+  founder_away INTEGER NOT NULL DEFAULT 0,
+  founder_away_at TEXT,
+  policy_json TEXT NOT NULL DEFAULT '{}',
+  updated_at TEXT NOT NULL,
+  updated_by_id INTEGER,
+  updated_by_name TEXT
+);
+CREATE TABLE IF NOT EXISTS medicore_owner_identity (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  user_id INTEGER UNIQUE REFERENCES users(id),
+  claimed_at TEXT,
+  claimed_by_name TEXT,
+  claim_method TEXT,
+  recovery_required INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS medicore_ai_task_queue (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL,
+  task_type TEXT NOT NULL CHECK (task_type IN ('operations','development','monitoring','handover')),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','analyzing','designing','ready','implementing','testing','fixing','verified','blocked','cancelled')),
+  priority INTEGER NOT NULL DEFAULT 100,
+  facility_id INTEGER,
+  department_id INTEGER,
+  payload_json TEXT NOT NULL DEFAULT '{}',
+  result_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  created_by_id INTEGER,
+  created_by_name TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_medicore_ai_task_status ON medicore_ai_task_queue(status, priority, created_at);
+CREATE TABLE IF NOT EXISTS medicore_ai_action_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL,
+  actor_id INTEGER,
+  actor_name TEXT NOT NULL,
+  actor_type TEXT NOT NULL CHECK (actor_type IN ('founder','ai','administrator','supervisor','technician','requester','viewer','system')),
+  action TEXT NOT NULL,
+  target_type TEXT,
+  target_id TEXT,
+  result TEXT NOT NULL CHECK (result IN ('allowed','blocked','completed','failed','pending_approval')),
+  evidence_json TEXT NOT NULL DEFAULT '{}',
+  ip TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_medicore_ai_action_ts ON medicore_ai_action_history(ts DESC);
+CREATE TABLE IF NOT EXISTS medicore_ai_handover_reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  activated_at TEXT NOT NULL,
+  returned_at TEXT,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','returned','closed')),
+  report_json TEXT NOT NULL,
+  created_by_id INTEGER,
+  created_by_name TEXT,
+  created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS audit_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, user_id INTEGER, user_name TEXT,
   action TEXT NOT NULL, entity TEXT, entity_id INTEGER, summary TEXT, changes TEXT, ip TEXT);
@@ -138,6 +200,8 @@ function open(dataDir) {
 // upgrading Libre is: replace the program files, restart.
 function migrate(db) {
   db.exec(SYSTEM_TABLES);
+  const sessionColumns = new Set(db.prepare('PRAGMA table_info("sessions")').all().map(r => r.name));
+  if (!sessionColumns.has('reauth_at')) db.exec('ALTER TABLE sessions ADD COLUMN reauth_at TEXT');
   const usersTableBefore = new Set(db.prepare('PRAGMA table_info("users")').all().map(r => r.name));
   const needsGlobalAdminBackfill = !usersTableBefore.has('facility_scope_all');
   const AUDIT_COLS = ['created_at', 'updated_at', 'created_by', 'updated_by'];
@@ -227,6 +291,12 @@ function migrate(db) {
   }
   const ver = db.prepare("SELECT value FROM settings WHERE key = 'schema_version'").get();
   if (!ver) db.prepare("INSERT INTO settings (key, value) VALUES ('schema_version', '1')").run();
+  db.prepare(`INSERT OR IGNORE INTO medicore_owner_identity
+    (id, user_id, claimed_at, claimed_by_name, claim_method, recovery_required, updated_at)
+    VALUES (1, NULL, NULL, NULL, NULL, 0, ?)`).run(new Date().toISOString());
+  db.prepare(`INSERT OR IGNORE INTO medicore_ai_governance
+    (id, mode, enabled, paused, founder_away, founder_away_at, policy_json, updated_at, updated_by_id, updated_by_name)
+    VALUES (1, 'assistant', 1, 0, 0, NULL, '{}', ?, NULL, NULL)`).run(new Date().toISOString());
 }
 
 // Transactions nest via savepoints, so business functions can call each other freely.

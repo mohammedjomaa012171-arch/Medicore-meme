@@ -4,6 +4,17 @@ This roadmap tracks delivery of MediCore on the existing Libre CMMS foundation. 
 
 ## Progress snapshot — December 18, 2026
 
+- **Governance stage 1 audit:** repository architecture, authentication, database migrations, authorization, AI routes and Windows deployment have been mapped for the Founder-authority implementation.
+- **Governance stage 2 foundation:** persistent Founder identity, one-time claim state, recent password re-authentication, three AI operating modes, Founder Away / Take Back Control controls and deny-by-default AI action permissions are under implementation on a dedicated feature branch.
+
+## Founder authority release gates
+
+- **Completed:** repository architecture audit, secure persistent Owner schema, one-time environment-credential claim, password re-authentication, server-side mode/control APIs and deny-by-default action permissions.
+- **Verified:** 128 `node --test` tests pass, including three focused Founder-authority tests and the existing 125-test CMMS/provider suite.
+- **In progress:** Control Center UI, persistent handover reports and task/action queue management.
+- **Blocked on Founder approval:** Owner claim in a real installation, founder policy assignment, production deployment and database migration approval.
+- **Requires human/Windows validation:** live external providers, physical Windows/Ollama operation, real print hardware, backup/restore drill and hospital role acceptance.
+
 - **Windows consolidation merged:** PR #30 was squash-merged into `main` as commit `480cc8ef8bf7b262bfca25097d7aba3ccb18b5d3`. The main branch now contains the Windows-only release path, Daily Biomedical Rounds, biomedical alerts and reports, Engineering Review, human decision history, facility/department authorization and the hospital QR print-request workflow.
 - **Automated validation:** the Windows CI run for the consolidated release passed 101 tests and built the install, source and demo archives; post-merge `main` run #290 succeeded. PR #32 then passed 102 tests, JavaScript and PowerShell syntax checks, and all Windows release-package checks before being merged. These checks are software validation only; they are not a hospital deployment or security certification.
 - **Linux deployment artifacts:** the consolidated Windows branch removed the Linux/Docker launch and deployment files from the default branch. The supported deployment documented for this release is Windows.
