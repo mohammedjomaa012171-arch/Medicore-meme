@@ -145,7 +145,7 @@ test('Libre end-to-end', async (t) => {
     const achen = users.find(u => u.username === 'achen');
     const teams = (await api('GET', '/api/e/teams')).data.rows;
     assert.ok(teams.length >= 2, 'sample teams exist');
-    const team = await api('POST', '/api/e/teams', { name: 'Night Shift', active: 1 });
+    const team = await api('POST', '/api/e/teams', { name: 'Night Shift', facility_id: achen.facility_id, active: 1 });
     assert.equal(team.status, 200, JSON.stringify(team.data));
     await api('POST', '/api/e/team_members', { team_id: team.data.row.id, user_id: achen.id });
     assert.equal((await api('POST', '/api/e/team_members', { team_id: team.data.row.id, user_id: achen.id })).status, 409, 'no duplicate membership');
