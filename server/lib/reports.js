@@ -81,9 +81,9 @@ function dashboard(db, user) {
     mttr_hours: r2(mttr.h), mttr_count: mttr.n,
     new_requests: one(`SELECT COUNT(*) n FROM service_requests sr WHERE ${sr.sql} AND sr.status IN ('New','Triaged')`, ...sr.params).n,
     low_stock: one('SELECT COUNT(*) n FROM parts WHERE min_qty IS NOT NULL AND quantity_on_hand <= min_qty').n,
-    open_recalls: one("SELECT COUNT(*) n FROM recalls WHERE status IN ('Open','In Progress')").n,
+    open_recalls: one(`SELECT COUNT(DISTINCT r.id) n FROM recalls r JOIN recall_assets ra ON ra.recall_id = r.id WHERE ${recallAssets.sql} AND r.status IN ('Open','In Progress')`, ...recallAssets.params).n,
     recall_assets_open: one(`SELECT COUNT(*) n FROM recall_assets ra JOIN recalls r ON r.id = ra.recall_id WHERE ${recallAssets.sql} AND ra.status = 'Affected' AND r.status IN ('Open','In Progress')`, ...recallAssets.params).n,
-    contracts_expiring: one("SELECT COUNT(*) n FROM contracts WHERE end_date BETWEEN ? AND date(?, '+90 days')", t, t).n,
+    contracts_expiring: one(`SELECT COUNT(DISTINCT c.id) n FROM contracts c JOIN assets a ON a.contract_id = c.id WHERE ${a.sql} AND c.end_date BETWEEN ? AND date(?, '+90 days')`, ...a.params, t, t).n,
     cal_due: one(`SELECT COUNT(*) n FROM assets a WHERE ${a.sql} AND a.is_test_equipment = 1 AND a.cal_due_date <= date(?, '+30 days')`, ...a.params, t).n,
     certs_expiring: one(`SELECT COUNT(*) n FROM certifications c WHERE ${cert.sql} AND c.expires_date <= date(?, '+60 days')`, ...cert.params, t).n,
     awaiting_signoff: one(`SELECT COUNT(*) n FROM work_orders w WHERE ${w.sql} AND w.status = 'Completed' AND w.supervisor_signature IS NULL`, ...w.params).n,
@@ -434,7 +434,7 @@ const REPORTS = {
       const p = [from, to]; let rw = '';
       if (q.result) { rw = 'AND t.result = ?'; p.push(q.result); }
       const scoped = entityScope(user, 'test_runs', 't');
-      if (scoped.sql !== '1 = 1') { rw += 'AND ' + scoped.sql; p.push(...scoped.params); }
+      if (scoped.sql !== '1 = 1') { rw += ' AND ' + scoped.sql; p.push(...scoped.params); }
       const rows = db.prepare(`SELECT t.run_number, substr(t.completed_at,1,10) completed, t.result, a.asset_tag, m.manufacturer, m.model,
           pr.code || ' ' || pr.name procedure, t.procedure_version, u.full_name technician, w.wo_number,
           (SELECT COUNT(*) FROM test_results x WHERE x.run_id = t.id AND x.result = 'Fail') failed_steps, t.test_equipment
@@ -447,18 +447,23 @@ const REPORTS = {
   contract_utilization: {
     title: 'Contract Utilization & Cost Comparison', filters: [],
     run(db, q, user) {
-      const scoped = dataScope.scopeSql(user, entities.assets);
-      const cte = scoped
-        ? `WITH scoped_assets AS (SELECT * FROM assets WHERE ${scoped.sql})`
-        : 'WITH scoped_assets AS (SELECT * FROM assets)';
-      const rows = db.prepare(`${cte}
+      const scopedAssets = dataScope.scopeSql(user, entities.assets);
+      const scopedWorkOrders = dataScope.scopeSql(user, entities.work_orders);
+      const assetCte = scopedAssets
+        ? `scoped_assets AS (SELECT * FROM assets WHERE ${scopedAssets.sql})`
+        : 'scoped_assets AS (SELECT * FROM assets)';
+      const workOrderCte = scopedWorkOrders
+        ? `scoped_work_orders AS (SELECT * FROM work_orders WHERE ${scopedWorkOrders.sql})`
+        : 'scoped_work_orders AS (SELECT * FROM work_orders)';
+      const rows = db.prepare(`WITH ${assetCte}, ${workOrderCte}
         SELECT c.name, c.contract_number, v.name vendor, c.contract_type, c.start_date, c.end_date, c.annual_cost,
           (SELECT COUNT(*) FROM scoped_assets a WHERE a.contract_id = c.id) assets,
-          (SELECT COUNT(*) FROM work_orders w JOIN scoped_assets a ON a.id = w.asset_id WHERE a.contract_id = c.id AND w.completed_at >= date('now','-365 days')) wos_12m,
-          (SELECT COALESCE(SUM(COALESCE(w.labor_cost,0)+COALESCE(w.parts_cost,0)),0) FROM work_orders w JOIN scoped_assets a ON a.id = w.asset_id WHERE a.contract_id = c.id AND w.completed_at >= date('now','-365 days')) inhouse_cost_12m,
-          (SELECT COALESCE(SUM(w.external_cost),0) FROM work_orders w JOIN scoped_assets a ON a.id = w.asset_id WHERE a.contract_id = c.id AND w.completed_at >= date('now','-365 days')) vendor_billed_12m
+          (SELECT COUNT(*) FROM scoped_work_orders w JOIN scoped_assets a ON a.id = w.asset_id WHERE a.contract_id = c.id AND w.completed_at >= date('now','-365 days')) wos_12m,
+          (SELECT COALESCE(SUM(COALESCE(w.labor_cost,0)+COALESCE(w.parts_cost,0)),0) FROM scoped_work_orders w JOIN scoped_assets a ON a.id = w.asset_id WHERE a.contract_id = c.id AND w.completed_at >= date('now','-365 days')) inhouse_cost_12m,
+          (SELECT COALESCE(SUM(w.external_cost),0) FROM scoped_work_orders w JOIN scoped_assets a ON a.id = w.asset_id WHERE a.contract_id = c.id AND w.completed_at >= date('now','-365 days')) vendor_billed_12m
         FROM contracts c LEFT JOIN vendors v ON v.id = c.vendor_id
-        WHERE EXISTS (SELECT 1 FROM scoped_assets a WHERE a.contract_id = c.id) ORDER BY c.end_date`).all(...(scoped ? scoped.params : []));
+        WHERE EXISTS (SELECT 1 FROM scoped_assets a WHERE a.contract_id = c.id) ORDER BY c.end_date`).all(
+          ...(scopedAssets ? scopedAssets.params : []), ...(scopedWorkOrders ? scopedWorkOrders.params : []));
       return { columns: cols('name:Contract,contract_number:#,vendor:Vendor,contract_type:Type,start_date:Start:date,end_date:End:date,annual_cost:Annual Cost:money,assets:Assets:int,wos_12m:WOs 12mo:int,inhouse_cost_12m:In-house Cost 12mo:money,vendor_billed_12m:Extra Vendor Billing 12mo:money'), rows };
     },
   },
