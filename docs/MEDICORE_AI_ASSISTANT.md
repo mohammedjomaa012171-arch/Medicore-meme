@@ -1,0 +1,48 @@
+# MediCore CMMS AI — Optional AI Engineering Assistant
+
+The assistant is an optional external AI integration for qualified biomedical engineering staff. It supplements the deterministic engineering review; it does not replace it.
+
+## Configuration on Windows
+
+The assistant is disabled by default. Configure an API key on the Windows machine that runs MediCore:
+
+```powershell
+$env:MEDICORE_AI_API_KEY = "YOUR_PROVIDER_API_KEY"
+$env:MEDICORE_AI_MODEL = "gpt-4.1-mini"
+npm start
+```
+
+For a Windows service, set these variables in the service account's environment and restart the service. Do not put API keys in `config/libre.config.json`, source files, browser code, screenshots, GitHub commits or the application database. The server also recognizes `OPENAI_API_KEY` for environments that already use that standard variable. `MEDICORE_AI_MODEL` is optional; the default is `gpt-4.1-mini`.
+
+The integration uses the OpenAI Chat Completions HTTPS API and Node.js built-in HTTPS support. No additional npm package is required. Provider usage may incur charges under the API account; it is not represented as a free or offline AI model. MediCore continues to work without a configured provider.
+
+## What leaves the hospital server
+
+When a biomedical staff member explicitly submits a question, MediCore sends:
+- Equipment category, manufacturer, model, general description, criticality and registered service status.
+- Engineering review priority, evidence codes/findings and advisory recommendations.
+- Relevant preventive-maintenance, recall, inspection, calibration and cybersecurity evidence.
+- The staff member's engineering question.
+
+The integration intentionally omits asset tags, serial numbers, facility and department names, user identity, work-order identifiers, patient records and patient-identifiable information. Staff must not enter patient names, medical record numbers, clinical notes or other patient-identifiable information in the question.
+
+Review the organization's privacy, security and procurement requirements before enabling any external AI provider. The administrator is responsible for API credentials, provider billing, network access and approval to transmit this limited equipment context.
+
+## Safety boundaries
+
+- AI output is advisory and must be verified by qualified biomedical engineering staff.
+- It cannot diagnose patients, certify equipment safety, declare regulatory compliance or authorize return to clinical service.
+- It cannot change asset status, create or close work orders, change stock, or modify maintenance schedules.
+- The deterministic engineering review remains the traceable source of recorded rule evidence.
+- Each request is limited to 1,500 question characters, 10 requests per user per 15 minutes, a 30-second provider timeout and a 1 MiB provider response.
+- Only administrator, supervisor and technician roles can access the assistant.
+- Provider credentials remain server-side and are never returned by the status endpoint.
+
+## API
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/medicore/ai/status` | Returns whether the optional provider is configured and the selected model. |
+| POST | `/api/medicore/ai/ask` | Body: `{ "asset_id": 123, "question": "..." }`; returns advisory text, evidence codes and a mandatory disclaimer. |
+
+All requests use the existing authenticated session and CSRF protection.
