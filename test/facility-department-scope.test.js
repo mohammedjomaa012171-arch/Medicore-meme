@@ -143,6 +143,19 @@ test('facility-wide access is limited to the home facility unless explicitly gra
   );
 });
 
+test('facility notifications are routed only to local managers and explicit global administrators', async t => {
+  const f = fixture();
+  t.after(() => { f.db.close(); fs.rmSync(f.dir, { recursive: true, force: true }); });
+  const supervisorB = f.insert(
+    'INSERT INTO users (username, full_name, role, email, facility_id, active) VALUES (?, ?, ?, ?, ?, 1)',
+    'supervisor-b', 'Supervisor B', 'supervisor', 'supervisor-b@example.test', f.facilityB,
+  );
+  const recipients = logic.managersForFacility(f.db, f.facilityB).sort((a, b) => a - b);
+  assert.deepEqual(recipients, [f.globalAdminId, supervisorB].sort((a, b) => a - b));
+  assert.equal(recipients.includes(f.localAdminId), false);
+  assert.equal(recipients.includes(f.supervisorId), false);
+});
+
 test('scope helpers fail closed for users without a home facility', async t => {
   const f = fixture();
   t.after(() => { f.db.close(); fs.rmSync(f.dir, { recursive: true, force: true }); });
