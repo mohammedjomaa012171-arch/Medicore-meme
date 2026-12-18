@@ -180,6 +180,57 @@ test('AI assistant uses the external provider only after explicit per-request co
   }
 });
 
+test('external AI receives approved excerpts without internal source URLs or identifiers', async () => {
+  const previousMedicoreKey = process.env.MEDICORE_AI_API_KEY;
+  const previousOpenAiKey = process.env.OPENAI_API_KEY;
+  const originalRetrieve = knowledge.retrieve;
+  process.env.MEDICORE_AI_API_KEY = 'test-key-not-used';
+  delete process.env.OPENAI_API_KEY;
+  knowledge.retrieve = () => ({
+    results: [{
+      domain_id: 'KD-03',
+      source_title: 'Approved ventilator service manual',
+      publisher: 'Example OEM',
+      source_revision: 'Rev 3',
+      source_url: 'https://internal.example.test/private/manual.pdf',
+      document_ref: 'INTERNAL-DOC-SECRET-991',
+      page_ref: 'Page 12',
+      section_ref: 'Section 4.2',
+      content_sha256: 'private-integrity-hash',
+      excerpt: 'Inspect the device according to the approved service procedure.',
+    }],
+    citations: [{ title: 'Approved ventilator service manual', url: 'https://internal.example.test/private/manual.pdf' }],
+    search_mode: 'approved-chunk lexical retrieval',
+  });
+  const ctx = {
+    user: { id: 9011002, username: 'external-minimization-test', role: 'technician', facility_id: 1, facility_scope_all: 0 },
+    db: { prepare() { return { run() {} }; } },
+  };
+  const item = { asset_id: 97, manufacturer: 'Example Medical', model: 'Ventilator X',
+    device_category: 'Ventilator', evidence: [], recommendations: [] };
+  try {
+    let sentContext;
+    const result = await ai.ask(ctx, {
+      asset_id: 97, question: 'What should I inspect on the ventilator?', external_ai_consent: true,
+    }, { list: () => ({ items: [item] }) }, async (_question, context) => {
+      sentContext = context;
+      return { answer: 'Follow the approved excerpt.', model: 'test-model' };
+    });
+    assert.equal(result.mode, 'external');
+    assert.equal(sentContext.knowledge_evidence[0].excerpt, 'Inspect the device according to the approved service procedure.');
+    assert.equal('source_url' in sentContext.knowledge_evidence[0], false);
+    assert.equal('document_ref' in sentContext.knowledge_evidence[0], false);
+    assert.equal('content_sha256' in sentContext.knowledge_evidence[0], false);
+    assert.equal('publisher' in sentContext.knowledge_evidence[0], false);
+  } finally {
+    knowledge.retrieve = originalRetrieve;
+    if (previousMedicoreKey === undefined) delete process.env.MEDICORE_AI_API_KEY;
+    else process.env.MEDICORE_AI_API_KEY = previousMedicoreKey;
+    if (previousOpenAiKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = previousOpenAiKey;
+  }
+});
+
 test('AI assistant blocks external sharing when retrieved knowledge contains patient identifiers', async () => {
   const previousMedicoreKey = process.env.MEDICORE_AI_API_KEY;
   const previousOpenAiKey = process.env.OPENAI_API_KEY;
