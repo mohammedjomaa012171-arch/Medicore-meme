@@ -44,7 +44,8 @@ function get(ctx, id) {
   const items = ctx.db.prepare(`SELECT i.*, a.asset_tag, a.description, a.serial_number, a.status AS asset_status,
       m.manufacturer, m.model
     FROM biomedical_round_items i JOIN assets a ON a.id=i.asset_id
-    LEFT JOIN models m ON m.id=a.model_id WHERE i.round_id=? ORDER BY a.asset_tag, a.id`).all(id);
+    LEFT JOIN models m ON m.id=a.model_id WHERE i.round_id=? ORDER BY a.asset_tag, a.id`).all(id)
+    .filter(item => dataScope.canAccessAsset(ctx, item.asset_id));
   return { round, items };
 }
 function start(ctx, body) {
@@ -56,7 +57,7 @@ function start(ctx, body) {
   if (!dataScope.canAccessFacility(ctx, facilityId) || !dataScope.canAccessDepartment(ctx, departmentId)) throw new HttpError(404, 'Department is outside your assigned scope.');
   const existing = ctx.db.prepare("SELECT id FROM biomedical_rounds WHERE department_id=? AND round_date=? AND status='In Progress'").get(departmentId, body.round_date || new Date().toISOString().slice(0,10));
   if (existing) return { id: existing.id, resumed: true };
-  const assets = ctx.db.prepare(`SELECT id FROM assets WHERE department_id=? AND status NOT IN ('Retired','Disposed') ORDER BY asset_tag, id`).all(departmentId);
+  const assets = ctx.db.prepare(`SELECT id FROM assets WHERE facility_id=? AND department_id=? AND status NOT IN ('Retired','Disposed') ORDER BY asset_tag, id`).all(facilityId, departmentId).filter(asset => dataScope.canAccessAsset(ctx, asset.id));
   if (!assets.length) throw new HttpError(400, 'No active equipment found in this department');
   const date = body.round_date || new Date().toISOString().slice(0,10);
   const id = Number(ctx.db.prepare(`INSERT INTO biomedical_rounds
@@ -73,7 +74,7 @@ function updateItem(ctx, roundId, itemId, body) {
   assertRoundScope(ctx, round);
   if (round.status !== 'In Progress') throw new HttpError(409, 'This round is already completed');
   const item = ctx.db.prepare('SELECT * FROM biomedical_round_items WHERE id=? AND round_id=?').get(itemId, roundId);
-  if (!item) throw new HttpError(404, 'Round item not found');
+  if (!item || !dataScope.canAccessAsset(ctx, item.asset_id)) throw new HttpError(404, 'Round item not found');
   if (!STATUSES.includes(body.status)) throw new HttpError(400, 'Choose a valid inspection result');
   const findings = String(body.findings || '').trim().slice(0,4000);
   if (body.status !== 'Operational' && !findings) throw new HttpError(400, 'Describe the finding for non-operational results');
