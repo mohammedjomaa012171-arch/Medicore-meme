@@ -57,9 +57,11 @@ function scheduleFilter(q = {}) {
 }
 
 // Average PM labor hours per model from completed PM history.
-function hoursByModel(db) {
+function hoursByModel(db, q = {}) {
+  const scoped = q.department_id != null && q.department_id !== '';
+  const where = `WHERE w.pm_schedule_id IS NOT NULL AND w.status IN ('Completed','Closed') AND w.labor_hours > 0${scoped ? ' AND a.department_id = ?' : ''}`;
   const rows = db.prepare(`SELECT a.model_id, AVG(w.labor_hours) h FROM work_orders w JOIN assets a ON a.id = w.asset_id
-    WHERE w.pm_schedule_id IS NOT NULL AND w.status IN ('Completed','Closed') AND w.labor_hours > 0 GROUP BY a.model_id`).all();
+    ${where} GROUP BY a.model_id`).all(...(scoped ? [Number(q.department_id)] : []));
   return new Map(rows.map(r => [r.model_id, r.h]));
 }
 
@@ -95,7 +97,7 @@ function forecast(ctx, q = {}) {
   q = scopedPlannerQuery(ctx, q);
   const db = ctx.db;
   const { list, startDate, endDate } = horizon(q);
-  const hrs = hoursByModel(db);
+  const hrs = hoursByModel(db, q);
   const months = new Map(list.map(m => [m, { month: m, count: 0, hours: 0, life_support: 0, by_category: {} }]));
   const overdue = { count: 0, hours: 0 };
   const t = today();
