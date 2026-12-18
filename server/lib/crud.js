@@ -363,6 +363,16 @@ function validate(ctx, e, merged) {
   if (e.name === 'users' && Number(merged.facility_scope_all) === 1 && merged.role !== 'admin') {
     throw new HttpError(400, 'Global facility access can only be granted to an administrator.');
   }
+  if (e.name === 'users' && ctx.user && !ctx.internal) {
+    const old = merged.id ? getRaw(ctx.db, 'users', merged.id) : null;
+    const wasGlobal = old && old.role === 'admin' && Number(old.facility_scope_all) === 1 && old.active;
+    const remainsGlobal = merged.role === 'admin' && Number(merged.facility_scope_all) === 1 && Number(merged.active) !== 0;
+    if (wasGlobal && !remainsGlobal) {
+      const other = ctx.db.prepare("SELECT COUNT(*) n FROM users WHERE role='admin' AND facility_scope_all=1 AND active=1 AND id<>?")
+        .get(old.id).n;
+      if (!other) throw new HttpError(409, 'At least one active global administrator must remain.');
+    }
+  }
   if (e.name === 'users' && Number(merged.facility_scope_all) === 1
       && !ctx.internal && !dataScope.globalFacilityAdmin(ctx.user)) {
     throw new HttpError(403, 'Only an existing global administrator can grant global facility access.');
