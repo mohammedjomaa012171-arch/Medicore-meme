@@ -9,6 +9,7 @@ This roadmap tracks delivery of MediCore on the existing Libre CMMS foundation. 
 - **Linux deployment artifacts:** the consolidated Windows branch removed the Linux/Docker launch and deployment files from the default branch. The supported deployment documented for this release is Windows.
 - **MediCore AI:** deterministic engineering review and the built-in offline rules-and-evidence assistant are merged into `main` via PR #32. Offline guidance needs no API key or internet connection and sends no equipment data outside the server. Optional external generative AI still requires a server-side key and explicit per-request consent. The offline mode is rules-based, not a local generative language model; free-text inspection findings are excluded from external context and common obvious identifiers in prompts are rejected.
 - **Arabic / English and mobile:** bilingual labels, RTL rules and responsive/PWA behavior exist, but translation coverage and role-based phone workflows still require end-to-end acceptance testing.
+- **Multi-provider AI feature branch:** adds Ollama, Gemini and OpenAI behind a server-side provider manager, bilingual assistant/settings screens, local knowledge retrieval, and a consent-gated system-design draft. It preserves the built-in offline rules fallback. Automated tests pass locally; live Gemini/OpenAI credentials, physical Windows/Ollama validation and hosted CI remain pending.
 
 ## Remaining release and pilot gates
 

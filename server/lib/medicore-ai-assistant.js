@@ -2,33 +2,80 @@
 // Sends only equipment-maintenance context; never sends patient records.
 'use strict';
 
-const https = require('node:https');
 const crud = require('./crud');
 const { HttpError } = crud;
+const localAiClient = require('./local-ai-client');
+const knowledgeRetrieval = require('./knowledge-retrieval');
+const { ProviderManager, normalizeProvider, PROVIDERS } = require('../ai/provider-manager');
 
 const STAFF = ['admin', 'supervisor', 'technician'];
 const buckets = new Map();
 const MAX_QUESTION = 1500;
-const MAX_RESPONSE = 1024 * 1024;
+const MAX_DESIGN_BRIEF = 5000;
+const MAX_HISTORY_ASSISTANT_MESSAGE = 4000;
+const MAX_HISTORY_CHARS = 22000;
+const providerManager = new ProviderManager();
+const DESIGN_CONTEXT = {
+  product: 'MediCore MEME, a hospital biomedical equipment CMMS built on the existing Libre CMMS application.',
+  current_foundation: 'Existing browser-based JavaScript application with a Node.js server and SQLite database; preserve and extend it rather than replacing it.',
+  constraints: [
+    'Windows is the deployment target; do not introduce Linux deployment requirements.',
+    'Support English and Arabic, including right-to-left layouts.',
+    'Keep features connected to the existing backend and database.',
+    'Enforce authorization and facility/department data isolation on the server.',
+    'Preserve data integrity, audit history, and secure sessions.',
+    'Keep AI advisory-only; a qualified human must review and approve every design and operational action.',
+    'Include responsive mobile and desktop behavior, tests, migration and rollback considerations.',
+  ],
+};
 
-function configured() {
-  return Boolean((process.env.MEDICORE_AI_API_KEY || process.env.OPENAI_API_KEY)
-    && (process.env.MEDICORE_AI_MODEL || 'gpt-4.1-mini'));
-}
+const SYSTEM_PROMPTS = {
+  equipment: [
+    'You are MediCore CMMS AI, an assistant for qualified biomedical engineering and healthcare technology management staff.',
+    'Use only the equipment and maintenance evidence provided. Clearly separate recorded facts from hypotheses.',
+    'Give practical inspection questions, likely engineering checks, and a prioritized next-step checklist.',
+    'Do not diagnose patients, infer patient conditions, certify device safety, declare regulatory compliance, or authorize return to clinical service.',
+    'Never claim a fault is confirmed unless the supplied evidence explicitly confirms it.',
+    'If evidence is missing or conflicting, say so and request qualified human verification.',
+    'Do not create, close, or modify work orders, inventory, asset status, or maintenance schedules.',
+    'Answer in the same language as the user question. Be concise and cite the evidence codes or findings used.',
+    'Do not ask for or process patient-identifiable information.',
+  ].join(' '),
+  localEquipment: [
+    'You are MediCore CMMS AI, running locally on the hospital server for qualified biomedical engineering staff.',
+    'Use only the supplied equipment evidence and authorized knowledge excerpts. Clearly separate recorded facts from hypotheses.',
+    'Cite each manual or knowledge excerpt by its exact source_id. If no relevant excerpt was provided, state that no matching local document was found.',
+    'Do not invent model-specific procedures, limits, or facts. Refer engineers to the manufacturer-approved procedure when evidence is incomplete.',
+    'Do not diagnose patients, certify safety, declare regulatory compliance, authorize clinical return to service, or modify any CMMS record.',
+    'Answer in the same language as the question and explain the evidence behind every recommendation.',
+  ].join(' '),
+  systemDesign: [
+    'You are the MediCore AI system-design lead supporting hospital biomedical engineering teams.',
+    'Produce a practical, explainable design proposal for the existing MediCore MEME CMMS; do not propose replacing it with a new application.',
+    'Treat the supplied product constraints as mandatory. Do not invent implemented features, tests, clinical validation, regulatory compliance, or security assurance.',
+    'Separate known constraints, assumptions, and recommendations. If the brief is ambiguous, state the ambiguity and offer a safe default plus the decision a human owner must make.',
+    'Structure the proposal with: objective and scope; current-system fit; proposed user workflow and UI; backend/API and database changes; authorization and department isolation; audit/privacy/session safeguards; migration/backup/rollback; mobile and Arabic RTL/English considerations; focused automated tests and acceptance criteria; risks, trade-offs, and phased delivery.',
+    'For each recommendation explain why it fits the brief and how it can be verified. Identify dependencies and likely shared-file conflicts before suggesting implementation.',
+    'Do not claim to edit source code, run tests, create branches, or change the database. Do not execute actions or make operational decisions.',
+    'Answer in the same language as the design brief. Do not request or process patient-identifiable information, credentials, secrets, or production data.',
+  ].join(' '),
+};
 
-function status(ctx) {
+async function status(ctx, localService = localAiClient) {
   requireStaff(ctx);
-  const externalConfigured = configured();
+  const manager = localService === localAiClient ? providerManager
+    : new ProviderManager({ localProvider: localService });
+  const result = await manager.status(ctx);
   return {
-    enabled: true,
-    mode: externalConfigured ? 'offline-and-external-optional' : 'offline',
-    provider: externalConfigured ? 'OpenAI API (optional)' : 'MediCore built-in offline rules',
-    model: externalConfigured ? (process.env.MEDICORE_AI_MODEL || 'gpt-4.1-mini') : 'MediCore Offline Rules v1',
-    external_provider_configured: externalConfigured,
+    ...result,
+    external_provider_configured: result.providers.some(provider => provider.external && provider.configured),
     external_consent_required: true,
-    privacy: externalConfigured
-      ? 'Offline guidance is always available. Equipment context and the question leave this server only when the user explicitly selects external AI for that request.'
-      : 'Offline guidance runs on this server. No AI provider is contacted and no equipment context is sent externally.',
+    offline_fallback_available: true,
+    privacy: 'Ollama inference stays on this computer. Built-in rules-based guidance remains available if Ollama is unavailable. Gemini and OpenAI receive information only after explicit per-request consent.',
+    provider_locked: Boolean(process.env.MEDICORE_AI_PROVIDER),
+    model_locked: Boolean(process.env.MEDICORE_AI_MODEL),
+    ai_enabled_locked: /^(0|false|off)$/i.test(String(process.env.MEDICORE_AI_ENABLED || '')),
+    mode: 'local-default',
   };
 }
 
@@ -52,7 +99,34 @@ function validateQuestion(value) {
   const question = String(value || '').trim();
   if (question.length < 8) throw new HttpError(400, 'Enter a specific engineering question (at least 8 characters).');
   if (question.length > MAX_QUESTION) throw new HttpError(400, 'The engineering question is limited to 1500 characters.');
+  rejectPatientIdentifiers(question);
   return question;
+}
+
+function validateDesignBrief(value) {
+  const brief = String(value || '').trim();
+  if (brief.length < 8) throw new HttpError(400, 'Describe the system design objective (at least 8 characters).');
+  if (brief.length > MAX_DESIGN_BRIEF) throw new HttpError(400, 'The system design brief is limited to 5000 characters.');
+  rejectPatientIdentifiers(brief);
+  return brief;
+}
+
+function rejectPatientIdentifiers(...values) {
+  const text = values.map(value => String(value || '')
+    .replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
+    .replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))).join('\n');
+  const patterns = [
+    /\b(?:MRN|medical[\s_-]*record[\s_-]*number|patient[\s_-]*(?:(?:record|chart|account)[\s_-]*)?(?:number|no|id|identifier)|date[\s_-]*of[\s_-]*birth|DOB)\s*[:#=-]?\s*[A-Z0-9][A-Z0-9/-]{2,}\b/i,
+    /\bpatient[\s_-]*name\s*(?:is|:|=)?\s*[\p{L}][\p{L}'-]+(?:\s+[\p{L}][\p{L}'-]+){0,2}|\bpatient\s+(?:is named|named)\s+[\p{L}][\p{L}'-]+(?:\s+[\p{L}][\p{L}'-]+){0,2}/iu,
+    /\b(?:DOB|date[\s_-]*of[\s_-]*birth)\s*[:#=-]?\s*\d{1,4}[/-]\d{1,2}[/-]\d{1,4}\b/i,
+    /(?:اسم\s*(?:المريض|المريضة)\s*[:：]?\s*[\p{L}]+(?:\s+[\p{L}]+){0,2}|(?:رقم\s*(?:الملف\s*الطبي|المريض|السجل\s*الطبي))\s*[:：]?\s*[A-Z0-9][A-Z0-9-]{2,})/iu,
+    /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i,
+    /(?<!\w)(?:\+\d{1,3}[ .-]?)?(?:\(?\d{2,4}\)?[ .-]?)?\d{3}[ .-]?\d{4}(?!\w)/,
+    /\b\d{10,15}\b/,
+  ];
+  if (patterns.some(pattern => pattern.test(text))) {
+    throw new HttpError(400, 'Do not enter patient-identifiable information, contact details, or medical record identifiers.');
+  }
 }
 
 function buildEquipmentContext(item) {
@@ -113,77 +187,27 @@ function buildEquipmentContext(item) {
   };
 }
 
-function askProvider(question, equipmentContext) {
-  const apiKey = process.env.MEDICORE_AI_API_KEY || process.env.OPENAI_API_KEY;
-  const model = process.env.MEDICORE_AI_MODEL || 'gpt-4.1-mini';
-  if (!apiKey) throw new HttpError(503, 'AI assistance is not configured. Ask the system administrator to configure MEDICORE_AI_API_KEY on the Windows server.');
-  const payload = JSON.stringify({
-    model,
-    temperature: 0.2,
-    messages: [
-      {
-        role: 'system',
-        content: [
-          'You are MediCore CMMS AI, an assistant for qualified biomedical engineering and healthcare technology management staff.',
-          'Use only the equipment and maintenance evidence provided. Clearly separate recorded facts from hypotheses.',
-          'Give practical inspection questions, likely engineering checks, and a prioritized next-step checklist.',
-          'Do not diagnose patients, infer patient conditions, certify device safety, declare regulatory compliance, or authorize return to clinical service.',
-          'Never claim a fault is confirmed unless the supplied evidence explicitly confirms it.',
-          'If evidence is missing or conflicting, say so and request qualified human verification.',
-          'Do not create, close, or modify work orders, inventory, asset status, or maintenance schedules.',
-          'Answer in the same language as the user question. Be concise and cite the evidence codes or findings used.',
-          'Do not ask for or process patient-identifiable information.',
-        ].join(' '),
-      },
-      {
-        role: 'user',
-        content: JSON.stringify({ engineering_question: question, equipment_and_maintenance_evidence: equipmentContext }),
-      },
-    ],
-  });
-
-  return new Promise((resolve, reject) => {
-    const req = https.request({
-      hostname: 'api.openai.com',
-      path: '/v1/chat/completions',
-      method: 'POST',
-      headers: {
-        Authorization: 'Bearer ' + apiKey,
-        'Content-Type': 'application/json',
-        'Content-Length': Buffer.byteLength(payload),
-      },
-    }, res => {
-      const chunks = [];
-      let size = 0;
-      res.on('data', chunk => {
-        size += chunk.length;
-        if (size > MAX_RESPONSE) {
-          req.destroy(new HttpError(502, 'AI provider response exceeded the allowed size.'));
-          return;
-        }
-        chunks.push(chunk);
-      });
-      res.on('end', () => {
-        let data;
-        try { data = JSON.parse(Buffer.concat(chunks).toString('utf8')); }
-        catch { reject(new HttpError(502, 'AI provider returned an invalid response.')); return; }
-        if (res.statusCode < 200 || res.statusCode >= 300) {
-          const message = data?.error?.message || 'AI provider request failed.';
-          reject(new HttpError(502, message.slice(0, 400)));
-          return;
-        }
-        const answer = data?.choices?.[0]?.message?.content;
-        if (typeof answer !== 'string' || !answer.trim()) {
-          reject(new HttpError(502, 'AI provider returned an empty answer.'));
-          return;
-        }
-        resolve({ answer: answer.trim(), model: data.model || model });
-      });
-    });
-    req.setTimeout(30000, () => req.destroy(new HttpError(504, 'AI provider timed out. Please retry later.')));
-    req.on('error', error => reject(error instanceof HttpError ? error : new HttpError(502, 'Could not connect to the AI provider.')));
-    req.end(payload);
-  });
+async function askProvider(question, context, mode = 'equipment', providerId = 'openai', ctx) {
+  const isDesign = mode === 'system-design';
+  const messages = [
+    { role: 'system', content: isDesign ? SYSTEM_PROMPTS.systemDesign : SYSTEM_PROMPTS.equipment },
+    {
+      role: 'user',
+      content: JSON.stringify(isDesign
+        ? { system_design_brief: question, product_constraints: context }
+        : {
+          engineering_question: question,
+          equipment_and_maintenance_evidence: context,
+          conversation_history: context.conversation_history || [],
+        }),
+    },
+  ];
+  try { return await providerManager.get(providerId, ctx).chat(messages); }
+  catch (error) {
+    if (/timed out/i.test(error.message)) throw new HttpError(504, 'AI provider timed out. Please retry later.');
+    if (error.status === 400) throw new HttpError(400, error.message);
+    throw new HttpError(502, error.message || 'Could not connect to the AI provider.');
+  }
 }
 
 function offlineAnswer(question, context) {
@@ -290,57 +314,198 @@ function offlineAnswer(question, context) {
   ].filter(x => x !== null).join('\n');
 }
 
-async function ask(ctx, body = {}, reviewModule, provider = askProvider) {
-  requireStaff(ctx);
-  const question = validateQuestion(body.question);
-  const assetId = Number(body.asset_id);
-  if (!Number.isSafeInteger(assetId) || assetId <= 0) throw new HttpError(400, 'Select a valid equipment asset.');
-
-  const review = reviewModule.list(ctx, {}).items.find(x => Number(x.asset_id) === assetId);
-  if (!review) throw new HttpError(404, 'Equipment not found in the engineering review.');
-  const context = buildEquipmentContext(review);
-
+function consumeRateLimit(user) {
   const now = Date.now();
-  for (const [bucketKey, bucketValue] of buckets) {
-    if (now >= bucketValue.reset) buckets.delete(bucketKey);
-  }
-  const key = String(ctx.user.id || ctx.user.username);
+  const key = String(user.id || user.username);
   const bucket = buckets.get(key) || { count: 0, reset: now + 15 * 60 * 1000 };
   if (now >= bucket.reset) { bucket.count = 0; bucket.reset = now + 15 * 60 * 1000; }
   bucket.count += 1;
   buckets.set(key, bucket);
   if (bucket.count > 10) throw new HttpError(429, 'AI assistance limit reached. Try again in 15 minutes.');
+}
 
-  // External inference is used only when a provider key exists AND the user
-  // explicitly opts in for this single request. Otherwise stay on this server.
-  // A checkbox is not enough if the prompt itself visibly contains common
-  // patient identifiers. Reject these before any external request is made.
-  if (body.external_ai_consent === true && configured() && questionHasPatientIdentifiers(question)) {
-    throw new HttpError(400, 'Remove patient names, medical record numbers, contact details or other patient identifiers before using external AI.');
+function requireExternalConsent(body, providerId) {
+  if (body.external_ai_consent !== true) {
+    throw new HttpError(400, 'Explicit consent is required before sharing information with the external AI provider.');
   }
-  const useExternalProvider = body.external_ai_consent === true && configured();
-  const result = useExternalProvider
-    ? await provider(question, context)
-    : { answer: offlineAnswer(question, context), model: 'MediCore Offline Rules v1' };
+  if (!providerManager.configured(providerId)) {
+    throw new HttpError(503, `${PROVIDERS[providerId].label} is not configured on the MediCore server.`);
+  }
+}
 
+async function localChat(localService, messages) {
+  try { return await localService.chat(messages); }
+  catch (error) {
+    const status = /timed out/i.test(error.message) ? 504 : 503;
+    throw new HttpError(status, `Local AI is unavailable: ${String(error.message || 'provider request failed').slice(0, 250)}`);
+  }
+}
+
+function requestHistory(value) {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > 10 || value.some(turn =>
+    !turn || !['user', 'assistant'].includes(turn.role) || typeof turn.content !== 'string'
+      || turn.content.length < 1
+      || turn.content.length > (turn.role === 'user' ? MAX_QUESTION : MAX_HISTORY_ASSISTANT_MESSAGE))
+    || value.reduce((total, turn) => total + (typeof turn?.content === 'string' ? turn.content.length : 0), 0) > MAX_HISTORY_CHARS) {
+    throw new HttpError(400, 'Conversation history is too large or contains an unsupported message.');
+  }
+  return value.map(({ role, content }) => ({ role, content }));
+}
+
+async function ask(ctx, body = {}, reviewModule, provider = askProvider, localService = localAiClient, retrieve = knowledgeRetrieval.retrieve) {
+  requireStaff(ctx);
+  const question = validateQuestion(body.question);
+  const assetId = Number(body.asset_id);
+  if (!Number.isSafeInteger(assetId) || assetId <= 0) throw new HttpError(400, 'Select a valid equipment asset.');
+  const providerId = body.provider ? normalizeProvider(body.provider) : providerManager.activeProvider(ctx);
+  if (!providerManager.isEnabled(ctx)) throw new HttpError(503, 'MediCore AI is disabled by the administrator.');
+  if (PROVIDERS[providerId].external) requireExternalConsent(body, providerId);
+  const history = requestHistory(body.history);
+  if (history.length) rejectPatientIdentifiers(...history.map(turn => turn.content));
+  const review = reviewModule.list(ctx, {}).items.find(x => Number(x.asset_id) === assetId);
+  if (!review) throw new HttpError(404, 'Equipment not found in the engineering review.');
+  const context = buildEquipmentContext(review);
+  let result;
+  let sources = [];
+  consumeRateLimit(ctx.user);
+  if (providerId === 'ollama') {
+    const asset = crud.get(ctx, 'assets', assetId);
+    sources = retrieve(ctx, question, { assetId, modelId: asset.model_id });
+    try {
+      result = await localChat(localService, [
+        { role: 'system', content: SYSTEM_PROMPTS.localEquipment },
+        ...history,
+        {
+          role: 'user',
+          content: JSON.stringify({
+            engineering_question: question,
+            equipment_and_maintenance_evidence: context,
+            authorized_knowledge_excerpts: sources.map(({ source_id, title, type, revision, excerpt }) => ({
+              source_id, title, type, revision, excerpt,
+            })),
+          }),
+        },
+      ]);
+    } catch (error) {
+      if (![503, 504].includes(error.status)) throw error;
+      sources = [];
+      result = {
+        answer: offlineAnswer(question, context),
+        model: 'MediCore Offline Rules v1',
+        provider: 'offline-rules',
+        mode: 'offline',
+      };
+    }
+  } else {
+    result = await provider(question, { ...context, conversation_history: history }, 'equipment', providerId, ctx);
+  }
   crud.audit(ctx, 'ai-assist', 'assets', assetId,
     'AI engineering guidance requested for asset ' + assetId,
     {
       model: result.model,
-      mode: useExternalProvider ? 'external' : 'offline',
+      provider: result.provider || providerId,
+      mode: result.mode || (PROVIDERS[providerId].external ? 'external' : 'local'),
       evidence_codes: context.engineering_review.evidence.map(x => x.code),
+      source_document_ids: sources.map(x => x.document_id),
     });
   return {
     ...result,
-    mode: useExternalProvider ? 'external' : 'offline',
-    external_data_shared: useExternalProvider,
+    mode: result.mode || (PROVIDERS[providerId].external ? 'external' : 'local'),
+    external_data_shared: PROVIDERS[providerId].external,
     asset_id: assetId,
     evidence_codes: context.engineering_review.evidence.map(x => x.code),
+    sources,
+    provider: result.provider || providerId,
     advisory_only: true,
-    disclaimer: useExternalProvider
-      ? 'AI-generated engineering support must be verified by qualified biomedical engineering staff. It is not a safety certification or authorization to return equipment to clinical use.'
-      : 'Offline rules-based guidance summarizes recorded evidence and safe general checks. It is not a generative language model, safety certification, diagnosis or authorization to return equipment to clinical use.',
+    disclaimer: result.mode === 'offline'
+      ? 'Offline rules-based guidance summarizes recorded evidence and safe general checks. It is not a generative language model, safety certification, diagnosis or authorization to return equipment to clinical use.'
+      : 'AI-generated engineering support must be verified by qualified biomedical engineering staff. It is not a safety certification or authorization to return equipment to clinical use.',
   };
 }
 
-module.exports = { status, ask, validateQuestion, questionHasPatientIdentifiers, buildEquipmentContext };
+async function design(ctx, body = {}, provider = askProvider, localService = localAiClient) {
+  requireStaff(ctx);
+  const brief = validateDesignBrief(body.brief);
+  const providerId = body.provider ? normalizeProvider(body.provider) : providerManager.activeProvider(ctx);
+  if (!providerManager.isEnabled(ctx)) throw new HttpError(503, 'MediCore AI is disabled by the administrator.');
+  if (PROVIDERS[providerId].external) requireExternalConsent(body, providerId);
+  let result;
+  if (PROVIDERS[providerId].external) {
+    consumeRateLimit(ctx.user);
+    result = await provider(brief, DESIGN_CONTEXT, 'system-design', providerId, ctx);
+  } else {
+    consumeRateLimit(ctx.user);
+    result = await localChat(localService, [
+      { role: 'system', content: SYSTEM_PROMPTS.systemDesign },
+      { role: 'user', content: JSON.stringify({ system_design_brief: brief, product_constraints: DESIGN_CONTEXT }) },
+    ]);
+  }
+  crud.audit(ctx, 'ai-design-assist', 'medicore_system_design', null,
+    'AI system design proposal requested',
+    { model: result.model, provider: providerId, mode: 'system-design' });
+  return {
+    ...result,
+    mode: 'system-design',
+    provider: result.provider || providerId,
+    advisory_only: true,
+    disclaimer: 'This is an AI-generated draft design, not an approved change. A human system owner must review its assumptions, security, clinical-engineering fit, implementation plan, and test evidence before any work begins.',
+  };
+}
+
+function updateSettings(ctx, body = {}) {
+  if (!ctx.user || ctx.user.role !== 'admin') throw new HttpError(403, 'Administrator role required.');
+  const providerId = normalizeProvider(body.provider || providerManager.activeProvider(ctx));
+  if (process.env.MEDICORE_AI_PROVIDER && providerId !== normalizeProvider(process.env.MEDICORE_AI_PROVIDER)) {
+    throw new HttpError(409, 'The AI provider is managed by MEDICORE_AI_PROVIDER on the Windows server.');
+  }
+  if (typeof body.enabled !== 'boolean') throw new HttpError(400, 'AI enabled must be true or false.');
+  if (/^(0|false|off)$/i.test(String(process.env.MEDICORE_AI_ENABLED || '')) && body.enabled) {
+    throw new HttpError(409, 'AI is disabled by MEDICORE_AI_ENABLED on the Windows server.');
+  }
+  let model;
+  if (body.model !== undefined) {
+    if (providerId === 'ollama' || process.env.MEDICORE_AI_MODEL) {
+      throw new HttpError(409, 'This model is managed by the Windows server environment.');
+    }
+    model = String(body.model).trim();
+    if (!/^[A-Za-z0-9._:-]{1,120}$/.test(model)) throw new HttpError(400, 'Model names may contain only letters, numbers, dots, underscores, colons, and hyphens.');
+  }
+  if (!process.env.MEDICORE_AI_PROVIDER) {
+    ctx.db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+      .run('medicore_ai_provider', providerId);
+  }
+  ctx.db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+    .run('medicore_ai_enabled', body.enabled ? '1' : '0');
+  if (model) {
+    ctx.db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+      .run(`medicore_ai_model_${providerId}`, model);
+  }
+  crud.audit(ctx, 'medicore-ai-settings', 'settings', null, 'MediCore AI provider settings changed', {
+    provider: providerId,
+    enabled: body.enabled,
+  });
+  return { ok: true, active_provider: providerId, ai_enabled: body.enabled };
+}
+
+async function testConnection(ctx, body = {}) {
+  if (!ctx.user || ctx.user.role !== 'admin') throw new HttpError(403, 'Administrator role required.');
+  const providerId = normalizeProvider(body.provider);
+  try { return await providerManager.test(providerId, ctx); }
+  catch (error) {
+    return {
+      id: providerId,
+      provider: PROVIDERS[providerId].label,
+      model: providerManager.model(providerId, ctx),
+      configured: providerManager.configured(providerId),
+      available: false,
+      error: /timed out/i.test(error.message) ? 'Connection timed out.' : 'Unable to connect to the configured AI provider.',
+    };
+  }
+}
+
+module.exports = {
+  status, ask, design, validateQuestion, validateDesignBrief, buildEquipmentContext,
+  updateSettings, testConnection, requestHistory, rejectPatientIdentifiers, questionHasPatientIdentifiers,
+  offlineAnswer, DESIGN_CONTEXT, SYSTEM_PROMPTS,
+};

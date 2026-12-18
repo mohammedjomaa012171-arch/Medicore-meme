@@ -14,6 +14,7 @@ const pmPlanner = require('../server/lib/pm-planner');
 const logic = require('../server/lib/logic');
 const engineeringReview = require('../server/lib/medicore-engineering-review');
 const medicoreAlerts = require('../server/lib/medicore-alerts');
+const knowledgeRetrieval = require('../server/lib/knowledge-retrieval');
 
 function fixture() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'medicore-scope-'));
@@ -196,6 +197,38 @@ test('technicians are limited to explicit multi-department memberships', async t
     new Set([f.assetA1, f.assetA2]),
   );
   assert.throws(() => crud.get(supervisor, 'assets', f.assetB1), { status: 404 });
+});
+
+test('local RAG retrieves only authorized equipment documents', t => {
+  const f = fixture();
+  t.after(() => { f.db.close(); fs.rmSync(f.dir, { recursive: true, force: true }); });
+  const supervisor = f.context(f.supervisorId, 'supervisor-a', 'supervisor', f.facilityA);
+  const ownManual = crud.create(supervisor, 'documents', {
+    title: 'Patient monitor service manual',
+    doc_type: 'Service Manual',
+    asset_id: f.assetA1,
+    body: 'Battery replacement and alarm verification procedure for the assigned patient monitor.',
+  });
+  crud.create(supervisor, 'documents', {
+    title: 'Other department ventilator manual',
+    doc_type: 'Service Manual',
+    asset_id: f.assetA2,
+    body: 'Battery replacement and alarm verification procedure for a different department.',
+  });
+  crud.create(f.context(f.globalAdminId, 'admin-global', 'admin', f.facilityA, 1), 'documents', {
+    title: 'Other hospital defibrillator manual',
+    doc_type: 'Service Manual',
+    asset_id: f.assetB1,
+    body: 'Battery replacement and alarm verification procedure for another hospital.',
+  });
+
+  const technician = f.context(f.technicianId, 'tech-a', 'technician', f.facilityA);
+  const sources = knowledgeRetrieval.retrieve(technician, 'battery replacement alarm verification', {
+    assetId: f.assetA1,
+  });
+  assert.deepEqual(sources.map(source => source.document_id), [ownManual.id]);
+  assert.match(sources[0].excerpt, /Battery replacement/);
+  assert.equal(sources.some(source => /ventilator|defibrillator/i.test(source.title)), false);
 });
 
 test('department membership can grant a technician access to more than one department', async t => {
