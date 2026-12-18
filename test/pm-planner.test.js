@@ -90,7 +90,7 @@ test('PM Planner', async (t) => {
 
     // Moving a month later exceeds the 30-day grace: supervisor + reason required.
     assert.equal((await api('POST', '/api/pm/reschedule', { items, target_month: ym(2), day_mode: 'keep' })).status, 400);
-    const tech = (await api('POST', '/api/e/users', { username: 'tech', full_name: 'Tech One', role: 'technician', email: 'tech@example.org' })).data.row;
+    const tech = (await api('POST', '/api/e/users', { username: 'tech', full_name: 'Tech One', role: 'technician', email: 'tech@example.org', department_id: ed.id, facility_id: fac.id })).data.row;
     await api('POST', `/api/users/${tech.id}/password`, { password: 'TechPass123' });
     const adminCookie = cookie; cookie = '';
     await api('POST', '/api/auth/login', { username: 'tech', password: 'TechPass123' });
