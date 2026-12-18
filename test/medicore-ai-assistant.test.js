@@ -12,6 +12,7 @@ test('MediCore AI question validation rejects empty and oversized prompts', () =
   assert.equal(ai.questionHasPatientIdentifiers('What should I inspect on the patient monitor?'), false);
   assert.equal(ai.questionHasPatientIdentifiers('Please review patient MRN 12345678.'), true);
   assert.equal(ai.questionHasPatientIdentifiers('Contact nurse@example.test about the device.'), true);
+  assert.equal(ai.questionHasPatientIdentifiers('Review device 123456789012.'), true);
 });
 
 test('AI context includes technical evidence and excludes serial numbers and patient data fields', () => {
