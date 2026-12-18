@@ -73,6 +73,26 @@ function fixture() {
   };
 }
 
+test('public service requests reject unknown departments and cross-facility equipment routing', t => {
+  const f = fixture();
+  t.after(() => { f.db.close(); fs.rmSync(f.dir, { recursive: true, force: true }); });
+  const context = { db: f.db, user: null, ip: 'test' };
+  const base = {
+    requester_name: 'Nurse', requester_email: 'nurse@example.test',
+    problem: 'Equipment requires inspection', asset_text: 'A-001',
+  };
+  assert.throws(
+    () => logic.publicSubmit(context, { ...base, department_id: f.departmentB1 }),
+    error => error.status === 400,
+    'public request must not route an asset to a different facility',
+  );
+  assert.throws(
+    () => logic.publicSubmit(context, { ...base, department_id: 999999999 }),
+    error => error.status === 400,
+    'public request must reject a department ID that does not exist',
+  );
+});
+
 test('biomedical alerts do not expose work orders from an unassigned department', async t => {
   const f = fixture();
   t.after(() => { f.db.close(); fs.rmSync(f.dir, { recursive: true, force: true }); });
