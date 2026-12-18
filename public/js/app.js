@@ -37,7 +37,7 @@ const num = v => v == null || v === '' ? '' : Number(v).toLocaleString(undefined
 const dt = v => v ? new Date(v).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '';
 const qs = o => new URLSearchParams(Object.entries(o).filter(([, v]) => v != null && v !== '')).toString();
 
-const S = { meta: null, user: null };
+const S = { meta: null, user: null, isFounder: false };
 
 const UI_LANGUAGE_KEY = 'medicore.ui.language';
 const UI_TEXT = {
@@ -828,6 +828,7 @@ async function logout() {
 // ======================================================================
 async function startApp() {
   S.meta = await api('GET', '/api/meta');
+  S.isFounder = (await api('GET', '/api/medicore/governance/status').catch(() => ({ founder: false }))).founder === true;
   document.title = `MediCore CMMS AI - ${S.meta.org_name}`; 
   const groups = {};
   for (const e of Object.values(S.meta.entities)) if (e.group) (groups[e.group] = groups[e.group] || []).push(e);
@@ -835,6 +836,7 @@ async function startApp() {
   const isMgr = ['admin', 'supervisor'].includes(S.user.role);
   const side = h('nav', { class: 'side', id: 'main-nav', 'aria-label': 'Main navigation' },
     h('div', { class: 'brand' }, h('img', { src: '/medicore-logo-light.svg', alt: 'MediCore CMMS AI — Healthcare Technology Management' })),
+    S.isFounder ? [h('div', { class: 'grp' }, 'Founder Command'), h('a', { href: '#/founder-command' }, 'Founder Command Center')] : null,
     S.user.role !== 'requester' ? h('a', { href: '#/dashboard' }, 'Dashboard') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/my-work' }, 'My Work') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/scan' }, 'Scan / Find Asset') : null,
@@ -961,6 +963,7 @@ async function route() {
   content.replaceChildren(h('div', { class: 'muted' }, 'Loading…'));
   window.scrollTo(0, 0);
   try {
+    if (parts[0] === 'founder-command') return await viewFounderCommandCenter(content);
     if (!parts.length || parts[0] === 'dashboard') return await viewDashboard(content);
     if (parts[0] === 'my-work') return await viewMyWork(content, params);
     if (parts[0] === 'list') return await viewList(content, parts[1], params);
@@ -990,6 +993,110 @@ async function route() {
     content.replaceChildren(h('div', { class: 'card' }, 'Page not found.'));
   } catch (e) {
     if (e.status !== 401 && e.status !== 428) content.replaceChildren(h('div', { class: 'banner bad' }, e.message));
+  }
+}
+
+// Founder Command Center — installation-wide, privacy-minimized overview.
+async function viewFounderCommandCenter(el) {
+  if (!S.isFounder) {
+    el.replaceChildren(h('div', { class: 'banner bad' }, 'Verified Founder authority is required.'));
+    return;
+  }
+  el.replaceChildren(h('div', { class: 'boot' }, 'Loading Founder Command Center…'));
+  try {
+    const data = await api('GET', '/api/medicore/founder/overview');
+    const t = data.totals || {}, q = data.readiness || {};
+    const tile = (value, label, cls = '') => h('div', { class: 'kpi ' + cls },
+      h('div', { class: 'v' }, value == null ? '—' : Number(value).toLocaleString()),
+      h('div', { class: 'l' }, label));
+    const facilityRows = (data.facilities || []).map(f => h('tr', {},
+      h('td', {}, f.name), h('td', {}, f.code || '—'),
+      h('td', { class: 'num' }, Number(f.departments).toLocaleString()),
+      h('td', { class: 'num' }, Number(f.assets).toLocaleString()),
+      h('td', { class: 'num' }, Number(f.operational_assets).toLocaleString()),
+      h('td', { class: 'num' }, Number(f.unavailable_assets).toLocaleString()),
+      h('td', { class: 'num' }, Number(f.open_work_orders).toLocaleString()),
+      h('td', { class: 'num' }, Number(f.incomplete_asset_records).toLocaleString()),
+      h('td', {}, f.last_asset_update ? dt(f.last_asset_update) : 'No asset updates')));
+    const governance = data.governance || {};
+    const exportButton = h('button', { class: 'btn', onclick: () => {
+      const payload = {
+        schema: 'medicore.aggregate-equipment-overview.v1',
+        generated_at: data.generated_at,
+        scope: data.scope,
+        privacy: data.privacy,
+        totals: data.totals,
+        readiness: data.readiness,
+        facilities: data.facilities,
+        sharing: data.sharing,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = h('a', { href: url, download: 'medicore-aggregate-overview-' + today() + '.json' });
+      document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    } }, 'Export aggregate dataset (JSON)');
+    el.replaceChildren(
+      h('div', { class: 'page-head' },
+        h('div', {}, h('h1', {}, 'MediCore Founder Command Center'),
+          h('div', { class: 'muted' }, 'Installation-wide oversight · equipment intelligence · governance · data readiness'),
+          h('div', { class: 'small muted' }, 'Generated ' + dt(data.generated_at))),
+        h('div', { class: 'actions' }, exportButton,
+          h('button', { class: 'btn', onclick: () => viewFounderCommandCenter(el) }, 'Refresh'))),
+      h('div', { class: 'banner info' }, 'Founder-only view across this installation. The figures below are aggregated equipment and maintenance metadata; patient records and personal data are excluded.'),
+      h('div', { class: 'kpis' },
+        tile(t.facilities, 'Connected facilities'),
+        tile(t.departments, 'Departments'),
+        tile(t.assets, 'Registered medical devices'),
+        tile(t.operational_assets, 'Operational assets', 'ok'),
+        tile(t.unavailable_assets, 'Out of service / awaiting parts', t.unavailable_assets ? 'bad' : 'ok'),
+        tile(t.open_work_orders, 'Open work orders'),
+        tile(t.overdue_work_orders, 'Overdue work orders', t.overdue_work_orders ? 'warn' : 'ok'),
+        tile(t.overdue_pm, 'Overdue PM schedules', t.overdue_pm ? 'warn' : 'ok'),
+        tile(t.rounds_30d, 'Biomedical rounds · 30 days')),
+      h('div', { class: 'grid g2' },
+        h('section', { class: 'card' },
+          h('h2', {}, 'National equipment-register readiness'),
+          h('div', { class: 'kpi' }, h('div', { class: 'v' }, q.completeness_percent == null ? '—' : q.completeness_percent + '%'),
+            h('div', { class: 'l' }, 'Required engineering fields completed')),
+          h('p', { class: 'small muted' }, 'Completeness is calculated from model, owning department and criticality fields. It is not a safety rating or a regulatory certification.'),
+          h('ul', {},
+            h('li', {}, Number(q.assets_missing_model || 0).toLocaleString() + ' assets missing model'),
+            h('li', {}, Number(q.assets_missing_department || 0).toLocaleString() + ' assets missing owning department'),
+            h('li', {}, Number(q.assets_missing_criticality || 0).toLocaleString() + ' assets missing criticality'),
+            h('li', {}, Number(q.assets_missing_serial || 0).toLocaleString() + ' assets missing serial number'))),
+        h('section', { class: 'card' },
+          h('h2', {}, 'MediCore AI governance'),
+          h('div', { class: 'fields' },
+            h('div', { class: 'field' }, h('div', { class: 'k' }, 'Operating mode'), h('div', { class: 'v' }, governance.mode || 'Unknown')),
+            h('div', { class: 'field' }, h('div', { class: 'k' }, 'AI status'), h('div', { class: 'v' }, governance.paused ? 'Paused' : governance.ai_enabled ? 'Enabled' : 'Disabled')),
+            h('div', { class: 'field' }, h('div', { class: 'k' }, 'Founder away'), h('div', { class: 'v' }, governance.founder_away ? 'Yes' : 'No')),
+            h('div', { class: 'field' }, h('div', { class: 'k' }, 'Autonomous executor'), h('div', { class: 'v' }, governance.autonomous_execution_available ? 'Available' : 'Not implemented'))),
+          h('p', { class: 'small muted' }, 'AI does not have authority above the Founder. Autonomous execution remains disabled until its worker and safeguards are implemented.'),
+          h('a', { class: 'btn', href: '#/medicore-ai' }, 'Open MediCore AI')),
+      h('section', { class: 'card' },
+        h('div', { class: 'page-head' }, h('div', {}, h('h2', {}, 'Facility network'),
+          h('p', { class: 'small muted' }, 'Cross-facility comparison using aggregated counts only.')),
+          h('span', { class: 'pill' }, (data.facilities || []).length + ' facilities')),
+        h('div', { class: 'table-wrap' }, h('table', {},
+          h('thead', {}, h('tr', {}, ['Facility','Code','Departments','Assets','Operational','Unavailable','Open WOs','Incomplete records','Last asset update'].map(x => h('th', {}, x)))),
+          h('tbody', {}, facilityRows.length ? facilityRows : [h('tr', {}, h('td', { colspan: '9', class: 'muted' }, 'No facilities registered.'))])))),
+      h('div', { class: 'grid g2' },
+        h('section', { class: 'card' },
+          h('h2', {}, 'National / organizational reporting'),
+          h('p', {}, 'Prepare standardized aggregate indicators for biomedical engineering departments, health authorities and partner organizations.'),
+          h('p', { class: 'small muted' }, 'This first release exports an installation-level aggregate JSON snapshot. It does not transmit data to any external organization.'),
+          h('div', { class: 'banner warn' }, 'External sharing is disabled until ownership, data-sharing agreements, minimum dataset, recipient access, approval and retention rules are configured.')),
+        h('section', { class: 'card' },
+          h('h2', {}, 'MediCore AI data preparation'),
+          h('p', {}, 'The next AI workflow will validate incoming hospital records, flag missing or conflicting fields, normalize equipment categories and prepare evidence-linked report drafts.'),
+          h('p', { class: 'small muted' }, 'Current screen uses deterministic database aggregates. It does not claim that a generative AI report has already been produced.'),
+          h('a', { class: 'btn primary', href: '#/medicore-reports' }, 'Open biomedical reports'))),
+      h('p', { class: 'small muted' }, data.privacy || '')
+    );
+  } catch (e) {
+    el.replaceChildren(h('div', { class: 'card' }, h('h1', {}, 'Founder Command Center'),
+      h('div', { class: 'banner bad' }, e.message || 'Unable to load Founder overview.'),
+      h('button', { class: 'btn primary', onclick: () => viewFounderCommandCenter(el) }, 'Retry')));
   }
 }
 
