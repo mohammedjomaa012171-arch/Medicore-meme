@@ -2,7 +2,8 @@
 // Read-only prioritization from existing CMMS evidence. Not a predictive model.
 'use strict';
 
-const { HttpError } = require('./crud');
+const crud = require('./crud');
+const { HttpError } = crud;
 const STAFF = ['admin', 'supervisor', 'technician'];
 const ACTIVE_WO = "status NOT IN ('Completed','Closed','Cancelled')";
 
@@ -249,4 +250,107 @@ function list(ctx, query = {}) {
   };
 }
 
-module.exports = { list, evaluate, positiveId };
+ 
+const DECISIONS = ['Action Planned', 'Deferred', 'Not Applicable', 'Escalated', 'More Information Required'];
+
+function recordDecision(ctx, body = {}) {
+  requireStaff(ctx);
+  const assetId = positiveId(body.asset_id, 'asset');
+  if (!assetId) throw new HttpError(400, 'An asset is required.');
+  const decision = String(body.decision || '');
+  if (!DECISIONS.includes(decision)) throw new HttpError(400, 'Choose a valid engineering decision.');
+  const notes = String(body.notes || '').trim();
+  if (notes.length < 5) throw new HttpError(400, 'Enter at least five characters describing the engineering rationale.');
+  if (notes.length > 4000) throw new HttpError(400, 'Decision notes are limited to 4000 characters.');
+
+  const asset = ctx.db.prepare('SELECT id, facility_id, department_id FROM assets WHERE id=?').get(assetId);
+  if (!asset) throw new HttpError(404, 'Asset not found.');
+  const current = list(ctx, {
+    facility_id: asset.facility_id || undefined,
+    department_id: asset.department_id || undefined,
+  }).items.find(x => Number(x.asset_id) === assetId);
+  if (!current) throw new HttpError(409, 'This asset is not available for an active engineering review.');
+
+  const workOrderId = positiveId(body.work_order_id, 'work order');
+  if (workOrderId) {
+    const wo = ctx.db.prepare('SELECT id, asset_id FROM work_orders WHERE id=?').get(workOrderId);
+    if (!wo || Number(wo.asset_id) !== assetId) {
+      throw new HttpError(400, 'The linked work order must belong to the selected asset.');
+    }
+  }
+
+  const latestRoundItem = ctx.db.prepare(`
+    SELECT i.id
+    FROM biomedical_round_items i
+    JOIN biomedical_rounds r ON r.id = i.round_id
+    WHERE i.asset_id = ? AND r.status = 'Completed'
+    ORDER BY r.round_date DESC, r.id DESC LIMIT 1
+  `).get(assetId);
+  const evidenceSnapshot = {
+    rule_version: current.rule_version,
+    priority_points: current.priority_points,
+    review_priority: current.review_priority,
+    evidence: current.evidence,
+    recommendations: current.recommendations,
+  };
+  const decidedAt = new Date().toISOString();
+  const id = Number(ctx.db.prepare(`
+    INSERT INTO medicore_review_decisions
+      (asset_id, round_item_id, work_order_id, decision, notes, rule_version,
+       priority_points, review_priority, evidence_json, decided_by, decided_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    assetId, latestRoundItem?.id || null, workOrderId, decision, notes,
+    current.rule_version, current.priority_points, current.review_priority,
+    JSON.stringify(evidenceSnapshot), ctx.user.username, decidedAt,
+  ).lastInsertRowid);
+  crud.audit(ctx, 'engineering-review-decision', 'medicore_review_decisions', id,
+    `Engineering review decision for asset ${current.asset_tag}: ${decision}`,
+    { asset_id: assetId, work_order_id: workOrderId, decision, priority_points: current.priority_points });
+  return decisionById(ctx, id);
+}
+
+function decisionById(ctx, id) {
+  const row = ctx.db.prepare(`
+    SELECT d.*, a.asset_tag, a.description AS asset_description, w.wo_number
+    FROM medicore_review_decisions d
+    JOIN assets a ON a.id = d.asset_id
+    LEFT JOIN work_orders w ON w.id = d.work_order_id
+    WHERE d.id = ?
+  `).get(id);
+  if (!row) throw new HttpError(404, 'Engineering decision not found.');
+  let evidenceSnapshot = {};
+  try { evidenceSnapshot = JSON.parse(row.evidence_json || '{}'); } catch { evidenceSnapshot = {}; }
+  return { ...row, evidence_snapshot: evidenceSnapshot };
+}
+
+function listDecisions(ctx, query = {}) {
+  requireStaff(ctx);
+  const assetId = positiveId(query.asset_id, 'asset');
+  const limitValue = Number(query.limit || 100);
+  if (!Number.isInteger(limitValue) || limitValue < 1 || limitValue > 500) {
+    throw new HttpError(400, 'Decision history limit must be between 1 and 500.');
+  }
+  const where = [];
+  const params = [];
+  if (assetId != null) { where.push('d.asset_id = ?'); params.push(assetId); }
+  const rows = ctx.db.prepare(`
+    SELECT d.*, a.asset_tag, a.description AS asset_description, f.name AS facility,
+      dep.name AS department, w.wo_number
+    FROM medicore_review_decisions d
+    JOIN assets a ON a.id = d.asset_id
+    LEFT JOIN facilities f ON f.id = a.facility_id
+    LEFT JOIN departments dep ON dep.id = a.department_id
+    LEFT JOIN work_orders w ON w.id = d.work_order_id
+    ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
+    ORDER BY d.decided_at DESC, d.id DESC
+    LIMIT ?
+  `).all(...params, limitValue);
+  return rows.map(row => {
+    let evidenceSnapshot = {};
+    try { evidenceSnapshot = JSON.parse(row.evidence_json || '{}'); } catch { evidenceSnapshot = {}; }
+    return { ...row, evidence_snapshot: evidenceSnapshot };
+  });
+}
+
+module.exports = { list, evaluate, positiveId, recordDecision, listDecisions };
