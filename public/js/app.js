@@ -1982,11 +1982,21 @@ async function viewSettings(el) {
     label_code: h('select', {}, h('option', { value: 'qr' }, 'QR code'), h('option', { value: 'barcode' }, 'Barcode (Code 128)'), h('option', { value: 'both' }, 'QR code + barcode')),
     label_qr_content: h('select', {}, h('option', { value: 'url' }, 'Service request link (any phone camera)'), h('option', { value: 'tag' }, 'Asset tag only')),
     label_size: h('select', {}, Object.entries(LABEL_SIZES).map(([k, v]) => h('option', { value: k }, v.label))),
+    label_material: h('select', {}, ['PET polyester', 'Polyimide (high-temperature)'].map(v => h('option', { value: v }, v))),
+    label_adhesive: h('select', {}, ['Permanent acrylic', 'High-tack acrylic'].map(v => h('option', { value: v }, v))),
+    label_ribbon: h('select', {}, ['Resin thermal-transfer', 'Wax-resin (not preferred for harsh cleaning)'].map(v => h('option', { value: v }, v))),
+    label_laminate: h('select', {}, h('option', { value: '1' }, 'Required'), h('option', { value: '0' }, 'Not required')),
+    print_station_name: h('input', { type: 'text', value: s.settings.print_station_name || 'Hospital Biomedical Print Station', maxlength: 120 }),
+    print_station_location: h('input', { type: 'text', value: s.settings.print_station_location || 'Biomedical Engineering Department', maxlength: 160 }),
   };
   inp.portal_enabled.value = s.settings.portal_enabled === '0' ? '0' : '1';
   inp.label_code.value = s.settings.label_code || 'qr';
   inp.label_qr_content.value = s.settings.label_qr_content || 'url';
   inp.label_size.value = s.settings.label_size || 'standard';
+  inp.label_material.value = s.settings.label_material || 'PET polyester';
+  inp.label_adhesive.value = s.settings.label_adhesive || 'Permanent acrylic';
+  inp.label_ribbon.value = s.settings.label_ribbon || 'Resin thermal-transfer';
+  inp.label_laminate.value = s.settings.label_laminate || '1';
   const field = (label, i, hint) => h('div', { class: 'field' }, h('label', {}, label), i, hint ? h('div', { class: 'hint' }, hint) : null);
   const lists = {};
   for (const l of s.lookups) (lists[l.list] = lists[l.list] || []).push(l.value);
@@ -2003,7 +2013,10 @@ async function viewSettings(el) {
       field('Escalate Emergency WOs after (hours)', inp.sla_emergency_hours), field('Escalate Urgent WOs after (hours)', inp.sla_urgent_hours), field('Escalate High WOs after (hours)', inp.sla_high_hours),
       h('div', { class: 'section-title' }, 'Asset labels (defaults; can be changed when printing)'),
       field('Code type', inp.label_code), field('QR code contains', inp.label_qr_content, 'The service request link lets anyone scan with a phone camera to report a problem with that device. Requires Public URL.'),
-      field('Label size', inp.label_size)),
+      field('Label size', inp.label_size), field('Label material', inp.label_material),
+      field('Adhesive', inp.label_adhesive), field('Ribbon', inp.label_ribbon), field('Protective laminate', inp.label_laminate),
+      field('Print station name', inp.print_station_name), field('Print station location', inp.print_station_location),
+      h('div', { class: 'hint' }, 'Always test label stock, adhesive, ribbon and laminate against the hospital disinfectants, moisture, abrasion and the actual equipment housing before bulk use.')),
     h('button', { class: 'btn primary', style: 'margin-top:1rem', onclick: () => api('PUT', '/api/settings', Object.fromEntries(Object.entries(inp).map(([k, i]) => [k, i.value])))
       .then(async () => { S.meta = await api('GET', '/api/meta'); localStorage.removeItem('libre.labels'); toast('Settings saved'); }).catch(fail) }, 'Save settings')),
     emailSettingsCard(s),
