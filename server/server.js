@@ -22,6 +22,7 @@ const medicoreReports = require('./lib/medicore-reports');
 const medicoreEngineeringReview = require('./lib/medicore-engineering-review');
 const medicoreAiAssistant = require('./lib/medicore-ai-assistant');
 const medicoreAiGovernance = require('./lib/medicore-ai-governance');
+const medicoreFounderCommand = require('./lib/medicore-founder-command');
 const localAiClient = require('./lib/local-ai-client');
 const deviceLookup = require('./lib/device-lookup');
 const pmPlanner = require('./lib/pm-planner');
@@ -582,6 +583,8 @@ route('POST', '/api/medicore/ai/settings', async (ctx) => {
 });
 route('GET', '/api/medicore/governance/status', (ctx) =>
   medicoreAiGovernance.status(db, ctx.user));
+route('GET', '/api/medicore/founder/overview', (ctx) =>
+  medicoreFounderCommand.overview(db, ctx.user));
 route('POST', '/api/medicore/governance/owner/claim', async (ctx) => {
   rateLimit('governance-claim:' + ctx.ip, 5, 60 * 60e3);
   const body = await jsonBody(ctx.req);
