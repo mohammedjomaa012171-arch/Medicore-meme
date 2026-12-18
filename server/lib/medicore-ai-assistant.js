@@ -71,6 +71,11 @@ function buildEquipmentContext(item) {
         latest_completed_type: item.latest_completed_work_order_type || null,
         latest_completed_at: item.latest_completed_work_order_at || null,
       },
+      maintenance_trend: item.maintenance_trend || {
+        status: 'Insufficient History',
+        method: 'Descriptive work-order trend indicators; not a predictive model or failure probability.',
+        signals: [],
+      },
       latest_inspection_status: item.latest_round_status || null,
       latest_inspection_date: item.latest_round_date || null,
       calibration_due_date: item.cal_due_date || null,

@@ -247,6 +247,15 @@ Object.assign(UI_TEXT.ar, {
   'Criticality: ': 'درجة الأهمية: ',
   'Latest completed round: ': 'آخر جولة مكتملة: ',
   'Maintenance context': 'بيانات الصيانة',
+  'Maintenance trend indicators': 'مؤشرات اتجاهات الصيانة',
+  'Descriptive history only — not a failure prediction.': 'مؤشرات وصفية للسجل فقط — وليست تنبؤاً بالأعطال.',
+  'Recent 90 days: ': 'آخر ٩٠ يوماً: ',
+  'Previous 90 days: ': 'الـ٩٠ يوماً السابقة: ',
+  'Most repeated failure code: ': 'أكثر رمز عطل تكراراً: ',
+  'No repeated pattern detected in the available history.': 'لم يظهر نمط تكرار واضح في السجل المتاح.',
+  'Insufficient History': 'سجل غير كافٍ',
+  'Pattern To Review': 'نمط يحتاج إلى مراجعة',
+  'No Clear Increase Detected': 'لم تُرصد زيادة واضحة',
   'Overdue PM schedules: ': 'خطط الصيانة المتأخرة: ',
   'Open recall associations: ': 'ارتباطات الاستدعاء المفتوحة: ',
   'Registered risk score: ': 'درجة المخاطر المسجلة: ',
@@ -3014,6 +3023,22 @@ async function viewEngineeringReview(el) {
             : h('p', { class: 'muted' }, 'No active evidence triggers.');
           const recommendations = h('ol', {},
             ...item.recommendations.map(x => h('li', {}, x)));
+          const trend = item.maintenance_trend || {};
+          const trendSignals = (trend.signals || []).length
+            ? h('ul', {}, ...(trend.signals || []).map(signal =>
+                h('li', {}, h('strong', {}, signal.label), h('div', { class: 'muted small' }, signal.detail))))
+            : h('p', { class: 'muted small' }, 'No repeated pattern detected in the available history.');
+          const trendPanel = h('div', { class: 'card' },
+            h('div', { class: 'page-head' },
+              h('h3', {}, 'Maintenance trend indicators'),
+              h('span', { class: 'pill ' + (trend.status === 'Pattern To Review' ? 'warn' : '') }, trend.status || 'Insufficient History')),
+            h('div', { class: 'grid g2' },
+              h('div', {}, h('div', { class: 'muted small' }, 'Recent 90 days: ', Number(trend.recent_90_day_count || 0)),
+                h('div', { class: 'muted small' }, 'Previous 90 days: ', Number(trend.preceding_90_day_count || 0))),
+              h('div', {}, h('div', { class: 'muted small' }, 'Most repeated failure code: ', trend.most_repeated_failure_code_365_days || 'Not recorded'),
+                h('div', { class: 'muted small' }, 'Occurrences in 365 days: ', Number(trend.most_repeated_failure_code_count_365_days || 0)))),
+            trendSignals,
+            h('p', { class: 'muted small' }, 'Descriptive history only — not a failure prediction.'));
           const workLink = item.open_work_order_id
             ? h('a', { class: 'btn primary', href: '#/work_orders/' + item.open_work_order_id },
                 'Open ' + (item.open_work_order_number || 'active work order'))
@@ -3042,6 +3067,7 @@ async function viewEngineeringReview(el) {
                 h('p', {}, 'Overdue PM schedules: ' + item.overdue_pm_count),
                 h('p', {}, 'Open recall associations: ' + item.open_recall_count),
                 h('p', {}, 'Registered risk score: ' + (item.asset_risk_score == null ? 'Not entered' : item.asset_risk_score + ' / 20')))),
+            trendPanel,
             h('div', { class: 'grid g2' },
               h('div', {}, h('h3', {}, 'Evidence used'), evidence),
               h('div', {}, h('h3', {}, 'Suggested engineering actions'), recommendations)),

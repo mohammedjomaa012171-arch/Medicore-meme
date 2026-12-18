@@ -19,6 +19,47 @@ function positiveId(value, label) {
   return id;
 }
 
+function analyzeMaintenanceTrend(row = {}) {
+  const safeCount = value => {
+    const number = Number(value);
+    return Number.isFinite(number) && number > 0 ? number : 0;
+  };
+  const recent = safeCount(row.corrective_wo_last_90_days);
+  const previous = safeCount(row.corrective_wo_previous_90_days);
+  const total = safeCount(row.completed_corrective_wo_180_days);
+  const repeatedCount = safeCount(row.top_failure_code_count_365_days);
+  const repeatedCode = row.top_failure_code_365_days || null;
+  const signals = [];
+
+  if (repeatedCode && repeatedCount >= 2) {
+    signals.push({
+      code: 'REPEATED_RECORDED_FAILURE_CODE',
+      label: 'Repeated recorded failure code',
+      detail: repeatedCode + ' appears on ' + repeatedCount + ' completed corrective work orders in the last 365 days.',
+    });
+  }
+  if (recent >= 2 && recent > previous) {
+    signals.push({
+      code: 'RECENT_CORRECTIVE_ACTIVITY_INCREASE',
+      label: 'More corrective work orders in the recent 90-day period',
+      detail: recent + ' completed corrective work orders in the last 90 days versus ' + previous + ' in the preceding 90 days.',
+    });
+  }
+
+  return {
+    method: 'Descriptive work-order trend indicators; not a predictive model or failure probability.',
+    window_days: 365,
+    completed_corrective_work_orders_180_days: total,
+    recent_90_day_count: recent,
+    preceding_90_day_count: previous,
+    most_repeated_failure_code_365_days: repeatedCode,
+    most_repeated_failure_code_count_365_days: repeatedCount,
+    status: total < 2 ? 'Insufficient History'
+      : signals.length ? 'Pattern To Review' : 'No Clear Increase Detected',
+    signals,
+  };
+}
+
 function evaluate(row) {
   const evidence = [];
   const recommendations = [];
@@ -112,6 +153,7 @@ function evaluate(row) {
     open_work_order_number: row.open_work_order_number,
     open_work_order_status: row.open_work_order_status,
     open_work_order_priority: row.open_work_order_priority,
+    maintenance_trend: analyzeMaintenanceTrend(row),
     overdue_pm_count: row.overdue_pm_count,
     open_recall_count: row.open_recall_count,
   };
@@ -234,7 +276,52 @@ function list(ctx, query = {}) {
         WHERE w.asset_id = a.id AND w.status IN ('Completed','Closed')
         ORDER BY COALESCE(w.completed_at, w.updated_at, w.created_at) DESC, w.id DESC
         LIMIT 1
-      ) AS latest_completed_work_order_at
+      ) AS latest_completed_work_order_at,
+      (
+        SELECT COUNT(*) FROM work_orders w
+        WHERE w.asset_id = a.id AND w.type = 'Corrective'
+          AND w.status IN ('Completed','Closed')
+          AND julianday(COALESCE(w.completed_at, w.updated_at, w.created_at)) >= julianday('now', '-90 days')
+      ) AS corrective_wo_last_90_days,
+      (
+        SELECT COUNT(*) FROM work_orders w
+        WHERE w.asset_id = a.id AND w.type = 'Corrective'
+          AND w.status IN ('Completed','Closed')
+          AND julianday(COALESCE(w.completed_at, w.updated_at, w.created_at)) < julianday('now', '-90 days')
+          AND julianday(COALESCE(w.completed_at, w.updated_at, w.created_at)) >= julianday('now', '-180 days')
+      ) AS corrective_wo_previous_90_days,
+      (
+        SELECT COUNT(*) FROM work_orders w
+        WHERE w.asset_id = a.id AND w.type = 'Corrective'
+          AND w.status IN ('Completed','Closed')
+          AND julianday(COALESCE(w.completed_at, w.updated_at, w.created_at)) >= julianday('now', '-180 days')
+      ) AS completed_corrective_wo_180_days,
+      (
+        SELECT w.failure_code FROM work_orders w
+        WHERE w.asset_id = a.id AND w.type = 'Corrective'
+          AND w.status IN ('Completed','Closed')
+          AND NULLIF(TRIM(w.failure_code), '') IS NOT NULL
+          AND julianday(COALESCE(w.completed_at, w.updated_at, w.created_at)) >= julianday('now', '-365 days')
+        GROUP BY w.failure_code
+        ORDER BY COUNT(*) DESC, w.failure_code ASC
+        LIMIT 1
+      ) AS top_failure_code_365_days,
+      (
+        SELECT COUNT(*) FROM work_orders w
+        WHERE w.asset_id = a.id AND w.type = 'Corrective'
+          AND w.status IN ('Completed','Closed')
+          AND NULLIF(TRIM(w.failure_code), '') = (
+            SELECT w2.failure_code FROM work_orders w2
+            WHERE w2.asset_id = a.id AND w2.type = 'Corrective'
+              AND w2.status IN ('Completed','Closed')
+              AND NULLIF(TRIM(w2.failure_code), '') IS NOT NULL
+              AND julianday(COALESCE(w2.completed_at, w2.updated_at, w2.created_at)) >= julianday('now', '-365 days')
+            GROUP BY w2.failure_code
+            ORDER BY COUNT(*) DESC, w2.failure_code ASC
+            LIMIT 1
+          )
+          AND julianday(COALESCE(w.completed_at, w.updated_at, w.created_at)) >= julianday('now', '-365 days')
+      ) AS top_failure_code_count_365_days
     FROM assets a
     LEFT JOIN facilities f ON f.id = a.facility_id
     LEFT JOIN departments d ON d.id = a.department_id
@@ -373,4 +460,4 @@ function listDecisions(ctx, query = {}) {
   });
 }
 
-module.exports = { list, evaluate, positiveId, recordDecision, listDecisions };
+module.exports = { list, evaluate, analyzeMaintenanceTrend, positiveId, recordDecision, listDecisions };

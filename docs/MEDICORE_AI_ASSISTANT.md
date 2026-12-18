@@ -25,6 +25,7 @@ When a biomedical staff member explicitly submits a question, MediCore sends:
 - Engineering review priority, evidence codes/findings and advisory recommendations.
 - Structured preventive-maintenance, recall, inspection status, calibration and cybersecurity evidence.
 - A privacy-minimized work-order history summary: total and completed counts, plus the type and completion date of the latest completed work order. Work-order numbers, identifiers, requester details and free-text problem/repair notes are excluded.
+- Descriptive maintenance-trend indicators derived from completed corrective work orders: counts in two consecutive 90-day periods, and the most repeated recorded failure code over 365 days. No free-text repair notes or work-order identifiers are sent. These indicators describe recorded history; they do not calculate failure probability or predict a failure date.
 - The staff member's engineering question.
 
 The integration intentionally omits asset tags, serial numbers, free-text equipment descriptions, free-text inspection findings, facility and department names, user identity, work-order identifiers, free-text work-order problem/repair notes and patient records. The staff-entered question is transmitted as submitted, so staff must not include patient-identifiable information. Staff must not enter patient names, medical record numbers, clinical notes or other patient-identifiable information in the question.
@@ -41,6 +42,7 @@ Biomedical staff can open the assistant directly from an equipment card in Daily
 - It cannot diagnose patients, certify equipment safety, declare regulatory compliance or authorize return to clinical service.
 - It cannot change asset status, create or close work orders, change stock, or modify maintenance schedules.
 - The deterministic engineering review remains the traceable source of recorded rule evidence.
+- Maintenance-trend indicators are descriptive only. They must not be presented as a validated predictive-maintenance model, failure probability, remaining useful life or a maintenance interval recommendation.
 - Each request is limited to 1,500 question characters, 10 requests per user per 15 minutes, a 30-second provider timeout and a 1 MiB provider response.
 - Only administrator, supervisor and technician roles can access the assistant.
 - Provider credentials remain server-side and are never returned by the status endpoint.
