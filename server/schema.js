@@ -391,6 +391,7 @@ const entities = {
     fields: [
       { name: 'po_number', label: 'PO #', type: 'text', list: true, readonly: true },
       { name: 'vendor_id', label: 'Vendor', type: 'ref', ref: 'vendors', required: true, list: true },
+      { name: 'facility_id', label: 'Facility', type: 'ref', ref: 'facilities', list: true, hint: 'Facility responsible for this purchase order.' },
       { name: 'status', label: 'Status', type: 'select', options: ['Draft', 'Ordered', 'Partially Received', 'Received', 'Cancelled'], default: 'Draft', list: true },
       { name: 'order_date', label: 'Order Date', type: 'date', list: true },
       { name: 'expected_date', label: 'Expected', type: 'date' },
