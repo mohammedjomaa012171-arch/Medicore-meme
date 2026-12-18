@@ -331,6 +331,7 @@ function validate(ctx, e, merged) {
   }
 
   if (e.name === 'teams') {
+    if (merged.facility_id == null) throw new HttpError(400, 'A team must belong to a facility.');
     const lead = staffUser(merged.lead_id);
     if (lead) sameFacility(merged.facility_id, lead.facility_id, 'Team lead and team');
   }
