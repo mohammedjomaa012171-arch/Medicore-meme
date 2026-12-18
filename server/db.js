@@ -131,6 +131,16 @@ function migrate(db) {
   }
   for (const sql of INDEXES) db.exec(sql);
 
+  // Backfill new purchase-order ownership for existing installations. Prefer
+  // the linked work order's facility, then the creator's home facility.
+  db.exec(`UPDATE purchase_orders
+    SET facility_id = COALESCE(
+      (SELECT a.facility_id FROM work_orders w LEFT JOIN assets a ON a.id = w.asset_id WHERE w.id = purchase_orders.work_order_id),
+      (SELECT d.facility_id FROM work_orders w LEFT JOIN departments d ON d.id = w.department_id WHERE w.id = purchase_orders.work_order_id),
+      (SELECT u.facility_id FROM users u WHERE u.username = purchase_orders.created_by)
+    )
+    WHERE facility_id IS NULL`);
+
   // On upgrade from a schema that predates facility scopes, retain the oldest
   // administrator as the global system administrator. New installs use the
   // explicit first-run setup path instead.
