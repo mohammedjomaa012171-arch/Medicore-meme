@@ -37,6 +37,7 @@ On Windows you can double-click `start-libre.cmd`. To install as a Windows start
 | [docs/MEDICORE-BRANDING.md](docs/MEDICORE-BRANDING.md) | MediCore CMMS AI identity and upstream attribution |
 | [docs/MEDICORE-MOBILE-UX.md](docs/MEDICORE-MOBILE-UX.md) | Mobile navigation and responsive behavior |
 | [docs/MEDICORE-PWA-INSTALLATION.md](docs/MEDICORE-PWA-INSTALLATION.md) | Install MediCore on Android and iPhone |
+| [docs/HOSPITAL-QR-LABEL-PRINTING.md](docs/HOSPITAL-QR-LABEL-PRINTING.md) | Facility-scoped QR label requests and Windows print station |
 | [docs/MEDICORE_PRODUCT_VISION.md](docs/MEDICORE_PRODUCT_VISION.md) | MediCore product scope and design principles |
 | [docs/MEDICORE_IMPLEMENTATION_ROADMAP.md](docs/MEDICORE_IMPLEMENTATION_ROADMAP.md) | Phased delivery plan and current progress |
 | [docs/MEDICORE-LANGUAGE-SUPPORT.md](docs/MEDICORE-LANGUAGE-SUPPORT.md) | Arabic/English support and known translation gaps |
@@ -78,3 +79,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Contributions require agreeing to the Cr
 
 ---
 *Libre supports regulatory documentation but does not by itself establish compliance with any standard. It is not a medical device.*
+
+
+## Hospital QR label printing
+
+Staff can request QR/barcode labels from a phone. Requests are tied to one facility and authorized departments, reviewed only by managers in that facility, and printed from the hospital's shared Windows workstation. See [HOSPITAL-QR-LABEL-PRINTING.md](docs/HOSPITAL-QR-LABEL-PRINTING.md) for station setup, media selection and sample validation.
