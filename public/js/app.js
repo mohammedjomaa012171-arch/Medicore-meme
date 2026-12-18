@@ -2714,8 +2714,17 @@ const LABEL_SIZES = {
 const portalUrl = tag => `${(S.meta.labels.public_url || location.origin).replace(/\/+$/, '')}/portal?asset=${encodeURIComponent(tag)}`;
 
 async function viewLabels(el, params) {
-  const r = params.ids ? { rows: await Promise.all(params.ids.split(',').map(i => api('GET', `/api/e/assets/${i}`).then(x => x.row))) }
-    : await api('GET', '/api/e/assets?' + qs({ view: params.view, limit: 1000 }));
+  let printCopies = Math.max(1, Math.min(100, Number(params.copies) || 1));
+  let r;
+  if (params.request) {
+    const job = await api('GET', `/api/label-requests/${Number(params.request)}/preview`);
+    printCopies = job.quantity;
+    r = { rows: await Promise.all(job.asset_ids.map(i => api('GET', `/api/e/assets/${i}`).then(x => x.row))) };
+  } else if (params.ids) {
+    r = { rows: await Promise.all(params.ids.split(',').map(i => api('GET', `/api/e/assets/${i}`).then(x => x.row))) };
+  } else {
+    r = await api('GET', '/api/e/assets?' + qs({ view: params.view, limit: 1000 }));
+  }
   // Defaults come from Settings; choices made here are remembered on this device.
   const saved = JSON.parse(localStorage.getItem('libre.labels') || '{}');
   const opt = { code: S.meta.labels.code, qr_content: S.meta.labels.qr_content, size: S.meta.labels.size, perPage: false, ...saved };
@@ -2749,14 +2758,13 @@ async function viewLabels(el, params) {
     const sz = LABEL_SIZES[opt.size];
     sheet.className = 'label-sheet' + (opt.perPage ? ' per-page' : '') + (sz.sheet ? ' avery' : '');
     pageStyle.textContent = opt.perPage ? `@media print { @page { size: ${sz.w}in ${sz.h}in; margin: 0; } }` : '';
-    const copies = Math.max(1, Math.min(100, Number(params.copies) || 1));
-    sheet.replaceChildren(...r.rows.flatMap(asset => Array.from({ length: copies }, () => label(asset))));
+    sheet.replaceChildren(...r.rows.flatMap(asset => Array.from({ length: printCopies }, () => label(asset))));
     const host = (S.meta.labels.public_url || location.origin);
     warn.replaceChildren(opt.code !== 'barcode' && opt.qr_content === 'url' && /\/\/(localhost|127\.|\[::1\])/.test(host)
       ? h('div', { class: 'banner warn' }, `QR codes will point to ${host}, which phones cannot reach. An administrator should set Settings → Public URL to the address staff use (e.g. https://cmms.hospital.org).`) : '');
   }
   el.replaceChildren(
-    h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Asset Labels'), h('div', { class: 'muted small' }, `${r.rows.length} asset(s) · ${Math.max(1, Math.min(100, Number(params.copies) || 1))} copy/copies each`)),
+    h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Asset Labels'), h('div', { class: 'muted small' }, `${r.rows.length} asset(s) · ${printCopies} copy/copies each`)),
       h('div', { class: 'actions' }, h('a', { class: 'btn', href: '#/label-requests' }, 'Print station queue'),
         params.request ? h('button', { class: 'btn primary', onclick: () => window.print() }, 'Print approved labels') : null)),
     h('div', { class: 'card toolbar no-print', style: 'align-items:flex-end' },
@@ -2786,7 +2794,7 @@ async function viewLabelRequests(el) {
   const station = h('input', { type: 'text', value: S.meta.labels.printer_station || 'MediCore Hospital Print Station' });
   const cards = rows.map(row => {
     const assetIds = row.asset_ids || JSON.parse(row.asset_ids_json || '[]');
-    const preview = ['Printing', 'Printed'].includes(row.status)
+    const preview = manager && ['Printing', 'Printed'].includes(row.status)
       ? h('button', { class: 'btn small primary', onclick: () => {
         const query = new URLSearchParams({ ids: assetIds.join(','), copies: String(row.quantity), request: String(row.id) });
         window.open('/#/labels?' + query.toString(), '_blank', 'noopener');
@@ -2797,7 +2805,8 @@ async function viewLabelRequests(el) {
       actions.push(h('button', { class: 'btn small danger', onclick: async () => { await api('POST', `/api/label-requests/${row.id}/action`, { action: 'reject' }); toast('Request rejected'); route(); } }, 'Reject'));
     }
     if (manager && row.status === 'Approved') actions.push(h('button', { class: 'btn small', onclick: async () => { await api('POST', `/api/label-requests/${row.id}/action`, { action: 'start', station_name: station.value }); toast('Print job started'); route(); } }, 'Start printing'));
-    if (manager && ['Printing', 'Printed'].includes(row.status)) actions.push(h('button', { class: 'btn small', onclick: async () => { await api('POST', `/api/label-requests/${row.id}/action`, { action: 'printed' }); toast('Print completion recorded'); route(); } }, 'Confirm printed'));
+    if (manager && row.status === 'Printing') actions.push(h('button', { class: 'btn small', onclick: async () => { await api('POST', `/api/label-requests/${row.id}/action`, { action: 'printed' }); toast('Print completion recorded'); route(); } }, 'Confirm printed'));
+    if (manager && row.status === 'Printed') actions.push(h('button', { class: 'btn small', onclick: async () => { await api('POST', `/api/label-requests/${row.id}/action`, { action: 'printed' }); toast('Reprint recorded'); route(); } }, 'Record reprint'));
     return h('div', { class: 'card label-request-card' },
       h('div', { class: 'section-title' }, `Request #${row.id}`, pill(row.status)),
       h('div', { class: 'fields' },
