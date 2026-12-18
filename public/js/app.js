@@ -3143,6 +3143,17 @@ async function viewMediCoreAiAssistant(el, params = {}) {
         [item.asset_tag, item.manufacturer, item.model, item.asset_description].filter(Boolean).join(' · '))));
     if (items.some(item => String(item.asset_id) === String(params.asset_id || ''))) asset.value = String(params.asset_id);
     const question = h('textarea', { rows: 4, maxlength: 1500, placeholder: 'Example: Based on these findings, what inspection checks should a biomedical engineer perform first?' });
+    const guidancePresets = {
+      general: 'Review the available equipment and maintenance evidence. Summarize the main engineering concerns, identify missing information, and suggest a prioritized verification checklist for qualified biomedical staff.',
+      pm: 'Prepare an advisory preventive-maintenance planning checklist for this equipment. Include applicable checks to verify against the OEM service manual, required tools and safety precautions, documentation, and escalation criteria. Do not invent model-specific intervals or tolerances.',
+      troubleshooting: 'Provide a safe, step-by-step engineering troubleshooting approach based only on the available evidence. Start with non-invasive checks, identify when the device must remain out of service, and state what information is needed before proceeding. Do not instruct bypassing alarms or protective systems.',
+      safety: 'Create an advisory electrical and functional safety verification checklist appropriate to this equipment category. Distinguish visual inspection, protective-earth/leakage testing where applicable, functional checks, and required calibrated test equipment. Refer to the OEM procedure and applicable local standards; do not invent acceptance limits.',
+      documentation: 'Identify the maintenance and equipment-record information that should be documented for traceability, including findings, measurements, test-equipment identification, parts, software/configuration changes, reviewer sign-off, and unresolved issues.'
+    };
+    const focus = h('select', { class: 'input' },
+      ...[['general','General engineering review'],['pm','Preventive maintenance planning'],['troubleshooting','Troubleshooting approach'],['safety','Safety verification checklist'],['documentation','Maintenance documentation']].map(([value,label]) => h('option', { value }, label)));
+    const applyFocus = () => { question.value = guidancePresets[focus.value] || guidancePresets.general; };
+    focus.addEventListener('change', applyFocus);
     if (params.source === 'daily-round') question.value = 'Review the latest daily biomedical round evidence for this equipment. What engineering checks and follow-up should be considered?';
     else if (params.source === 'engineering-review') question.value = 'Explain the engineering review evidence and suggest a prioritized checklist for qualified biomedical staff to verify.';
     else if (params.source === 'pm-planner') question.value = 'Review this equipment’s preventive-maintenance context. What maintenance planning checks, documentation and engineering follow-up should be verified?';
@@ -3185,6 +3196,9 @@ async function viewMediCoreAiAssistant(el, params = {}) {
         h('div', { class: 'banner warn' }, 'Do not enter patient names, medical record numbers, clinical notes or other patient-identifiable information. AI advice is not a safety certification or authorization to return equipment to clinical use.'),
         h('label', {}, 'Equipment'),
         asset,
+        h('label', {}, 'Engineering task template'),
+        focus,
+        h('div', { class: 'muted small' }, 'Templates provide a starting point only. Review and edit the question before sending.'),
         h('label', {}, 'Engineering question'),
         question,
         h('label', { class: 'check-row' }, consent, 'I approve sending this equipment and maintenance context and my question to the configured external AI provider. I confirm that my question contains no patient-identifiable information.'),
