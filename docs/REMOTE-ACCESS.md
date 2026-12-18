@@ -39,7 +39,7 @@ ports 80/443 forwarded to the server.
 For Windows servers, use IIS with Application Request Routing or Caddy as the reverse proxy. Configure the proxy to forward HTTPS traffic to the local MediCore address and enable `trustProxy`.
 
 Hardening checklist for internet exposure:
-* Keep Node.js, Caddy/nginx and the OS patched.
+* Keep Node.js, IIS/Caddy and Windows patched.
 * Restrict by source IP or put a web application firewall (WAF) in front where possible.
 * Disable the public service-request portal in **Settings** if it should only be used internally.
 * Enforce strong passwords. MediCore locks accounts after 5 failed sign-ins.
