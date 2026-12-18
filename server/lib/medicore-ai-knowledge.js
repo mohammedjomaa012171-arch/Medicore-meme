@@ -198,6 +198,13 @@ function submit(ctx, input = {}) {
   return safeRow(getScoped(ctx, id), 0);
 }
 
+function containsPatientIdentifiers(value) {
+  const source = String(value || '');
+  const explicit = /\\b(?:patient\\s+(?:name|mrn|id|phone|address|record(?:\\s+number)?|dob|date\\s+of\\s+birth)|medical\\s+record(?:\\s+number)?|mrn)\\s*[:#=]\\s*\\S+/i;
+  const arabic = /(?:رقم\\s*(?:الملف\\s*)?الطبي|رقم\\s*المريض|اسم\\s*المريض|هاتف\\s*المريض|تاريخ\\s*الميلاد)\\s*[:：=]\\s*\\S+/i;
+  return explicit.test(source) || arabic.test(source);
+}
+
 function ingestChunks(ctx, id, input = {}) {
   requireStaff(ctx);
   const source = getScoped(ctx, id);
@@ -214,6 +221,7 @@ function ingestChunks(ctx, id, input = {}) {
   let total = 0;
   const chunks = input.chunks.map((item, index) => {
     const content = cleanText(item && item.content, MAX_CHUNK_CHARS, 'Chunk content', true);
+    if (containsPatientIdentifiers(content)) fail(400, 'Remove patient-identifiable values before adding engineering knowledge.');
     if (content.length < 20) fail(400, 'Each knowledge chunk must contain at least 20 characters.');
     total += content.length;
     const heading = cleanText(item && item.heading, 240, 'Chunk heading');
@@ -350,6 +358,7 @@ function review(ctx, id, input = {}) {
   if (action === 'start_review' && row.status === 'quarantined') {
     nextStatus = 'under_review';
   } else if (action === 'approve' && row.status === 'under_review') {
+    if (chunkCount(ctx, row.id) < 1) fail(409, 'Add extracted source text and citation anchors before approving this knowledge source.');
     if (!APPROVABLE_LICENCES.has(row.licence_status)) {
       fail(409, 'The source cannot be approved until its licence and permitted-use status are verified.');
     }
@@ -383,5 +392,6 @@ function review(ctx, id, input = {}) {
 
 module.exports = {
   list, submit, review, ingestChunks, retrieve, validateSourceInput, sourceVisible, safeRow,
+  containsPatientIdentifiers,
   SOURCE_TYPES: [...SOURCE_TYPES], LICENCE_STATES: [...LICENCE_STATES],
 };
