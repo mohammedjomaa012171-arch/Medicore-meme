@@ -214,7 +214,27 @@ function list(ctx, query = {}) {
           WHEN 'Emergency' THEN 1 WHEN 'Urgent' THEN 2
           WHEN 'High' THEN 3 WHEN 'Normal' THEN 4 ELSE 5 END,
           w.id DESC LIMIT 1
-      ) AS open_work_order_priority
+      ) AS open_work_order_priority,
+      (
+        SELECT COUNT(*) FROM work_orders w
+        WHERE w.asset_id = a.id
+      ) AS work_order_history_count,
+      (
+        SELECT COUNT(*) FROM work_orders w
+        WHERE w.asset_id = a.id AND w.status IN ('Completed','Closed')
+      ) AS completed_work_order_count,
+      (
+        SELECT w.type FROM work_orders w
+        WHERE w.asset_id = a.id AND w.status IN ('Completed','Closed')
+        ORDER BY COALESCE(w.completed_at, w.updated_at, w.created_at) DESC, w.id DESC
+        LIMIT 1
+      ) AS latest_completed_work_order_type,
+      (
+        SELECT w.completed_at FROM work_orders w
+        WHERE w.asset_id = a.id AND w.status IN ('Completed','Closed')
+        ORDER BY COALESCE(w.completed_at, w.updated_at, w.created_at) DESC, w.id DESC
+        LIMIT 1
+      ) AS latest_completed_work_order_at
     FROM assets a
     LEFT JOIN facilities f ON f.id = a.facility_id
     LEFT JOIN departments d ON d.id = a.department_id
