@@ -17,7 +17,7 @@ Windows 10/11 or Windows Server 2016 and later. MediCore is maintained and deplo
    cd C:\\MediCore
    powershell -ExecutionPolicy Bypass -File scripts\install-windows.ps1
    ```
-   The script checks Node.js, creates the configuration, adds a Windows Firewall rule, registers a **MediCore** scheduled task to start at boot, and starts the application.
+   The script checks Node.js, creates the configuration, adds a Windows Firewall rule, registers a **MediCore CMMS** scheduled task to start at boot, and starts the application.
 4. Open **http://localhost:8080** on the server, or `http://<server-name>:8080` from another PC.
 5. Complete first-time setup by creating the administrator account.
 
@@ -47,9 +47,9 @@ Environment variables `LIBRE_PORT`, `LIBRE_HOST`, `LIBRE_DATA_DIR` and `LIBRE_CO
 ## Upgrading
 
 1. In MediCore go to **Settings → Back up now** or copy the `data` folder.
-2. Stop the **MediCore** scheduled task.
+2. Stop the **MediCore CMMS** scheduled task.
 3. Replace the program files, keeping `data/` and `config/libre.config.json`.
-4. Start the scheduled task. Database changes are applied automatically.
+4. Start the **MediCore CMMS** scheduled task. Database changes are applied automatically.
 
 ## Backup and restore
 
