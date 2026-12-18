@@ -46,6 +46,44 @@ test('Libre end-to-end', async (t) => {
     assert.equal(me.data.user.role, 'admin');
   });
 
+
+  await t.test('QR label print request records requester and hospital print-station lifecycle', async () => {
+    const asset = (await api('GET', '/api/e/assets?q=RGH-00001')).data.rows[0];
+    assert.ok(asset?.id, 'sample asset exists');
+    const created = await api('POST', '/api/label-requests', { asset_ids: [asset.id], quantity: 3, priority: 'Urgent' });
+    assert.equal(created.status, 200, JSON.stringify(created.data));
+    assert.equal(created.data.status, 'Pending');
+    assert.equal(created.data.requested_by_name, 'Admin User');
+    let queue = await api('GET', '/api/label-requests');
+    let request = queue.data.rows.find(r => r.id === created.data.id);
+    assert.equal(request.requested_by_name, 'Admin User');
+    assert.equal(request.asset_count, 1);
+    assert.equal(request.quantity, 3);
+    assert.match(request.label_material, /Industrial PET/i);
+    assert.equal(request.station_name, 'MediCore Hospital Print Station');
+    assert.equal(request.status, 'Pending');
+    assert.equal((await api('POST', '/api/label-requests/' + created.data.id + '/action', { action: 'approve' })).status, 200);
+    assert.equal((await api('GET', '/api/label-requests/' + created.data.id + '/preview')).status, 409, 'approved jobs cannot be previewed before the print station starts them');
+    assert.equal((await api('POST', '/api/label-requests/' + created.data.id + '/action', { action: 'printed' })).status, 409, 'printing cannot be confirmed before the job starts');
+    assert.equal((await api('POST', '/api/label-requests/' + created.data.id + '/action', { action: 'start', station_name: 'Biomedical Engineering Print Desk' })).status, 200);
+    const preview = await api('GET', '/api/label-requests/' + created.data.id + '/preview');
+    assert.equal(preview.status, 200, JSON.stringify(preview.data));
+    assert.deepEqual(preview.data.asset_ids, [asset.id]);
+    assert.equal(preview.data.quantity, 3);
+    assert.equal((await api('POST', '/api/label-requests/' + created.data.id + '/action', { action: 'printed' })).status, 200);
+    queue = await api('GET', '/api/label-requests');
+    request = queue.data.rows.find(r => r.id === created.data.id);
+    assert.equal(request.status, 'Printed');
+    assert.equal(request.printed_by_name, 'Admin User');
+    assert.equal(request.station_name, 'Biomedical Engineering Print Desk');
+    assert.equal(request.reprint_count, 0);
+    assert.equal((await api('GET', '/api/label-requests/' + created.data.id + '/preview')).status, 200, 'completed jobs can be previewed for an explicitly recorded reprint');
+    assert.equal((await api('POST', '/api/label-requests/' + created.data.id + '/action', { action: 'printed' })).status, 200);
+    queue = await api('GET', '/api/label-requests');
+    request = queue.data.rows.find(r => r.id === created.data.id);
+    assert.equal(request.reprint_count, 1);
+  });
+
   await t.test('csrf header required', async () => {
     const res = await fetch(base + '/api/e/vendors', { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: '{"name":"x"}' });
     assert.equal(res.status, 403);
@@ -411,6 +449,9 @@ test('Libre end-to-end', async (t) => {
 
   await t.test('facility-scoped API denies cross-facility records and global administration', async () => {
     const adminCookie = cookie;
+    const facilityAAsset = (await api('GET', '/api/e/assets?q=RGH-00001')).data.rows[0];
+    const qrFacilityA = await api('POST', '/api/label-requests', { asset_ids: [facilityAAsset.id], quantity: 1 });
+    assert.equal(qrFacilityA.status, 200, JSON.stringify(qrFacilityA.data));
     const foreignFacility = await api('POST', '/api/e/facilities', { name: 'Facility B' });
     assert.equal(foreignFacility.status, 200, JSON.stringify(foreignFacility.data));
     const foreignDepartment = await api('POST', '/api/e/departments', {
@@ -424,6 +465,12 @@ test('Libre end-to-end', async (t) => {
       status: 'Active',
     });
     assert.equal(foreignAsset.status, 200, JSON.stringify(foreignAsset.data));
+    const qrFacilityB = await api('POST', '/api/label-requests', { asset_ids: [foreignAsset.data.row.id], quantity: 2 });
+    assert.equal(qrFacilityB.status, 200, JSON.stringify(qrFacilityB.data));
+    const mixedFacilityLabels = await api('POST', '/api/label-requests', {
+      asset_ids: [facilityAAsset.id, foreignAsset.data.row.id], quantity: 1,
+    });
+    assert.equal(mixedFacilityLabels.status, 400, 'one label-print request cannot mix hospitals');
     const foreignWorkOrder = await api('POST', '/api/e/work_orders', {
       type: 'Corrective', asset_id: foreignAsset.data.row.id,
       department_id: foreignDepartment.data.row.id, problem: 'Facility B test work order',
@@ -451,6 +498,14 @@ test('Libre end-to-end', async (t) => {
     const visibleAssets = await api('GET', '/api/e/assets');
     assert.equal(visibleAssets.status, 200, JSON.stringify(visibleAssets.data));
     assert.deepEqual(visibleAssets.data.rows.map(row => row.asset_tag), ['FAC-B-001']);
+    const scopedLabelQueue = await api('GET', '/api/label-requests');
+    assert.equal(scopedLabelQueue.status, 200, JSON.stringify(scopedLabelQueue.data));
+    assert.deepEqual(scopedLabelQueue.data.rows.map(row => row.id), [qrFacilityB.data.id],
+      'facility B administrator must see only facility B label requests');
+    assert.equal((await api('POST', `/api/label-requests/${qrFacilityA.data.id}/action`, { action: 'reject' })).status, 404,
+      'facility B administrator cannot reject facility A label requests');
+    assert.equal((await api('GET', `/api/label-requests/${qrFacilityA.data.id}/preview`)).status, 404,
+      'facility B administrator cannot preview facility A labels');
     assert.equal((await api('GET', `/api/e/assets/${foreignAsset.data.row.id}`)).status, 200);
     const originalAsset = (await api('GET', '/api/e/assets?q=RGH-00001')).data;
     assert.equal(originalAsset.total, 0, 'assets from Facility A are not visible');
