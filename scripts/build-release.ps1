@@ -45,7 +45,7 @@ if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
 
 # Ready-to-install package
-$include = @('server', 'public', 'scripts', 'docs', 'config\libre.config.example.json', 'package.json', 'README.md', 'LICENSE', 'NOTICE', 'CONTRIBUTING.md', 'start-libre.cmd', 'start-libre.sh')
+$include = @('server', 'public', 'scripts', 'docs', 'config\libre.config.example.json', 'package.json', 'README.md', 'LICENSE', 'NOTICE', 'CONTRIBUTING.md', 'start-libre.cmd')
 foreach ($item in $include) {
   $src = Join-Path $Root $item
   $dst = Join-Path $stage $item
@@ -60,8 +60,7 @@ Copyright (C) 2026 CreativeMed LLC - GNU AGPL v3.0 or later
 1. Read REQUIREMENTS.md (hardware, OS, network, remote access).
 2. Install Node.js 24 LTS from https://nodejs.org
 3. Windows: run  powershell -ExecutionPolicy Bypass -File scripts\install-windows.ps1  as Administrator
-   Linux:   sudo bash scripts/install-linux.sh
-   Try it without installing: double-click start-libre.cmd (Windows) or run ./start-libre.sh
+   Try it without installing: double-click start-libre.cmd
 4. Open http://<server>:8080 and create the administrator account.
 
 Full instructions: docs\INSTALL.md
