@@ -3080,8 +3080,25 @@ async function viewEngineeringReview(el) {
               item.latest_round_date ? h('span', { class: 'muted small' }, 'Latest round: ' + item.latest_round_date) : null)
           );
         });
+        const failurePatterns = data.failure_patterns || [];
+        const failurePatternPanel = h('section', { class: 'card' },
+          h('div', { class: 'page-head' },
+            h('h2', {}, 'Failure patterns by device model'),
+            h('span', { class: 'pill' }, 'Last 365 days')),
+          h('p', { class: 'muted small' }, 'Completed corrective work orders grouped by recorded category, manufacturer and model. These are historical counts, not failure rates or predictions.'),
+          ...(failurePatterns.length ? failurePatterns.map(group =>
+            h('div', { class: 'card' },
+              h('h3', {}, [group.manufacturer, group.model].filter(Boolean).join(' · ') || 'Unspecified model'),
+              h('div', { class: 'muted small' }, group.category || 'Unclassified category'),
+              h('ul', {}, ...(group.failure_codes || []).map(pattern =>
+                h('li', {}, h('strong', {}, pattern.failure_code),
+                  h('div', { class: 'muted small' },
+                    pattern.completed_corrective_work_orders + ' completed work orders · ' + pattern.affected_assets + ' affected assets'))))))
+            : [h('p', { class: 'muted' }, 'No coded completed corrective work orders were found in the selected period.')])
+        );
         results.replaceChildren(
           summary(data),
+          failurePatternPanel,
           h('div', { class: 'banner info' },
             h('strong', {}, 'Rule-based engineering decision support · version ' + data.rule_version),
             h('p', {}, 'This is an explainable deterministic rules engine, not a trained predictive AI model.'),
