@@ -8,7 +8,9 @@ Take Back Control immediately changes the system to Assistant mode, pauses the A
 
 ## Permitted autonomous classes
 
-Only a Founder-approved allowlist can enable monitoring, draft preparation, test execution, documentation updates, branch preparation or report generation. Write-capable software tasks must use a restricted worker and still require human review and pull request approval.
+The policy schema accepts only the following non-operational classes: monitoring, draft preparation, test execution, documentation updates and report generation. Unknown action names, shell execution, arbitrary data export and write-capable actions are rejected.
+
+**Current implementation status:** no task-execution worker, task queue API, scheduler or handover-report workflow is available. Therefore `founder_autonomous` mode is explicitly blocked by the server, even when Founder Away is active. The database tables are not evidence of an implemented agent. Re-enable this mode only after a separately reviewed worker is built, tested with scoped permissions, cancellation, auditable approvals and rollback/recovery.
 
 ## Forbidden actions
 
