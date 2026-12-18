@@ -46,6 +46,35 @@ test('Libre end-to-end', async (t) => {
     assert.equal(me.data.user.role, 'admin');
   });
 
+
+  await t.test('QR label print request records requester and hospital print-station lifecycle', async () => {
+    const asset = (await api('GET', '/api/e/assets?q=RGH-00001')).data.rows[0];
+    assert.ok(asset?.id, 'sample asset exists');
+    const created = await api('POST', '/api/label-requests', { asset_ids: [asset.id], quantity: 3, priority: 'Urgent' });
+    assert.equal(created.status, 200, JSON.stringify(created.data));
+    assert.equal(created.data.status, 'Pending');
+    assert.equal(created.data.requested_by_name, 'Admin User');
+    let queue = await api('GET', '/api/label-requests');
+    let request = queue.data.rows.find(r => r.id === created.data.id);
+    assert.equal(request.requested_by_name, 'Admin User');
+    assert.equal(request.asset_count, 1);
+    assert.equal(request.quantity, 3);
+    assert.equal(request.status, 'Pending');
+    assert.equal((await api('POST', '/api/label-requests/' + created.data.id + '/action', { action: 'approve' })).status, 200);
+    assert.equal((await api('POST', '/api/label-requests/' + created.data.id + '/action', { action: 'start', station_name: 'Biomedical Engineering Print Desk' })).status, 200);
+    assert.equal((await api('POST', '/api/label-requests/' + created.data.id + '/action', { action: 'printed' })).status, 200);
+    queue = await api('GET', '/api/label-requests');
+    request = queue.data.rows.find(r => r.id === created.data.id);
+    assert.equal(request.status, 'Printed');
+    assert.equal(request.printed_by_name, 'Admin User');
+    assert.equal(request.station_name, 'Biomedical Engineering Print Desk');
+    assert.equal(request.reprint_count, 0);
+    assert.equal((await api('POST', '/api/label-requests/' + created.data.id + '/action', { action: 'printed' })).status, 200);
+    queue = await api('GET', '/api/label-requests');
+    request = queue.data.rows.find(r => r.id === created.data.id);
+    assert.equal(request.reprint_count, 1);
+  });
+
   await t.test('csrf header required', async () => {
     const res = await fetch(base + '/api/e/vendors', { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: '{"name":"x"}' });
     assert.equal(res.status, 403);
