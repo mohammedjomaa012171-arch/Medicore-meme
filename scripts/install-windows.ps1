@@ -8,7 +8,7 @@ param(
   [switch]$Uninstall
 )
 $ErrorActionPreference = 'Stop'
-$TaskName = 'Libre CMMS'
+$TaskName = 'MediCore CMMS'
 $Root = Split-Path -Parent $PSScriptRoot
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $isAdmin) { Write-Host 'Please run this script in an Administrator PowerShell window.' -ForegroundColor Red; exit 1 }
@@ -18,7 +18,7 @@ if ($Uninstall) {
     Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
     Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
   }
-  Get-NetFirewallRule -DisplayName 'Libre CMMS*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+  Get-NetFirewallRule -DisplayName 'MediCore CMMS*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
   Write-Host 'Libre service and firewall rule removed. The data folder was left in place.'
   exit 0
 }
@@ -46,7 +46,7 @@ $Port = [int]$cfg.port
 # 3. Firewall
 if (-not $NoFirewall) {
   Get-NetFirewallRule -DisplayName 'Libre CMMS*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-  New-NetFirewallRule -DisplayName "Libre CMMS (TCP $Port)" -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Domain,Private | Out-Null
+  New-NetFirewallRule -DisplayName "MediCore CMMS (TCP $Port)" -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Domain,Private | Out-Null
   Write-Host "Firewall rule added for TCP $Port (Domain and Private networks)."
 }
 
@@ -65,7 +65,7 @@ if (-not $NoService) {
     -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero)
   $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
   Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -Principal $principal `
-    -Description 'Libre CMMS web server (Copyright CreativeMed LLC, AGPL-3.0)' | Out-Null
+    -Description 'MediCore CMMS web server (Copyright CreativeMed LLC, AGPL-3.0)' | Out-Null
   Start-ScheduledTask -TaskName $TaskName
   Start-Sleep -Seconds 3
   Write-Host "Libre is installed and running. Log file: $logDir\libre.log"
@@ -74,4 +74,4 @@ if (-not $NoService) {
 $scheme = if ($cfg.https.enabled) { 'https' } else { 'http' }
 Write-Host ''
 Write-Host "Open $scheme`://localhost:$Port on this computer, or $scheme`://$($env:COMPUTERNAME):$Port from other devices." -ForegroundColor Green
-Write-Host 'Manage the service with:  Start-ScheduledTask / Stop-ScheduledTask -TaskName "Libre CMMS"'
+Write-Host 'Manage the service with:  Start-ScheduledTask / Stop-ScheduledTask -TaskName "MediCore CMMS"'
