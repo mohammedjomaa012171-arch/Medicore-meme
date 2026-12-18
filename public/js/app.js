@@ -2721,6 +2721,7 @@ async function viewPmPlanner(el, params) {
     const unsched = st.tab === 'unscheduled';
     const head = unsched ? ['Asset', 'Model', 'Device Type', 'Department', 'Criticality', 'Model PM interval']
       : ['Asset', 'Model', 'Device Type', 'Department', st.tab === 'month' ? 'Due in month' : 'Next due', 'Every', 'Team / Technician', 'Est. hours'];
+    if (writer) head.push('AI assistance');
     const allOnPage = r.rows.length && r.rows.every(x => st.selected.has(keyOf(x)));
     const headBox = writer ? h('input', { type: 'checkbox', checked: allOnPage, onchange: ev => { r.rows.forEach(x => (ev.target.checked ? st.selected.set(keyOf(x), x) : st.selected.delete(keyOf(x)))); st.allMatching = false; refreshListOnly(); } }) : null;
     function refreshListOnly() { drawRows(); drawBar(); }
@@ -2733,6 +2734,7 @@ async function viewPmPlanner(el, params) {
           ? [h('a', { href: `#/assets/${x.asset_id}` }, x.asset_tag), `${x.manufacturer || ''} ${x.model || ''}`, x.category || '', x.department || '', pill(x.criticality), x.pm_interval_months ? `${x.pm_interval_months} mo` : h('span', { class: 'muted' }, 'not set')]
           : [h('a', { href: `#/assets/${x.asset_id}` }, x.asset_tag), `${x.manufacturer || ''} ${x.model || ''}`, x.category || '', x.department || '',
             x.occurrence < today() ? h('span', { class: 'pill bad' }, x.occurrence) : x.occurrence, `${x.interval_months} mo`, [x.team, x.technician].filter(Boolean).join(' / '), x.est_hours];
+        if (writer) cells.push(h('a', { class: 'btn small', href: '#/medicore-ai?asset_id=' + x.asset_id + '&source=pm-planner' }, 'Ask MediCore AI'));
         const tr = h('tr', { class: st.selected.has(k) ? 'selected' : '' }, writer ? h('td', { class: 'sel' }, cb) : null, cells.map(c => h('td', {}, c)));
         return tr;
       }));
@@ -3143,6 +3145,7 @@ async function viewMediCoreAiAssistant(el, params = {}) {
     const question = h('textarea', { rows: 4, maxlength: 1500, placeholder: 'Example: Based on these findings, what inspection checks should a biomedical engineer perform first?' });
     if (params.source === 'daily-round') question.value = 'Review the latest daily biomedical round evidence for this equipment. What engineering checks and follow-up should be considered?';
     else if (params.source === 'engineering-review') question.value = 'Explain the engineering review evidence and suggest a prioritized checklist for qualified biomedical staff to verify.';
+    else if (params.source === 'pm-planner') question.value = 'Review this equipment’s preventive-maintenance context. What maintenance planning checks, documentation and engineering follow-up should be verified?';
     const output = h('div', { class: 'stack' });
     const consent = h('input', { type: 'checkbox', class: 'check' });
     const askButton = h('button', { class: 'btn primary', disabled: !status.enabled || !items.length || !consent.checked, onclick: async () => {
