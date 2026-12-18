@@ -244,6 +244,21 @@ test('rejects inconsistent facility relationships and unauthorized technician as
   }), { status: 400 });
 });
 
+test('new local users must be assigned a home facility', async t => {
+  const f = fixture();
+  t.after(() => { f.db.close(); fs.rmSync(f.dir, { recursive: true, force: true }); });
+  const localAdmin = f.context(f.localAdminId, 'admin-a', 'admin', f.facilityA, 0);
+  assert.throws(() => crud.create(localAdmin, 'users', {
+    username: 'no-home-facility', full_name: 'No Facility', role: 'technician',
+    email: 'no-facility@example.test',
+  }), { status: 400 });
+  const created = crud.create(localAdmin, 'users', {
+    username: 'facility-tech', full_name: 'Facility Tech', role: 'technician',
+    email: 'facility-tech@example.test', facility_id: f.facilityA,
+  });
+  assert.equal(created.facility_id, f.facilityA);
+});
+
 test('local administrators cannot grant themselves global facility access', async t => {
   const f = fixture();
   t.after(() => { f.db.close(); fs.rmSync(f.dir, { recursive: true, force: true }); });
