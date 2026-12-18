@@ -217,6 +217,43 @@ test('AI assistant blocks external sharing when retrieved knowledge contains pat
   }
 });
 
+test('AI request rate limit runs before review and knowledge retrieval', async () => {
+  const previousMedicoreKey = process.env.MEDICORE_AI_API_KEY;
+  const previousOpenAiKey = process.env.OPENAI_API_KEY;
+  const originalRetrieve = knowledge.retrieve;
+  delete process.env.MEDICORE_AI_API_KEY;
+  delete process.env.OPENAI_API_KEY;
+  let retrievalCalls = 0;
+  knowledge.retrieve = () => {
+    retrievalCalls += 1;
+    return { results: [], citations: [], search_mode: 'approved-chunk lexical retrieval' };
+  };
+  const ctx = {
+    user: { id: 9911001, username: 'rate-test', role: 'technician' },
+    db: { prepare() { return { run() {} }; } },
+  };
+  const item = { asset_id: 96, manufacturer: 'Example Medical', model: 'Monitor Rate',
+    device_category: 'Patient Monitor', evidence: [], recommendations: [] };
+  try {
+    for (let i = 0; i < 10; i += 1) {
+      const result = await ai.ask(ctx, {
+        asset_id: 96, question: 'What should I inspect first?', external_ai_consent: false,
+      }, { list: () => ({ items: [item] }) });
+      assert.equal(result.mode, 'offline');
+    }
+    await assert.rejects(ai.ask(ctx, {
+      asset_id: 96, question: 'What should I inspect first?', external_ai_consent: false,
+    }, { list: () => ({ items: [item] }) }), { status: 429 });
+    assert.equal(retrievalCalls, 10, 'the rejected eleventh request must stop before knowledge retrieval');
+  } finally {
+    knowledge.retrieve = originalRetrieve;
+    if (previousMedicoreKey === undefined) delete process.env.MEDICORE_AI_API_KEY;
+    else process.env.MEDICORE_AI_API_KEY = previousMedicoreKey;
+    if (previousOpenAiKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = previousOpenAiKey;
+  }
+});
+
 test('AI assistant rejects non-biomedical roles', () => {
   assert.throws(() => ai.status({ user: { role: 'requester' } }), { status: 403 });
 });
