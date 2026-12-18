@@ -18,12 +18,13 @@ This matrix describes entity-level permissions declared in `server/schema.js`. F
 - A technician with no active department membership receives no access to department-scoped assets, work orders, PM schedules, rounds or related records.
 - The user's home facility must match every department membership. Cross-facility memberships are rejected.
 - Generic CRUD list/detail/create/update/delete operations enforce scope on the server. A write that would move a row outside scope is rejected.
-- MediCore biomedical rounds, alerts, round reports and Engineering Review queries also apply facility/department scope.
-- Public portal endpoints and other specialized routes are separate attack surfaces and require independent tests.
+- MediCore biomedical rounds, alerts, round reports, Engineering Review, dashboard KPIs, PM planner, workload views and report-library queries apply facility/department scope.
+- Global SMTP settings, settings administration, reference lookup lists, manual email tests, unfiltered audit access and database backups are reserved for a global administrator.
+- Public QR asset lookup and token-based service-request status/feedback remain intentionally public and need dedicated exposure testing.
 
 ## Remaining boundaries
 
-The current feature branch does not complete row scoping for every direct-SQL route. Dashboard KPI queries, the generic report library, the audit trail, and specialized inventory/PM/procurement workflows still need endpoint-specific review. Reference catalogs and some parts/procurement data remain shared at instance level unless linked to scoped work orders. Do not treat this work as production security certification or as proof of multi-facility readiness.
+The current feature branch is not production security certification. Shared device models, procedures, vendors, recalls and parts catalogue remain instance-wide reference data. Parts stock and stock transactions are also instance-wide because the current model has no facility-specific warehouse allocation. Public QR lookup and token-based requester endpoints remain intentionally public. Although dashboard, report, PM, inventory, round and Engineering Review paths now apply scoped filters, each needs endpoint-level acceptance testing against multi-facility test data before pilot use.
 
 See [FACILITY-DEPARTMENT-ACCESS.md](FACILITY-DEPARTMENT-ACCESS.md) for account assignment, migration and test requirements.
 
