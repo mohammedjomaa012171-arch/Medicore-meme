@@ -261,6 +261,105 @@ function prepareData(ctx, e, input, isNew) {
 }
 
 function validate(ctx, e, merged) {
+  const department = id => id == null ? null : getRaw(ctx.db, 'departments', Number(id));
+  const facility = id => id == null ? null : getRaw(ctx.db, 'facilities', Number(id));
+  const asset = id => id == null ? null : getRaw(ctx.db, 'assets', Number(id));
+  const staffUser = id => id == null ? null : getRaw(ctx.db, 'users', Number(id));
+  const team = id => id == null ? null : getRaw(ctx.db, 'teams', Number(id));
+  const sameFacility = (left, right, label) => {
+    if (left && right && Number(left) !== Number(right)) throw new HttpError(400, `${label} must belong to the same facility.`);
+  };
+  const assertTechnicianMembership = (userId, departmentId) => {
+    if (userId == null || departmentId == null) return;
+    const assigned = staffUser(userId);
+    const dept = department(departmentId);
+    if (!assigned || !dept) throw new HttpError(400, 'Assigned user or department does not exist.');
+    sameFacility(assigned.facility_id, dept.facility_id, 'Assigned technician and department');
+    if (assigned.role === 'technician') {
+      const membership = ctx.db.prepare('SELECT 1 FROM user_departments WHERE user_id = ? AND department_id = ? AND active = 1').get(assigned.id, dept.id);
+      if (!membership) throw new HttpError(400, 'The assigned technician is not authorized for this department.');
+    }
+  };
+
+  if (e.name === 'assets') {
+    const dept = department(merged.department_id);
+    if (merged.department_id != null && (!dept || merged.facility_id == null)) {
+      throw new HttpError(400, 'Choose a facility that owns the selected department.');
+    }
+    sameFacility(merged.facility_id, dept?.facility_id, 'Asset and department');
+    if (merged.current_department_id != null) {
+      const currentDept = department(merged.current_department_id);
+      if (!currentDept) throw new HttpError(400, 'Current department does not exist.');
+      sameFacility(merged.current_facility_id, currentDept.facility_id, 'Current asset location');
+    }
+    if (merged.parent_asset_id != null) {
+      const parent = asset(merged.parent_asset_id);
+      if (!parent) throw new HttpError(400, 'Parent asset does not exist.');
+      sameFacility(merged.facility_id, parent.facility_id, 'Parent and child assets');
+    }
+  }
+
+  if (e.name === 'work_orders') {
+    const linkedAsset = asset(merged.asset_id);
+    const dept = department(merged.department_id);
+    if (linkedAsset && !dept && linkedAsset.department_id != null) {
+      // The owning department is derived from the linked asset when omitted.
+      merged.department_id = linkedAsset.department_id;
+    }
+    const effectiveDept = department(merged.department_id);
+    if (linkedAsset && effectiveDept) sameFacility(linkedAsset.facility_id, effectiveDept.facility_id, 'Work order asset and department');
+    if (merged.assigned_to != null) assertTechnicianMembership(merged.assigned_to, effectiveDept?.id || linkedAsset?.department_id);
+    if (merged.team_id != null) {
+      const assignedTeam = team(merged.team_id);
+      if (!assignedTeam) throw new HttpError(400, 'Work order team does not exist.');
+      sameFacility(linkedAsset?.facility_id || effectiveDept?.facility_id, assignedTeam.facility_id, 'Work order and team');
+    }
+  }
+
+  if (e.name === 'pm_schedules') {
+    const linkedAsset = asset(merged.asset_id);
+    if (!linkedAsset) throw new HttpError(400, 'Choose an existing asset for the PM schedule.');
+    if (merged.assigned_to != null) assertTechnicianMembership(merged.assigned_to, linkedAsset.department_id);
+    if (merged.team_id != null) {
+      const assignedTeam = team(merged.team_id);
+      if (!assignedTeam) throw new HttpError(400, 'PM schedule team does not exist.');
+      sameFacility(linkedAsset.facility_id, assignedTeam.facility_id, 'PM schedule and team');
+    }
+  }
+
+  if (e.name === 'teams') {
+    const lead = staffUser(merged.lead_id);
+    if (lead) sameFacility(merged.facility_id, lead.facility_id, 'Team lead and team');
+  }
+
+  if (e.name === 'team_members') {
+    const assignedTeam = team(merged.team_id);
+    const assigned = staffUser(merged.user_id);
+    if (!assignedTeam || !assigned) throw new HttpError(400, 'Team and member must exist.');
+    sameFacility(assignedTeam.facility_id, assigned.facility_id, 'Team member and team');
+  }
+
+  if (e.name === 'users' && merged.facility_id != null) {
+    const otherFacilityMembership = ctx.db.prepare(`SELECT 1 FROM user_departments ud
+      JOIN departments d ON d.id = ud.department_id WHERE ud.user_id = ? AND d.facility_id <> ? LIMIT 1`)
+      .get(merged.id || 0, Number(merged.facility_id));
+    if (otherFacilityMembership) throw new HttpError(400, 'Remove or reassign department memberships before changing the user home facility.');
+  }
+
+  if (e.name === 'user_departments') {
+    const assignedUser = staffUser(merged.user_id);
+    const dept = department(merged.department_id);
+    if (!assignedUser || !dept || !assignedUser.facility_id || Number(assignedUser.facility_id) !== Number(dept.facility_id)) {
+      throw new HttpError(400, 'The authorized department must belong to the user home facility.');
+    }
+  }
+
+  if (e.name === 'service_requests') {
+    const dept = department(merged.department_id);
+    const linkedAsset = asset(merged.asset_id);
+    if (dept && linkedAsset) sameFacility(dept.facility_id, linkedAsset.facility_id, 'Service request asset and department');
+  }
+
   if (e.name === 'users' && Number(merged.facility_scope_all) === 1 && merged.role !== 'admin') {
     throw new HttpError(400, 'Global facility access can only be granted to an administrator.');
   }
