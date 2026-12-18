@@ -68,3 +68,50 @@ test('AI assistant stays disabled and makes no provider call without a server ke
 test('AI assistant rejects non-biomedical roles', () => {
   assert.throws(() => ai.status({ user: { role: 'requester' } }), { status: 403 });
 });
+
+test('AI assistance writes a non-sensitive audit event without storing the prompt', async () => {
+  const previousMedicoreKey = process.env.MEDICORE_AI_API_KEY;
+  const previousOpenAiKey = process.env.OPENAI_API_KEY;
+  process.env.MEDICORE_AI_API_KEY = 'test-key-not-used-by-mocked-provider';
+  delete process.env.OPENAI_API_KEY;
+  const auditRows = [];
+  const ctx = {
+    user: { id: 9001, username: 'biomed', role: 'technician' },
+    db: { prepare(sql) { return { run(...params) { auditRows.push({ sql, params }); } }; } },
+  };
+  const item = {
+    asset_id: 91,
+    manufacturer: 'Example Medical',
+    model: 'Monitor X',
+    device_category: 'Patient Monitor',
+    asset_criticality: 'High',
+    asset_status: 'Active',
+    review_priority: 'Review',
+    priority_points: 35,
+    rule_version: '1.0',
+    evidence: [{ code: 'OVERDUE_PM', label: 'Preventive maintenance is overdue', points: 25 }],
+    recommendations: ['Review the overdue PM schedule.'],
+  };
+  try {
+    const result = await ai.ask(ctx, {
+      asset_id: 91,
+      question: 'What checks should be completed first?',
+    }, { list: () => ({ items: [item] }) }, async () => ({
+      answer: 'Verify the approved maintenance procedure.',
+      model: 'test-model',
+    }));
+    assert.equal(result.advisory_only, true);
+    assert.equal(auditRows.length, 1);
+    assert.match(auditRows[0].sql, /INSERT INTO audit_log/);
+    assert.equal(auditRows[0].params[3], 'ai-assist');
+    assert.equal(auditRows[0].params[4], 'assets');
+    assert.equal(auditRows[0].params[5], 91);
+    assert.doesNotMatch(JSON.stringify(auditRows[0].params), /What checks should be completed first/);
+    assert.match(auditRows[0].params[7], /OVERDUE_PM/);
+  } finally {
+    if (previousMedicoreKey === undefined) delete process.env.MEDICORE_AI_API_KEY;
+    else process.env.MEDICORE_AI_API_KEY = previousMedicoreKey;
+    if (previousOpenAiKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = previousOpenAiKey;
+  }
+});
