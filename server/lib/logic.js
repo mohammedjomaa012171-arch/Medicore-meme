@@ -543,9 +543,11 @@ function workload(ctx) {
 function generatePMs(ctx) {
   const db = ctx.db;
   const t = today();
+  const scoped = ctx.user ? dataScope.scopeSql(ctx.user, 'pm_schedules') : null;
   const due = db.prepare(`SELECT * FROM pm_schedules WHERE active = 1
     AND (deferred_until IS NULL OR deferred_until <= ?)
-    AND date(next_due, '-' || COALESCE(lead_days, 14) || ' days') <= ?`).all(t, t);
+    AND date(next_due, '-' || COALESCE(lead_days, 14) || ' days') <= ?
+    ${scoped ? 'AND ' + scoped.sql : ''}`).all(t, t, ...(scoped ? scoped.params : []));
   const created = [];
   for (const s of due) {
     const exists = db.prepare(`SELECT id FROM work_orders WHERE pm_schedule_id = ? AND (status NOT IN ('Completed','Closed','Cancelled') OR due_date = ?)`).get(s.id, s.next_due);
