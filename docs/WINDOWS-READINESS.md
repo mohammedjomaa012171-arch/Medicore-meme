@@ -25,15 +25,15 @@ Open PowerShell as Administrator in the application folder:
 powershell -ExecutionPolicy Bypass -File scripts\install-windows.ps1
 ```
 
-The installer creates the local configuration if missing, adds an inbound Windows Firewall rule for the configured port, registers the application as a startup scheduled task, and starts it. The default port is TCP 8080.
+The installer creates a protected local configuration and one-time setup token, adds an inbound Windows Firewall rule only for HTTPS remote listeners, registers the application as a startup scheduled task, and starts it. The default port is TCP 8080.
 
-For a temporary evaluation without registering a startup task, run:
+For a temporary evaluation without registering a startup task, run the installer in foreground mode so it creates and protects the one-time setup token:
 
 ```powershell
-node server\server.js
+powershell -ExecutionPolicy Bypass -File scripts\install-windows.ps1 -NoService -NoFirewall
 ```
 
-Then open `http://localhost:8080`. On another authorized computer, use the Windows server's local IP or DNS name. Complete first-run setup by creating the administrator account. Use a unique strong password and a monitored administrator email address.
+Then open `http://localhost:8080` on the server. Enter the setup token configured by the administrator before creating the first account. Remote clients require built-in HTTPS or a trusted TLS reverse proxy; do not use plain HTTP from another computer. Use a unique strong password and a monitored administrator email address.
 
 ## Verify the Windows installation
 
@@ -46,7 +46,7 @@ powershell -ExecutionPolicy Bypass -File scripts\test-windows.ps1
 For a non-default address or port:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\test-windows.ps1 -Url http://192.168.1.20:8080
+powershell -ExecutionPolicy Bypass -File scripts\test-windows.ps1 -Url https://cmms.hospital.local
 ```
 
 The script checks the Node.js runtime, required application files, local configuration JSON, `/api/health` and `/api/setup/status`. A successful result confirms basic runtime and HTTP availability only. It does not replace role-by-role acceptance testing, a backup-restore drill, security review, or clinical engineering validation.
@@ -54,7 +54,7 @@ The script checks the Node.js runtime, required application files, local configu
 ## Network and security acceptance
 
 - Restrict inbound access to hospital subnets that need the application; do not expose TCP 8080 directly to the public internet.
-- Use HTTPS for access beyond a trusted isolated network and for phone-camera QR scanning. Coordinate certificate issuance and renewal with IT.
+- Use HTTPS for every remote connection and for phone-camera QR scanning. Coordinate certificate issuance and renewal with IT.
 - For remote access, use the hospital-approved VPN or secure tunnel. Do not enable public access without an IT security review.
 - Use named staff accounts and the least-privilege roles. Test admin, supervisor, technician, requester and viewer permissions before go-live.
 - Do not enter patient-identifiable information into optional external AI prompts. External AI is optional, and its requests require explicit consent; verify the current privacy controls and hospital approval before enabling it.

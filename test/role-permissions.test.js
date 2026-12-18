@@ -7,6 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { entities, ROLES } = require('../server/schema');
 const { can } = require('../server/lib/auth');
+const logic = require('../server/lib/logic');
 
 const user = role => ({ id: 1, username: 'test-user', role });
 
@@ -35,6 +36,13 @@ test('viewer is read-only across operational entities', () => {
     assert.equal(can(viewer, entities[name], 'write'), false, `viewer must not write ${name}`);
     assert.equal(can(viewer, entities[name], 'delete'), false, `viewer must not delete ${name}`);
   }
+});
+
+test('viewer cannot complete a test run', () => {
+  let databaseAccessed = false;
+  const ctx = { user: user('viewer'), db: { prepare() { databaseAccessed = true; throw new Error('unexpected database access'); } } };
+  assert.throws(() => logic.completeRun(ctx, 1, {}), error => error.status === 403);
+  assert.equal(databaseAccessed, false);
 });
 
 test('technician can maintain operational records but cannot perform manager-only deletion', () => {

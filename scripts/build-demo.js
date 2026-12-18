@@ -36,7 +36,7 @@ if (!sameTree) {
 fs.mkdirSync(path.join(OUT, 'config'), { recursive: true });
 const cfgFile = path.join(OUT, 'config', 'libre.config.json');
 if (!fs.existsSync(cfgFile)) {
-  fs.writeFileSync(cfgFile, JSON.stringify({ host: '0.0.0.0', port: PORT, dataDir: 'data', sessionHours: 12, backup: { enabled: false } }, null, 2) + '\n');
+  fs.writeFileSync(cfgFile, JSON.stringify({ host: '127.0.0.1', port: PORT, dataDir: 'data', sessionHours: 12, backup: { enabled: false } }, null, 2) + '\n');
 }
 
 // Fresh data.

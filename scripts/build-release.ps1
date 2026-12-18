@@ -59,8 +59,8 @@ Copyright (C) 2026 CreativeMed LLC - GNU AGPL v3.0 or later
 1. Read REQUIREMENTS.md (hardware, OS, network, remote access).
 2. Install Node.js 24 LTS from https://nodejs.org
 3. Windows: run  powershell -ExecutionPolicy Bypass -File scripts\install-windows.ps1  as Administrator
-   Try it without installing: double-click start-libre.cmd (Windows)
-4. Open http://<server>:8080 and create the administrator account.
+   Try it without registering a startup task: run scripts\install-windows.ps1 -NoService -NoFirewall as Administrator
+4. Open http://localhost:8080 on the server, enter the one-time setup token printed by the installer, and create the administrator account. Configure HTTPS before enabling remote access.
 
 Full instructions: docs\INSTALL.md
 "@ | Set-Content -Path (Join-Path $stage 'INSTALL.txt') -Encoding UTF8

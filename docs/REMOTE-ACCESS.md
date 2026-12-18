@@ -8,14 +8,13 @@ from most to least secure. **Always use HTTPS for anything beyond the local netw
 
 ## Option A — Hospital VPN (recommended)
 
-No changes to MediCore are needed. Users connect to the VPN and then browse to
-`https://cmms.hospital.local` (or `http://server:8080`). Ask IT to allow the MediCore port through the VPN.
+Users connect to the VPN and then browse to `https://cmms.hospital.local`. Ask IT to provide TLS and allow only the required application access through the VPN.
 
 ## Option B — Zero-trust tunnel (Tailscale, Cloudflare Tunnel, etc.)
 
 Install the tunnel agent on the MediCore server. Nothing needs to be opened on the firewall.
 
-* **Tailscale:** install it on the server and on users' devices. Users browse to `http://<server-tailnet-name>:8080`. Turn on Tailscale HTTPS certificates if you want camera scanning on phones.
+* **Tailscale:** install it on the server and on users' devices. Enable Tailscale HTTPS certificates and use `https://<server-tailnet-name>`.
 * **Cloudflare Tunnel:** `cloudflared tunnel --url http://localhost:8080`, then protect the hostname with Cloudflare Access (SSO / one-time PIN). Set `"trustProxy": true`.
 
 ## Option C — Internet-facing reverse proxy with automatic HTTPS (Caddy)
@@ -36,7 +35,7 @@ ports 80/443 forwarded to the server.
    ```
 3. Start Caddy. It obtains and renews a Let's Encrypt certificate automatically.
 
-For Windows servers, use IIS with Application Request Routing or Caddy as the reverse proxy. Configure the proxy to forward HTTPS traffic to the local MediCore address and enable `trustProxy`.
+For Windows servers, use IIS with Application Request Routing or Caddy as the reverse proxy. Configure the proxy to forward HTTPS traffic to the local MediCore address and enable `trustProxy`. MediCore refuses to bind a non-loopback HTTP listener; use built-in HTTPS for direct remote connections.
 
 Hardening checklist for internet exposure:
 * Keep Node.js, IIS/Caddy and Windows patched.
@@ -55,6 +54,7 @@ and follow option C on that VM. Take provider-level disk snapshots in addition t
 If you have a certificate from your organization's CA:
 ```json
 {
+  "host": "0.0.0.0",
   "port": 443,
   "https": { "enabled": true, "certFile": "config/cert.pem", "keyFile": "config/key.pem", "redirectHttpPort": 80 }
 }
