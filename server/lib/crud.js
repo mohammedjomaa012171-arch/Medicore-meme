@@ -547,4 +547,4 @@ function redact(e, obj) {
   const o = { ...obj }; delete o.password_hash; return o;
 }
 
-module.exports = { HttpError, on, list, get, getRaw, create, update, remove, audit, attachLabels, labelsFor, rowLabel, VIEWS, today, nowIso, insertRow, updateRow, coerce };
+module.exports = { HttpError, on, list, get, getRaw, create, update, remove, audit, attachLabels, labelsFor, rowLabel, VIEWS, today, nowIso, insertRow, updateRow, coerce, guardFounderAccountMutation };
