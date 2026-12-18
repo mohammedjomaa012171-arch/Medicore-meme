@@ -75,6 +75,7 @@ test('a submitter cannot approve their own source; a separate supervisor can app
     content: 'This approved hospital procedure describes the preventive maintenance evidence and inspection process for biomedical equipment.',
     page_ref: 'Page 1', section_ref: 'Section 1',
   }] });
+  assert.throws(() => knowledge.review(supervisor, source.id, { action: 'approve' }), { status: 400 }, 'approval must include a reviewer rationale');
   const approved = knowledge.review(supervisor, source.id, { action: 'approve', note: 'Source owner and internal use verified.' });
   assert.equal(approved.status, 'approved');
   assert.equal(approved.retrieval_ready, true, 'a reviewed source with staged text can be retrieved after approval');
