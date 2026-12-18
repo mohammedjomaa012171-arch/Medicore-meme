@@ -90,12 +90,13 @@ test('PM Planner', async (t) => {
 
     // Moving a month later exceeds the 30-day grace: supervisor + reason required.
     assert.equal((await api('POST', '/api/pm/reschedule', { items, target_month: ym(2), day_mode: 'keep' })).status, 400);
-    const tech = (await api('POST', '/api/e/users', { username: 'tech', full_name: 'Tech One', role: 'technician', email: 'tech@example.org' })).data.row;
+    const tech = (await api('POST', '/api/e/users', { username: 'tech', full_name: 'Tech One', role: 'technician', email: 'tech@example.org', facility_id: fac.id })).data.row;
+    assert.equal((await api('POST', '/api/e/user_departments', { user_id: tech.id, department_id: ed.id, active: 1 })).status, 200);
     await api('POST', `/api/users/${tech.id}/password`, { password: 'TechPass123' });
     const adminCookie = cookie; cookie = '';
     await api('POST', '/api/auth/login', { username: 'tech', password: 'TechPass123' });
     await api('POST', '/api/auth/password', { current: 'TechPass123', password: 'TechPass456' });
-    assert.equal((await api('POST', '/api/pm/reschedule', { items, target_month: ym(2), day_mode: 'keep', reason: 'busy' })).status, 403);
+    assert.equal((await api('POST', '/api/pm/reschedule', { items, target_month: ym(2), day_mode: 'keep', reason: 'busy' })).status, 404, 'a technician cannot enumerate another department PM schedules');
     // Moving EARLIER is fine for a technician: ED PMs from month+3 to month+2.
     const earlier = schedules.slice(4, 6).map(s => ({ schedule_id: s.id, from: s.next_due }));
     const e = await api('POST', '/api/pm/reschedule', { items: earlier, target_month: ym(2), day_mode: 'keep' });
