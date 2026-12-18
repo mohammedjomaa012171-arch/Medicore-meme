@@ -1,6 +1,6 @@
 # MediCore
 
-**Innovative Solutions for Better Healthcare**
+**MediCore · Healthcare Technology Management**
 
 MediCore is a branded healthcare technology management workspace for medical equipment inventory, maintenance, service requests, compliance evidence and reporting. This edition is based on the open-source Libre CMMS platform; upstream licensing and copyright notices remain in force.
 
@@ -11,7 +11,7 @@ Copyright © 2026 **CreativeMed LLC**. Licensed under the [GNU AGPL v3.0 or late
 Libre manages the full lifecycle of medical equipment: inventory, work orders, preventive
 maintenance, guided test procedures with automatic pass/fail, calibration traceability,
 recalls, parts, vendors and contracts, compliance evidence and reporting. It runs on **one
-server in your facility** and everyone uses it through a web browser, on site or remotely.
+Windows server in your facility** and everyone uses it through a web browser, on site or remotely.
 
 * **Zero dependencies:** Node.js 24 and nothing else. No database server, no npm packages. The database is one SQLite file.
 * **Traceable:** every test record ties together the asset, the approved procedure version, the technician, the test equipment and its calibration status, every measurement against its limits, and electronic signatures, in one auditable record.
@@ -19,22 +19,20 @@ server in your facility** and everyone uses it through a web browser, on site or
 
 ## Quick start
 
-```bash
-# Requires Node.js 24 LTS - https://nodejs.org
-node server/server.js
-```
-Open http://localhost:8080, create the administrator, and optionally load the demonstration data.
+1. Install Node.js 24 LTS from https://nodejs.org.
+2. Open PowerShell in the project folder.
+3. Run `node server/server.js`.
+4. Open http://localhost:8080, create the administrator, and optionally load the demonstration data.
 
-On Windows you can double-click `start-libre.cmd`. To install as a service, see [docs/INSTALL.md](docs/INSTALL.md).
+On Windows you can double-click `start-libre.cmd`. To install as a Windows startup service, see [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Documentation
 
 | Document | Contents |
 |---|---|
-| [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | Hardware, OS, network, HTTPS, remote-access ("internet server") options, client devices, backup |
-| [docs/INSTALL.md](docs/INSTALL.md) | Windows and Linux installation, configuration, upgrades, backup/restore, troubleshooting |
-| [docs/REMOTE-ACCESS.md](docs/REMOTE-ACCESS.md) | VPN, tunnels, reverse proxy (Caddy/nginx), built-in HTTPS |
-| [docs/DEPLOY-DOCKER.md](docs/DEPLOY-DOCKER.md) | Docker, persistent SQLite storage and optional automatic HTTPS with Caddy |
+| [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | Windows server hardware, network, HTTPS, remote-access, client devices, backup |
+| [docs/INSTALL.md](docs/INSTALL.md) | Windows installation, configuration, upgrades, backup/restore, troubleshooting |
+| [docs/REMOTE-ACCESS.md](docs/REMOTE-ACCESS.md) | VPN, secure tunnels, reverse proxy and built-in HTTPS |
 | [docs/USER-GUIDE.md](docs/USER-GUIDE.md) | Day-to-day use by role |
 | [docs/MEDICORE-BRANDING.md](docs/MEDICORE-BRANDING.md) | MediCore identity and upstream attribution |
 | [docs/MEDICORE-MOBILE-UX.md](docs/MEDICORE-MOBILE-UX.md) | Mobile navigation and responsive behavior |
@@ -62,16 +60,20 @@ On Windows you can double-click `start-libre.cmd`. To install as a service, see 
 
 ## Building a release
 
+Run in PowerShell:
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\build-release.ps1
 ```
-This produces `dist/libre-<version>.zip` (ready to install), `dist/libre-<version>-source.zip`, `dist/libre-demo-<version>.zip` (ready-to-run demo with fictional data), and SHA-256 checksums.
+
+This produces Windows-ready application, source and demo ZIP archives plus SHA-256 checksums.
 
 ## Development
 
-```bash
-node --test        # end-to-end API tests
+```powershell
+node --test
 ```
+
 See [CONTRIBUTING.md](CONTRIBUTING.md). Contributions require agreeing to the CreativeMed LLC contributor license terms.
 
 ---
