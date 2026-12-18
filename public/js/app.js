@@ -42,8 +42,6 @@ const S = { meta: null, user: null };
 const UI_LANGUAGE_KEY = 'medicore.ui.language';
 const UI_TEXT = {
   ar: {
-    'Innovative solutions for better healthcare':'حلول مبتكرة لرعاية صحية أفضل',
-    'MediCore MEME — Innovative solutions for better healthcare':'MediCore MEME — حلول مبتكرة لرعاية صحية أفضل',
     'Dashboard':'لوحة التحكم','Scan / Find Asset':'مسح / البحث عن جهاز','Inventory Mode':'وضع الجرد',
     'Device Lookup':'البحث عن الأجهزة','Maintenance':'الصيانة','Equipment':'الأجهزة الطبية','Help Desk':'مكتب طلبات الخدمة',
     'Inventory':'المخزون','Vendors & Contracts':'الموردون والعقود','Compliance':'الامتثال','Knowledge':'المعرفة',
