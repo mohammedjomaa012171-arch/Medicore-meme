@@ -59,6 +59,8 @@ test('Libre end-to-end', async (t) => {
     assert.equal(request.requested_by_name, 'Admin User');
     assert.equal(request.asset_count, 1);
     assert.equal(request.quantity, 3);
+    assert.match(request.label_material, /Industrial PET/i);
+    assert.equal(request.station_name, 'MediCore Hospital Print Station');
     assert.equal(request.status, 'Pending');
     assert.equal((await api('POST', '/api/label-requests/' + created.data.id + '/action', { action: 'approve' })).status, 200);
     assert.equal((await api('GET', '/api/label-requests/' + created.data.id + '/preview')).status, 409, 'approved jobs cannot be previewed before the print station starts them');
