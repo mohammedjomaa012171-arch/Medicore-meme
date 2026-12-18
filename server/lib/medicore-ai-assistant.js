@@ -38,6 +38,16 @@ function requireStaff(ctx) {
   }
 }
 
+function questionHasPatientIdentifiers(value) {
+  const normalized = String(value || '')
+    .replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
+    .replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)));
+  const explicitIdentifiers = /\\b(?:mrn|medical record(?: number)?|patient (?:name|id|phone|address)|date of birth|dob|national id)\\b|رقم الملف الطبي|رقم المريض|اسم المريض|تاريخ الميلاد/i;
+  const email = /\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b/i;
+  const longIdentifier = /\\b\\d{10,15}\\b/;
+  return explicitIdentifiers.test(normalized) || email.test(normalized) || longIdentifier.test(normalized);
+}
+
 function validateQuestion(value) {
   const question = String(value || '').trim();
   if (question.length < 8) throw new HttpError(400, 'Enter a specific engineering question (at least 8 characters).');
@@ -59,10 +69,14 @@ function buildEquipmentContext(item) {
       priority_band: item.review_priority,
       priority_points: item.priority_points,
       rule_version: item.rule_version,
-      evidence: (item.evidence || []).map(x => ({
-        code: x.code, finding: x.label, detail: x.detail, points: x.points,
+      // Evidence details can contain free-text round findings. Keep only
+      // stable rule codes, fixed labels and numeric weights in external context.
+      evidence: (item.evidence || []).slice(0, 8).map(x => ({
+        code: String(x.code || '').slice(0, 80),
+        finding: String(x.label || '').slice(0, 160),
+        points: Number.isFinite(Number(x.points)) ? Number(x.points) : 0,
       })),
-      suggested_actions: (item.recommendations || []).slice(0, 8),
+      suggested_actions: (item.recommendations || []).slice(0, 8).map(x => String(x).slice(0, 500)),
     },
     maintenance: {
       overdue_preventive_maintenance_count: Number(item.overdue_pm_count || 0),
@@ -76,11 +90,20 @@ function buildEquipmentContext(item) {
         latest_completed_type: item.latest_completed_work_order_type || null,
         latest_completed_at: item.latest_completed_work_order_at || null,
       },
-      maintenance_trend: item.maintenance_trend || {
-        status: 'Insufficient History',
-        method: 'Descriptive work-order trend indicators; not a predictive model or failure probability.',
-        signals: [],
-      },
+      maintenance_trend: (() => {
+        const trend = item.maintenance_trend || {};
+        return {
+          status: trend.status || 'Insufficient History',
+          method: 'Descriptive work-order trend indicators; not a predictive model or failure probability.',
+          completed_corrective_work_orders_180_days: Number(trend.completed_corrective_work_orders_180_days || 0),
+          recent_90_day_count: Number(trend.recent_90_day_count || 0),
+          preceding_90_day_count: Number(trend.preceding_90_day_count || 0),
+          signals: (trend.signals || []).slice(0, 8).map(signal => ({
+            code: String(signal.code || '').slice(0, 80),
+            label: String(signal.label || '').slice(0, 160),
+          })),
+        };
+      })(),
       latest_inspection_status: item.latest_round_status || null,
       latest_inspection_date: item.latest_round_date || null,
       calibration_due_date: item.cal_due_date || null,
@@ -290,6 +313,11 @@ async function ask(ctx, body = {}, reviewModule, provider = askProvider) {
 
   // External inference is used only when a provider key exists AND the user
   // explicitly opts in for this single request. Otherwise stay on this server.
+  // A checkbox is not enough if the prompt itself visibly contains common
+  // patient identifiers. Reject these before any external request is made.
+  if (body.external_ai_consent === true && configured() && questionHasPatientIdentifiers(question)) {
+    throw new HttpError(400, 'Remove patient names, medical record numbers, contact details or other patient identifiers before using external AI.');
+  }
   const useExternalProvider = body.external_ai_consent === true && configured();
   const result = useExternalProvider
     ? await provider(question, context)
@@ -315,4 +343,4 @@ async function ask(ctx, body = {}, reviewModule, provider = askProvider) {
   };
 }
 
-module.exports = { status, ask, validateQuestion, buildEquipmentContext };
+module.exports = { status, ask, validateQuestion, questionHasPatientIdentifiers, buildEquipmentContext };
