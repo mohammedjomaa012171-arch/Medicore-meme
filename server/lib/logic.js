@@ -503,19 +503,39 @@ function bulkWorkOrders(ctx, body = {}) {
   return result;
 }
 
-function workload(db) {
+function workload(ctx) {
+  const db = ctx.db;
   const t = today();
+  const userScope = dataScope.scopeSql(ctx.user, 'users');
+  const workOrderScope = dataScope.scopeSql(ctx.user, 'work_orders');
+  const teamScope = dataScope.scopeSql(ctx.user, 'teams');
+  const userFilter = userScope ? `u.id IN (SELECT id FROM users WHERE ${userScope.sql})` : '1 = 1';
+  const workOrderFilter = alias => workOrderScope ? `${alias}.id IN (SELECT id FROM work_orders WHERE ${workOrderScope.sql})` : '1 = 1';
+  const teamFilter = alias => teamScope ? `${alias}.id IN (SELECT id FROM teams WHERE ${teamScope.sql})` : '1 = 1';
   const techs = db.prepare(`SELECT u.id, u.full_name, u.role, u.available, u.skills,
-      (SELECT COUNT(*) FROM work_orders w WHERE w.assigned_to = u.id AND w.status NOT IN ('Completed','Closed','Cancelled')) open,
-      (SELECT COUNT(*) FROM work_orders w WHERE w.assigned_to = u.id AND w.status NOT IN ('Completed','Closed','Cancelled') AND w.due_date < ?) overdue,
-      (SELECT COUNT(*) FROM work_orders w WHERE w.assigned_to = u.id AND w.status NOT IN ('Completed','Closed','Cancelled') AND w.priority IN ('Urgent','Emergency')) urgent,
-      (SELECT group_concat(t.name, ', ') FROM team_members m JOIN teams t ON t.id = m.team_id WHERE m.user_id = u.id) teams
-    FROM users u WHERE u.active = 1 AND u.role IN ('technician','supervisor','admin') ORDER BY u.full_name`).all(t);
+      (SELECT COUNT(*) FROM work_orders w WHERE w.assigned_to = u.id AND w.status NOT IN ('Completed','Closed','Cancelled') AND ${workOrderFilter('w')}) open,
+      (SELECT COUNT(*) FROM work_orders w WHERE w.assigned_to = u.id AND w.status NOT IN ('Completed','Closed','Cancelled') AND w.due_date < ? AND ${workOrderFilter('w')}) overdue,
+      (SELECT COUNT(*) FROM work_orders w WHERE w.assigned_to = u.id AND w.status NOT IN ('Completed','Closed','Cancelled') AND w.priority IN ('Urgent','Emergency') AND ${workOrderFilter('w')}) urgent,
+      (SELECT group_concat(t.name, ', ') FROM team_members m JOIN teams t ON t.id = m.team_id WHERE m.user_id = u.id AND ${teamFilter('t')}) teams
+    FROM users u WHERE u.active = 1 AND u.role IN ('technician','supervisor','admin') AND ${userFilter}
+    ORDER BY u.full_name`).all(
+      ...(workOrderScope ? workOrderScope.params : []),
+      t, ...(workOrderScope ? workOrderScope.params : []),
+      ...(workOrderScope ? workOrderScope.params : []),
+      ...(teamScope ? teamScope.params : []),
+      ...(userScope ? userScope.params : []),
+    );
+  const userPredicate = userScope ? `u.id IN (SELECT id FROM users WHERE ${userScope.sql})` : '1 = 1';
   const teams = db.prepare(`SELECT t.id, t.name, t.specialty,
-      (SELECT COUNT(*) FROM team_members m WHERE m.team_id = t.id) members,
-      (SELECT COUNT(*) FROM work_orders w WHERE w.team_id = t.id AND w.status NOT IN ('Completed','Closed','Cancelled')) open,
-      (SELECT COUNT(*) FROM work_orders w WHERE w.team_id = t.id AND w.assigned_to IS NULL AND w.status NOT IN ('Completed','Closed','Cancelled')) queue
-    FROM teams t WHERE t.active = 1 ORDER BY t.name`).all();
+      (SELECT COUNT(*) FROM team_members m JOIN users u ON u.id = m.user_id WHERE m.team_id = t.id AND ${userPredicate}) members,
+      (SELECT COUNT(*) FROM work_orders w WHERE w.team_id = t.id AND w.status NOT IN ('Completed','Closed','Cancelled') AND ${workOrderFilter('w')}) open,
+      (SELECT COUNT(*) FROM work_orders w WHERE w.team_id = t.id AND w.assigned_to IS NULL AND w.status NOT IN ('Completed','Closed','Cancelled') AND ${workOrderFilter('w')}) queue
+    FROM teams t WHERE t.active = 1 AND ${teamFilter('t')} ORDER BY t.name`).all(
+      ...(userScope ? userScope.params : []),
+      ...(workOrderScope ? workOrderScope.params : []),
+      ...(workOrderScope ? workOrderScope.params : []),
+      ...(teamScope ? teamScope.params : []),
+    );
   return { techs, teams };
 }
 
