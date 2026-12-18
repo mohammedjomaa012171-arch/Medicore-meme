@@ -99,6 +99,14 @@ The report returns summary counts, department aggregates and daily activity. Inv
 
 The response includes a rule version, evidence codes, point contributions, review-priority band and suggested engineering actions. This v1 is a transparent deterministic rules engine, not a trained predictive model or connected external AI service. Points rank review attention only; they are not a probability, clinical risk certification or device-safety decision. The endpoint never changes asset status, creates or closes work orders, changes inventory, or authorizes return to service. A qualified human reviewer remains responsible for every action.
 
+### Engineering decision history
+| Method | Path | Body / query |
+|---|---|---|
+| POST | `/api/medicore/engineering-review/decisions` | `{ asset_id, decision, notes, work_order_id? }`; decision is Action Planned, Deferred, Not Applicable, Escalated or More Information Required. Notes are required. An optional work order must belong to the selected asset. |
+| GET | `/api/medicore/engineering-review/decisions?asset_id=&limit=` | Read-only decision history (limit 1–500; optional asset filter). Returns the reviewer, rationale, optional linked work order and an immutable snapshot of the rule evidence used at decision time. |
+
+Decision capture records human judgement only. It does not create or update work orders, alter asset service status, change inventory or approve equipment for clinical use.
+
 ## Inventory Mode & Unable To Locate
 | Method | Path | Body |
 |---|---|---|
