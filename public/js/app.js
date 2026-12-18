@@ -2759,13 +2759,21 @@ async function viewLabels(el, params) {
   el.replaceChildren(
     h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Asset Labels'), h('div', { class: 'muted small' }, `${r.rows.length} asset(s) · ${Math.max(1, Math.min(100, Number(params.copies) || 1))} copy/copies each`)),
       h('div', { class: 'actions' }, h('a', { class: 'btn', href: '#/label-requests' }, 'Print station queue'),
-        params.request ? h('button', { class: 'btn primary', onclick: async () => { await api('POST', `/api/label-requests/${Number(params.request)}/action`, { action: 'printed' }); toast('Print completion recorded'); } }, 'Confirm printed') : null,
-        h('button', { class: 'btn primary', onclick: () => window.print() }, 'Print'))),
+        params.request ? h('button', { class: 'btn primary', onclick: () => window.print() }, 'Print approved labels') : null)),
     h('div', { class: 'card toolbar no-print', style: 'align-items:flex-end' },
       h('div', {}, h('label', { class: 'small muted' }, 'Code type'), sel('code', { qr: 'QR code', barcode: 'Barcode (Code 128)', both: 'QR code + barcode' })),
       h('div', {}, h('label', { class: 'small muted' }, 'QR code contains'), sel('qr_content', { url: 'Service request link (any phone camera)', tag: 'Asset tag only' })),
       h('div', {}, h('label', { class: 'small muted' }, 'Label size'), sel('size', Object.fromEntries(Object.entries(LABEL_SIZES).map(([k, v]) => [k, v.label])))),
-      h('label', { class: 'check', style: 'padding-bottom:.5rem' }, perPage, 'One label per page (thermal label printer)')),
+      h('label', { class: 'check', style: 'padding-bottom:.5rem' }, perPage, 'One label per page (thermal label printer)'),
+      !params.request ? h('div', { class: 'label-request-controls' },
+        h('label', {}, 'Copies per asset', h('input', { type: 'number', min: 1, max: 100, value: '1', id: 'label-copies' })),
+        h('label', {}, 'Priority', h('select', { id: 'label-priority' }, h('option', { value: 'Normal' }, 'Normal'), h('option', { value: 'High' }, 'High'), h('option', { value: 'Urgent' }, 'Urgent'))),
+        h('button', { class: 'btn primary', onclick: async () => {
+          const copies = Number($('#label-copies').value);
+          if (!Number.isInteger(copies) || copies < 1 || copies > 100) return toast('Copies must be between 1 and 100', true);
+          const result = await api('POST', '/api/label-requests', { asset_ids: r.rows.map(x => x.id), quantity: copies, priority: $('#label-priority').value }).catch(fail);
+          if (result) { toast(`Print request #${result.id} submitted by ${result.requested_by_name}`); go('#/label-requests'); }
+        } }, 'Request hospital printing')) : null),
     h('div', { class: 'no-print' }, warn,
       h('div', { class: 'banner info' }, `${S.meta.labels.printer_station || 'MediCore Hospital Print Station'} · ${S.meta.labels.material_spec || 'Industrial PET/polyester + permanent acrylic adhesive + resin thermal-transfer ribbon'}. Validate the chosen stock against hospital disinfectants before procurement.`)), pageStyle, sheet);
   render();
@@ -2777,7 +2785,6 @@ async function viewLabelRequests(el) {
   const rows = result.rows || [];
   const manager = ['admin', 'supervisor'].includes(S.user.role);
   const station = h('input', { type: 'text', value: S.meta.labels.printer_station || 'MediCore Hospital Print Station' });
-  const statusClass = s => ({ Pending: 'warn', Approved: 'ok', Printing: 'info', Printed: 'ok', Rejected: 'bad' }[s] || '');
   const cards = rows.map(row => {
     const assetIds = row.asset_ids || JSON.parse(row.asset_ids_json || '[]');
     const preview = ['Approved', 'Printing', 'Printed'].includes(row.status)
