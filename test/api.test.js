@@ -506,6 +506,45 @@ test('Libre end-to-end', async (t) => {
       'facility B administrator cannot reject facility A label requests');
     assert.equal((await api('GET', `/api/label-requests/${qrFacilityA.data.id}/preview`)).status, 404,
       'facility B administrator cannot preview facility A labels');
+
+    const technician = await api('POST', '/api/e/users', {
+      username: 'facility-b-tech', full_name: 'Facility B Technician',
+      role: 'technician', email: 'facility-b-tech@example.org',
+      facility_id: foreignFacility.data.row.id,
+    });
+    assert.equal(technician.status, 200, JSON.stringify(technician.data));
+    assert.equal((await api('POST', '/api/e/user_departments', {
+      user_id: technician.data.row.id, department_id: foreignDepartment.data.row.id, active: 1,
+    })).status, 200);
+    assert.equal((await api('POST', `/api/users/${technician.data.row.id}/password`, {
+      password: 'TechPass123',
+    })).status, 200);
+
+    cookie = '';
+    assert.equal((await api('POST', '/api/auth/login', {
+      username: 'facility-b-tech', password: 'TechPass123',
+    })).status, 200);
+    assert.equal((await api('POST', '/api/auth/password', {
+      current: 'TechPass123', password: 'TechPass456',
+    })).status, 200);
+    const technicianQueueBefore = await api('GET', '/api/label-requests');
+    assert.equal(technicianQueueBefore.status, 200, JSON.stringify(technicianQueueBefore.data));
+    assert.equal(technicianQueueBefore.data.rows.length, 0,
+      'technician must not see label requests submitted by another user');
+    const technicianRequest = await api('POST', '/api/label-requests', {
+      asset_ids: [foreignAsset.data.row.id], quantity: 1,
+    });
+    assert.equal(technicianRequest.status, 200, JSON.stringify(technicianRequest.data));
+    const technicianQueueAfter = await api('GET', '/api/label-requests');
+    assert.deepEqual(technicianQueueAfter.data.rows.map(row => row.id), [technicianRequest.data.id],
+      'technician sees only their own authorized label requests');
+    assert.equal((await api('POST', `/api/label-requests/${qrFacilityB.data.id}/action`, { action: 'approve' })).status, 403,
+      'technician cannot approve hospital print requests');
+
+    cookie = '';
+    assert.equal((await api('POST', '/api/auth/login', {
+      username: 'facility-b-admin', password: 'FacilityPass456',
+    })).status, 200);
     assert.equal((await api('GET', `/api/e/assets/${foreignAsset.data.row.id}`)).status, 200);
     const originalAsset = (await api('GET', '/api/e/assets?q=RGH-00001')).data;
     assert.equal(originalAsset.total, 0, 'assets from Facility A are not visible');
