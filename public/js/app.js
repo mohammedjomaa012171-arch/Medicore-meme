@@ -270,7 +270,30 @@ Object.assign(UI_TEXT.ar, {
   'Asset criticality is High': 'تصنيف أهمية الجهاز مرتفع',
   'High user-entered asset risk score': 'درجة مخاطر مرتفعة مدخلة في سجل الجهاز',
   'Test equipment calibration is overdue': 'معايرة جهاز الاختبار متأخرة',
-  'Cybersecurity review flag': 'مؤشر يستدعي مراجعة الأمن السيبراني'
+  'Cybersecurity review flag': 'مؤشر يستدعي مراجعة الأمن السيبراني',
+  'Engineering Decision Log': 'سجل القرارات الهندسية',
+  'Human-reviewed decisions captured against the evidence available at the time of review.': 'القرارات التي وثقها المهندسون بناءً على الأدلة المتاحة وقت المراجعة.',
+  'Record engineering decision': 'تسجيل القرار الهندسي',
+  'Record the engineering rationale and next review or follow-up.': 'سجّل المبررات الهندسية وموعد المراجعة أو المتابعة التالية.',
+  'Decision': 'القرار',
+  'Engineering rationale (required)': 'المبررات الهندسية (مطلوبة)',
+  'This records the human decision only. It does not change the asset, work order or inventory.': 'هذا يسجل القرار البشري فقط ولا يغيّر الجهاز أو أمر العمل أو المخزون.',
+  'Action Planned': 'تم التخطيط للإجراء',
+  'Deferred': 'مؤجل',
+  'Not Applicable': 'لا ينطبق',
+  'Escalated': 'تم التصعيد',
+  'More Information Required': 'تتطلب معلومات إضافية',
+  'Save decision': 'حفظ القرار',
+  'Engineering decision saved': 'تم حفظ القرار الهندسي',
+  'Enter at least five characters of engineering rationale.': 'أدخل خمسة أحرف على الأقل لتوضيح المبررات الهندسية.',
+  'Decision history': 'سجل القرارات',
+  'Date': 'التاريخ',
+  'Reviewer': 'المراجع',
+  'Work order': 'أمر العمل',
+  'Rationale': 'المبررات',
+  'Evidence snapshot': 'ملخص الأدلة',
+  'No engineering decisions have been recorded.': 'لم يتم تسجيل قرارات هندسية بعد.',
+  'Decision history records the human reviewer’s rationale and a snapshot of the rule evidence. It is not an automatic authorization to repair, release or return equipment to clinical use.': 'يسجل سجل القرارات مبررات المراجع البشري وملخص الأدلة المستخدمة. ولا يمثل تصريحاً تلقائياً بالإصلاح أو الإطلاق أو إعادة الجهاز للاستخدام السريري.'
 });
 
 UI_TEXT.ar["My open tasks"] = "مهامي المفتوحة";
