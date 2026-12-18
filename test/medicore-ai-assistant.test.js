@@ -185,7 +185,8 @@ test('maintenance trend compares consecutive 90-day periods descriptively', () =
   assert.equal(result.status, 'Pattern To Review');
   assert.equal(result.signals[0].code, 'RECENT_CORRECTIVE_ACTIVITY_INCREASE');
   assert.match(result.signals[0].detail, /4.*versus 1/);
-  assert.doesNotMatch(JSON.stringify(result), /failure probability|predicted failure date/i);
+  assert.match(result.method, /not a predictive model/);
+  assert.doesNotMatch(JSON.stringify(result.signals), /failure probability|predicted failure date/i);
 });
 
 test('maintenance trend does not flag stable or lower recent counts', () => {
