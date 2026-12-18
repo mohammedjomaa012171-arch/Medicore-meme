@@ -66,9 +66,33 @@ test('a submitter cannot approve their own source; a separate supervisor can app
   });
   assert.throws(() => knowledge.review(submitter, source.id, { action: 'start_review' }), { status: 403 });
   assert.equal(knowledge.review(supervisor, source.id, { action: 'start_review' }).status, 'under_review');
+  assert.throws(() => knowledge.review(supervisor, source.id, { action: 'approve' }), { status: 409 }, 'a source without extracted text cannot become approved');
+  knowledge.ingestChunks(submitter, source.id, { chunks: [{
+    heading: 'Source review text',
+    content: 'This approved hospital procedure describes the preventive maintenance evidence and inspection process for biomedical equipment.',
+    page_ref: 'Page 1', section_ref: 'Section 1',
+  }] });
   const approved = knowledge.review(supervisor, source.id, { action: 'approve', note: 'Source owner and internal use verified.' });
   assert.equal(approved.status, 'approved');
-  assert.equal(approved.retrieval_ready, false, 'metadata approval does not mean document content has been ingested or indexed');
+  assert.equal(approved.retrieval_ready, true, 'a reviewed source with staged text can be retrieved after approval');
+});
+
+test('knowledge text rejects obvious patient identifiers before storage', () => {
+  const facility = addFacility('Privacy Hospital');
+  const technicianId = addUser('privacy-tech', 'technician', facility);
+  const ctx = context(technicianId, 'technician', facility);
+  const source = knowledge.submit(ctx, {
+    domain_id: 'KD-03', title: 'Privacy test technical manual', source_type: 'oem_manual',
+    publisher: 'Example OEM', document_ref: 'PRIV-MANUAL-01',
+    licence_status: 'permission_granted', permitted_use: 'Internal technical reference',
+  });
+  assert.throws(() => knowledge.ingestChunks(ctx, source.id, { chunks: [{
+    content: 'Patient MRN: 12345678 is recorded next to the device alarm history.',
+  }] }), { status: 400 });
+  assert.throws(() => knowledge.ingestChunks(ctx, source.id, { chunks: [{
+    content: 'اسم المريض: أحمد محمد ورقم الملف الطبي: 12345 موجود في السجل.',
+  }] }), { status: 400 });
+  assert.equal(knowledge.list(ctx, {}).rows[0].chunk_count, 0);
 });
 
 test('knowledge sources are isolated to the submitting facility', () => {
