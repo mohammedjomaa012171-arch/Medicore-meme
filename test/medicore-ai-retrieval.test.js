@@ -46,6 +46,9 @@ function addApprovedSource(submitter, reviewer, title, sourceRef) {
   });
   assert.equal(staged.content_ingested, true);
   assert.equal(staged.retrieval_ready, false);
+  assert.throws(() => knowledge.ingestChunks(submitter, source.id, { chunks: [{
+    content: 'Replacing extracted knowledge text after submission must require a new source revision.',
+  }] }), { status: 409 }, 'source text is immutable once the first extraction is staged');
   assert.equal(knowledge.retrieve(submitter, 'How do I perform preventive maintenance on a ventilator?').results.length, 0,
     'quarantined chunks must never be searchable as approved evidence');
   knowledge.review(reviewer, source.id, { action: 'start_review', note: 'Source checked.' });
