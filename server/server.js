@@ -21,6 +21,7 @@ const medicoreAlerts = require('./lib/medicore-alerts');
 const medicoreReports = require('./lib/medicore-reports');
 const medicoreEngineeringReview = require('./lib/medicore-engineering-review');
 const medicoreAiAssistant = require('./lib/medicore-ai-assistant');
+const localAiClient = require('./lib/local-ai-client');
 const deviceLookup = require('./lib/device-lookup');
 const pmPlanner = require('./lib/pm-planner');
 const emailReports = require('./lib/email-reports');
@@ -36,11 +37,17 @@ function loadConfig() {
   const defaults = {
     host: '0.0.0.0', port: 8080, dataDir: 'data', https: { enabled: false, certFile: '', keyFile: '', redirectHttpPort: 0 },
     sessionHours: 12, maxUploadMB: 50, backup: { enabled: true, hour: 2, keep: 14, dir: '' }, trustProxy: false,
+    ai: { port: 8091, model: 'qwen2.5:7b', embeddingModel: 'nomic-embed-text', ollamaUrl: 'http://127.0.0.1:11434' },
   };
   const file = process.env.LIBRE_CONFIG || path.join(ROOT, 'config', 'libre.config.json');
   let cfg = {};
   if (fs.existsSync(file)) cfg = JSON.parse(fs.readFileSync(file, 'utf8'));
-  const c = { ...defaults, ...cfg, https: { ...defaults.https, ...cfg.https }, backup: { ...defaults.backup, ...cfg.backup } };
+  const c = {
+    ...defaults, ...cfg,
+    https: { ...defaults.https, ...cfg.https },
+    backup: { ...defaults.backup, ...cfg.backup },
+    ai: { ...defaults.ai, ...cfg.ai },
+  };
   if (process.env.LIBRE_PORT) c.port = Number(process.env.LIBRE_PORT);
   if (process.env.LIBRE_HOST) c.host = process.env.LIBRE_HOST;
   if (process.env.LIBRE_DATA_DIR) c.dataDir = process.env.LIBRE_DATA_DIR;
@@ -548,6 +555,14 @@ route('GET', '/api/medicore/reports/rounds', (ctx) => medicoreReports.list(ctx, 
 route('GET', '/api/medicore/ai/status', (ctx) => medicoreAiAssistant.status(ctx));
 route('POST', '/api/medicore/ai/ask', async (ctx) =>
   medicoreAiAssistant.ask(ctx, await jsonBody(ctx.req), medicoreEngineeringReview));
+route('POST', '/api/medicore/ai/design', async (ctx) =>
+  medicoreAiAssistant.design(ctx, await jsonBody(ctx.req)));
+route('POST', '/api/medicore/ai/test', async (ctx) =>
+  medicoreAiAssistant.testConnection(ctx, await jsonBody(ctx.req)));
+route('POST', '/api/medicore/ai/settings', async (ctx) => {
+  const body = await jsonBody(ctx.req);
+  return dbm.tx(db, () => medicoreAiAssistant.updateSettings(ctx, body));
+});
 route('GET', '/api/medicore/engineering-review/decisions', (ctx) => medicoreEngineeringReview.listDecisions(ctx, ctx.query));
 route('POST', '/api/medicore/engineering-review/decisions', async (ctx) =>
   medicoreEngineeringReview.recordDecision(ctx, await jsonBody(ctx.req)));
@@ -786,7 +801,10 @@ async function handle(req, res) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', 'text/plain');
     return serveStatic(req, res, pathname);
   }
-  const ctx = { db, req, res, ip: clientIp(req), query: Object.fromEntries(url.searchParams) };
+  const ctx = {
+    db, req, res, ip: clientIp(req), query: Object.fromEntries(url.searchParams),
+    uploadDir: config.uploadDir,
+  };
   try {
     let found = null; let params = {};
     for (const r of routes) {
@@ -847,6 +865,11 @@ function jobs() {
 
 // ---------------- start ----------------
 function start() {
+  const selectedAiProvider = String(process.env.MEDICORE_AI_PROVIDER || dbm.getSetting(db, 'medicore_ai_provider', 'ollama')).toLowerCase();
+  const localModel = process.env.MEDICORE_OLLAMA_MODEL
+    || (['ollama', 'local'].includes(selectedAiProvider) ? process.env.MEDICORE_AI_MODEL : null)
+    || config.ai.model;
+  localAiClient.start({ ...config.ai, model: localModel });
   let server;
   if (config.https.enabled) {
     server = https.createServer({
@@ -873,7 +896,13 @@ function start() {
   });
   setTimeout(jobs, 5000);
   setInterval(jobs, 60 * 60e3);
-  const shutdown = () => { console.log('Shutting down...'); server.close(); try { db.close(); } catch {} process.exit(0); };
+  const shutdown = () => {
+    console.log('Shutting down...');
+    localAiClient.stop();
+    server.close();
+    try { db.close(); } catch {}
+    process.exit(0);
+  };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
 }

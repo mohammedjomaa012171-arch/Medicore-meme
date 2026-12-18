@@ -41,8 +41,52 @@ Copy `config/libre.config.example.json` to `config/libre.config.json` and edit i
 | `sessionHours` | `12` | How long users stay signed in. |
 | `maxUploadMB` | `50` | Largest attachment allowed. |
 | `backup.enabled/hour/keep/dir` | `true/2/14/data/backups` | Automatic daily backup. |
+| `ai.port` | `8091` | Loopback-only MediCore AI service port; do not expose it through the firewall. |
+| `ai.ollamaUrl` | `http://127.0.0.1:11434` | Ollama on this computer; non-loopback hosts are rejected. |
+| `ai.model` | `qwen2.5:7b` | Local Ollama chat model. |
+| `ai.embeddingModel` | `nomic-embed-text` | Embeddings model used for readiness and the local provider interface. |
 
 Environment variables `LIBRE_PORT`, `LIBRE_HOST`, `LIBRE_DATA_DIR` and `LIBRE_CONFIG` override the file.
+
+### Optional local AI
+
+Install Ollama on the same Windows host and install the configured model(s) before disconnecting that host from the internet. See [MediCore AI setup](MEDICORE_AI_ASSISTANT.md). The MediCore startup task starts its private AI service automatically; Ollama must also be running. Do not add a Windows Firewall rule for ports 8091 or 11434. If Ollama is offline or the model is missing, CMMS operations continue and AI reports the local provider unavailable.
+
+### Optional Gemini/OpenAI providers
+
+The default provider is local Ollama. An administrator can switch between configured providers in **MediCore AI → AI Settings**; this setting is stored in the existing SQLite settings table. Setting `MEDICORE_AI_PROVIDER` in the Windows machine environment makes the provider environment-managed instead of UI-editable. `MEDICORE_AI_MODEL` similarly locks the selected model. API credentials are read only by the MediCore server and are never returned to the browser or written to application logs. Gemini and OpenAI requests require explicit per-request user consent.
+
+Supported environment variables:
+
+| Variable | Purpose |
+|---|---|
+| `MEDICORE_AI_PROVIDER` | Optional server-managed provider: `ollama`, `gemini`, or `openai`. Defaults to the administrator's saved preference, then `ollama`. |
+| `GEMINI_API_KEY` | Google Gemini key, required only when Gemini is selected. |
+| `MEDICORE_AI_MODEL` | Optional server-managed model for the selected provider. Without it, the administrator can set provider-supported Gemini/OpenAI models in AI Settings. |
+| `OLLAMA_BASE_URL` | Optional Ollama URL; must resolve to a loopback address on the same computer. Defaults to `http://127.0.0.1:11434`. |
+| `MEDICORE_AI_API_KEY` | Optional OpenAI-compatible API key (legacy MediCore variable). |
+| `OPENAI_API_KEY` | Optional OpenAI key; used when `MEDICORE_AI_API_KEY` is not set. |
+| `MEDICORE_AI_ENABLED` | Set to `false` to force AI off; this cannot be overridden in the UI. |
+
+Set secrets at the Windows machine scope for the account running the MediCore scheduled task, then restart the task so it receives the updated environment. Avoid typing keys as command-line arguments or committing them to configuration files. One option is to prompt securely in an elevated PowerShell session:
+
+```powershell
+function Set-MediCoreMachineSecret([string]$Name) {
+  $secure = Read-Host "Enter $Name" -AsSecureString
+  $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+  try {
+    $value = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer)
+    [Environment]::SetEnvironmentVariable($Name, $value, 'Machine')
+    $value = $null
+  } finally {
+    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer)
+  }
+}
+Set-MediCoreMachineSecret 'GEMINI_API_KEY'
+Restart-ScheduledTask -TaskName 'MediCore CMMS'
+```
+
+For OpenAI, prompt for `OPENAI_API_KEY` instead. For local-only operation, select Ollama and install the model; no API key or paid AI account is needed. The settings page's **Test connection** action is administrator-only and sends no equipment or conversation content.
 
 ## Upgrading
 

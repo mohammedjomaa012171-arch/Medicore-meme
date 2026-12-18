@@ -26,6 +26,14 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check server/server.js
+          node --check server/ai-service.js
+          node --check server/ai/provider-manager.js
+          node --check server/ai/providers/ollama.js
+          node --check server/ai/providers/gemini.js
+          node --check server/ai/providers/openai.js
+          node --check server/ai/providers/http-json.js
+          node --check server/lib/local-ai-client.js
+          node --check server/lib/knowledge-retrieval.js
           node --check public/js/app.js
           node --check public/js/portal.js
           node --check public/js/pwa.js

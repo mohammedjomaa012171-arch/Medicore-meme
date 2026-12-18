@@ -68,10 +68,15 @@ Field definitions: `GET /api/meta` or `server/schema.js`.
 ## MediCore AI Assistant
 | Method | Path | Body |
 |---|---|---|
-| GET | `/api/medicore/ai/status` | Reports whether the optional server-side AI provider is configured. |
-| POST | `/api/medicore/ai/ask` | `{ asset_id, question, external_ai_consent: true }`; the server rejects requests without explicit per-request consent and returns advisory text, evidence codes and a safety disclaimer. |
+| GET | `/api/medicore/ai/status` | Returns the selected provider/model, configured provider availability, and AI enabled state. API keys are never returned. |
+| POST | `/api/medicore/ai/test` | `{ provider: "ollama" \| "gemini" \| "openai" }`; admin-only connectivity check. Sends no CMMS data. |
+| POST | `/api/medicore/ai/settings` | `{ provider, enabled, model? }`; admin-only. Saves non-secret preferences in SQLite. `MEDICORE_AI_PROVIDER` and `MEDICORE_AI_MODEL` environment variables override the UI. |
+| POST | `/api/medicore/ai/ask` | `{ asset_id, question, provider?, history? }`; provider is `ollama`, `gemini` or `openai`, defaulting to the configured provider. External providers require `external_ai_consent: true` on every request. Returns advisory text, authorized source citations and evidence references. |
+| POST | `/api/medicore/ai/design` | `{ brief, provider? }`; creates a human-reviewable system-design draft. Gemini/OpenAI requires `external_ai_consent: true`. |
 
-The optional assistant is disabled until the Windows server is configured with `MEDICORE_AI_API_KEY`. It uses the selected asset's structured equipment and maintenance evidence; free-text inspection notes, asset tags, serial numbers, facility/department names and work-order identifiers are excluded. The browser requires explicit per-request consent before submission. The submitted question is sent as entered after consent, so staff must not include patient-identifiable information. Only admin, supervisor and technician roles may use it. Requests are rate-limited and do not change operational records. See [MEDICORE_AI_ASSISTANT.md](MEDICORE_AI_ASSISTANT.md) for configuration, privacy and safety boundaries.
+Only admin, supervisor and technician roles may use the assistant. Only administrators may test providers or change AI settings. Gemini and OpenAI credentials remain in the Windows server environment; external requests require fresh consent, and provider health checks send no CMMS data. Ollama is loopback-only. Requests are rate-limited and cannot change operational records. See [MEDICORE_AI_ASSISTANT.md](MEDICORE_AI_ASSISTANT.md) for Windows setup and privacy details.
+
+The system-design endpoint does not load or transmit equipment records. Its brief is limited to 5,000 characters, shares the existing per-user AI rate limit, and records only request metadata in the audit log. Its output is a draft and is never applied to source code, database schema or operational records.
 
 ## MediCore Daily Biomedical Rounds
 Daily Biomedical Rounds is an equipment-condition inspection workflow, separate from Inventory Mode (physical asset verification). It snapshots active assets in the selected department and records inspection observations without silently changing the asset register's service status.

@@ -373,11 +373,132 @@ Object.assign(UI_TEXT.ar, {
   'Do not enter patient names, medical record numbers, clinical notes or other patient-identifiable information. AI advice is not a safety certification or authorization to return equipment to clinical use.': 'لا تدخل أسماء المرضى أو أرقام ملفاتهم أو الملاحظات السريرية أو أي بيانات تكشف هويتهم. توصيات الذكاء الاصطناعي ليست شهادة سلامة ولا تصريحاً بإعادة الجهاز للاستخدام السريري.',
   'Evidence codes: ': 'رموز الأدلة: ',
   'Confirm external AI data sharing before sending.': 'يجب الموافقة على مشاركة البيانات مع مزود الذكاء الاصطناعي الخارجي قبل الإرسال.',
-  'I approve sending this equipment and maintenance context and my question to the configured external AI provider. I confirm that my question contains no patient-identifiable information.': 'أوافق على إرسال بيانات الجهاز والصيانة وسؤالي إلى مزود الذكاء الاصطناعي الخارجي المُعدّ. وأؤكد أن سؤالي لا يحتوي على معلومات تكشف هوية أي مريض.'
+  'I approve sending this equipment and maintenance context and my question to the configured external AI provider. I confirm that my question contains no patient-identifiable information.': 'أوافق على إرسال بيانات الجهاز والصيانة وسؤالي إلى مزود الذكاء الاصطناعي الخارجي المُعدّ. وأؤكد أن سؤالي لا يحتوي على معلومات تكشف هوية أي مريض.',
+  'Local Ollama': 'Ollama المحلي',
+  'Local Ollama is ready.': 'محرك Ollama المحلي جاهز.',
+  'Equipment context and authorized document excerpts stay on this computer.': 'تبقى بيانات الجهاز ومقتطفات الوثائق المصرح بها على هذا الحاسوب.',
+  'Local AI is unavailable. Install/start Ollama and install the configured model; the CMMS remains usable without AI.': 'الذكاء الاصطناعي المحلي غير متاح. ثبّت Ollama وشغّله وثبّت النموذج المحدد؛ يظل نظام CMMS قابلاً للاستخدام دون الذكاء الاصطناعي.',
+  'AI provider': 'مزود الذكاء الاصطناعي',
+  'External AI · per-request consent required': 'ذكاء اصطناعي خارجي · يتطلب موافقة لكل طلب',
+  'Local AI draft': 'مسودة ذكاء اصطناعي محلي',
+  'External AI draft': 'مسودة ذكاء اصطناعي خارجي',
+  'Local': 'محلي',
+  'External': 'خارجي',
+  'The design brief and fixed MediCore constraints are processed locally.': 'تُعالج موجزات التصميم وقيود MediCore الثابتة محلياً.',
+  'Local mode keeps the brief on this computer; external mode requires separate consent.': 'يُبقي الوضع المحلي الموجز على هذا الحاسوب؛ ويتطلب الوضع الخارجي موافقة منفصلة.',
+  'Do not include patient-identifiable information, passwords, API keys, production data or other secrets. Local mode keeps the brief on this computer; external mode requires separate consent.': 'لا تُدرج معلومات تكشف هوية المرضى أو كلمات مرور أو مفاتيح API أو بيانات إنتاج أو أسراراً أخرى. يُبقي الوضع المحلي الموجز على هذا الحاسوب؛ ويتطلب الوضع الخارجي موافقة منفصلة.',
+  'Home': 'الرئيسية',
+  'Scan': 'مسح',
+  'MediCore AI Design Lead': 'قائد تصميم النظام MediCore AI',
+  'System Design Lead': 'قائد تصميم النظام',
+  'Equipment Guidance': 'إرشادات الأجهزة',
+  'Turn a product need into a reviewable system design proposal.': 'حوّل احتياج المنتج إلى مقترح تصميم نظام قابل للمراجعة.',
+  'Incremental feature architecture': 'بنية تدريجية للميزة',
+  'Authorization and department isolation': 'الصلاحيات وعزل الأقسام',
+  'Mobile and bilingual workflow': 'سير عمل للهواتف وثنائي اللغة',
+  'Safe AI capability': 'قدرة ذكاء اصطناعي آمنة',
+  'Describe the user problem, desired outcome, constraints and what should remain unchanged.': 'صف مشكلة المستخدم والنتيجة المطلوبة والقيود وما يجب أن يبقى دون تغيير.',
+  'Design starting point': 'نقطة بدء التصميم',
+  'System design brief': 'موجز تصميم النظام',
+  'Generate design proposal': 'إنشاء مقترح التصميم',
+  'Designing proposal…': 'جارٍ إعداد المقترح…',
+  'Preparing a draft design proposal for human review…': 'جارٍ إعداد مسودة تصميم لمراجعتها بشرياً…',
+  'AI draft · not approved': 'مسودة ذكاء اصطناعي · غير معتمدة',
+  'AI design request failed.': 'تعذر إنشاء مقترح التصميم بالذكاء الاصطناعي.',
+  'Describe the system design objective.': 'صف هدف تصميم النظام.',
+  'AI provider is configured. Only the design brief and fixed MediCore design constraints are sent; no equipment records are included.': 'تم إعداد مزود الذكاء الاصطناعي. سيُرسل موجز التصميم وقيود MediCore الثابتة فقط، دون أي سجلات للأجهزة.',
+  'Design guardrails: preserve the existing MediCore/Libre application; target Windows; keep the real backend and database connected; enforce server-side roles and department scope; support English, Arabic RTL, mobile and desktop. Every proposal remains a human-reviewed draft.': 'ضوابط التصميم: الحفاظ على تطبيق MediCore/Libre الحالي؛ استهداف Windows؛ إبقاء الواجهة متصلة بالخادم وقاعدة البيانات الفعلية؛ فرض الأدوار ونطاق الأقسام على الخادم؛ دعم العربية RTL والإنجليزية والهواتف والحواسيب. يظل كل مقترح مسودة لمراجعة بشرية.',
+  'Do not include patient-identifiable information, passwords, API keys, production data or other secrets. The brief is sent to the configured external AI provider only after you approve each request.': 'لا تُدرج معلومات تكشف هوية المرضى أو كلمات مرور أو مفاتيح API أو بيانات إنتاج أو أسراراً أخرى. لن يُرسل الموجز إلى مزود الذكاء الاصطناعي الخارجي إلا بعد موافقتك على كل طلب.',
+  'Include the user problem, expected outcome, constraints and what must not change. The response should identify assumptions, dependencies, security, migration, tests, risks and rollout.': 'أدرج مشكلة المستخدم والنتيجة المتوقعة والقيود وما يجب ألا يتغير. ينبغي أن يحدد الرد الافتراضات والاعتماديات والأمن والترحيل والاختبارات والمخاطر وخطة الإطلاق.',
+  'I approve sending this design brief to the configured external AI provider. It contains no patient-identifiable information, credentials, secrets or production data.': 'أوافق على إرسال موجز التصميم إلى مزود الذكاء الاصطناعي الخارجي المُعدّ. ولا يتضمن معلومات تكشف هوية المرضى أو بيانات اعتماد أو أسراراً أو بيانات إنتاج.',
+  'System Design': 'تصميم النظام'
 });
 
 UI_TEXT.ar["My open tasks"] = "مهامي المفتوحة";
 UI_TEXT.ar["Overdue"] = "متأخر";
+Object.assign(UI_TEXT.ar, {
+  'AI Settings': 'إعدادات الذكاء الاصطناعي',
+  'MediCore AI Settings': 'إعدادات MediCore AI',
+  'Configure the biomedical engineering assistant and verify provider connectivity.': 'اضبط مساعد الهندسة الطبية الحيوية وتحقق من اتصال المزود.',
+  'Engineering assistant': 'المساعد الهندسي',
+  'API keys remain on the Windows server and are never returned to this page. External providers receive equipment context only after per-request consent.': 'تبقى مفاتيح API على خادم Windows ولا تُرسل إلى هذه الصفحة. لا تتلقى المزودات الخارجية سياق الجهاز إلا بعد موافقة لكل طلب.',
+  'AI provider': 'مزود الذكاء الاصطناعي',
+  'Model': 'النموذج',
+  'Ollama model selection is managed with MEDICORE_AI_MODEL or MEDICORE_OLLAMA_MODEL on the Windows server.': 'يُدار اختيار نموذج Ollama عبر MEDICORE_AI_MODEL أو MEDICORE_OLLAMA_MODEL على خادم Windows.',
+  'Model selection is managed by MEDICORE_AI_MODEL on the Windows server.': 'يُدار اختيار النموذج عبر MEDICORE_AI_MODEL على خادم Windows.',
+  'Enter a provider-supported model name. The model name is not a secret.': 'أدخل اسم نموذج يدعمه المزود. اسم النموذج ليس سراً.',
+  'Enable MediCore AI': 'تفعيل MediCore AI',
+  'Disabling AI does not affect CMMS features. Only an administrator can save settings or test a provider.': 'لا يؤثر تعطيل الذكاء الاصطناعي في وظائف CMMS. يمكن للمسؤول فقط حفظ الإعدادات أو اختبار المزود.',
+  'Test connection': 'اختبار الاتصال',
+  'Testing connection…': 'جارٍ اختبار الاتصال…',
+  'Save settings': 'حفظ الإعدادات',
+  'Saving settings…': 'جارٍ حفظ الإعدادات…',
+  'Provider configuration': 'إعدادات المزود',
+  'Provider': 'المزود',
+  'Configured': 'تم الإعداد',
+  'Connection': 'الاتصال',
+  'Yes': 'نعم',
+  'No': 'لا',
+  'Not tested': 'لم يُختبر',
+  'Available': 'متاح',
+  'Unavailable': 'غير متاح',
+  ' · Not configured on server': ' · غير مضبوط على الخادم',
+  'This provider is not configured': 'لم يتم إعداد هذا المزود',
+  'Checking provider availability. No equipment or conversation data is sent.': 'جارٍ التحقق من توفر المزود. لا تُرسل بيانات الأجهزة أو المحادثة.',
+  'Connection timed out.': 'انتهت مهلة الاتصال.',
+  'Unable to connect to the configured AI provider.': 'تعذر الاتصال بمزود الذكاء الاصطناعي المضبوط.',
+  'Provider test failed.': 'فشل اختبار المزود.',
+  'Could not save AI settings.': 'تعذر حفظ إعدادات الذكاء الاصطناعي.',
+  'MediCore AI is currently disabled.': 'تم تعطيل MediCore AI حالياً.',
+  'MediCore AI is disabled by the administrator.': 'عطّل المسؤول MediCore AI.',
+  'Local': 'محلي',
+  'External': 'خارجي',
+  'Ask MediCore AI': 'اسأل MediCore AI',
+  'Consulting AI…': 'جارٍ استشارة الذكاء الاصطناعي…',
+  'Preparing an advisory response from the selected equipment evidence…': 'جارٍ إعداد رد إرشادي استناداً إلى أدلة الجهاز المحدد…',
+  'I approve sending this equipment and maintenance context, this question, and the conversation history to the selected external AI provider. I confirm that they contain no patient-identifiable information.': 'أوافق على إرسال سياق الجهاز والصيانة والسؤال وسجل المحادثة إلى مزود الذكاء الاصطناعي الخارجي المحدد. وأؤكد خلوها من معلومات تكشف هوية المرضى.',
+  'I approve sending this design brief to the selected external AI provider. It contains no patient-identifiable information, credentials, secrets or production data.': 'أوافق على إرسال موجز التصميم إلى مزود الذكاء الاصطناعي الخارجي المحدد. ولا يتضمن معلومات تكشف هوية المرضى أو بيانات اعتماد أو أسراراً أو بيانات إنتاج.',
+  'Confirm external AI data sharing before sending.': 'أكد مشاركة البيانات مع الذكاء الاصطناعي الخارجي قبل الإرسال.',
+  'Select equipment': 'اختر جهازاً',
+  'Engineering question': 'السؤال الهندسي',
+  'Engineering task template': 'قالب المهمة الهندسية',
+  'Evidence codes: ': 'رموز الأدلة: ',
+  'AI advisory': 'إرشاد بالذكاء الاصطناعي',
+  'Offline rules advisory': 'إرشاد بالقواعد دون اتصال',
+  'MediCore Offline Rules': 'قواعد MediCore المحلية',
+  'MediCore AI': 'MediCore AI',
+  'Conversation history': 'سجل المحادثة',
+  'Clear conversation': 'مسح المحادثة',
+  'You': 'أنت',
+  'is connected and ready': 'متصل وجاهز',
+  'is not currently available. Test the connection or verify the server environment.': 'غير متاح حالياً. اختبر الاتصال أو تحقق من بيئة الخادم.',
+  'connection succeeded. Model: ': 'نجح الاتصال. النموذج: ',
+  'is unavailable.': 'غير متاح.',
+  'Check network access, model availability, and server credentials.': 'تحقق من الشبكة وتوفر النموذج وبيانات اعتماد الخادم.',
+  'Configure the required API key on the Windows server.': 'اضبط مفتاح API المطلوب على خادم Windows.',
+  'Test the connection or verify the server environment.': 'اختبر الاتصال أو تحقق من بيئة الخادم.',
+  'The CMMS remains usable without AI.': 'يظل نظام CMMS قابلاً للاستخدام دون الذكاء الاصطناعي.',
+  'Check its configuration and connection in AI settings.': 'تحقق من إعداداته واتصاله في إعدادات الذكاء الاصطناعي.',
+  'Built-in offline rules remain available. Check the provider connection in AI settings.': 'تظل القواعد المحلية المضمنة متاحة. تحقق من اتصال المزود في إعدادات الذكاء الاصطناعي.',
+  'Ollama inference stays on this computer. Built-in rules-based guidance remains available if Ollama is unavailable. Gemini and OpenAI receive information only after explicit per-request consent.': 'تُعالج طلبات Ollama على هذا الحاسوب. وتظل الإرشادات المحلية القائمة على القواعد متاحة عند تعذر Ollama. ولا تتلقى Gemini وOpenAI أي معلومات إلا بعد موافقة صريحة لكل طلب.',
+  'Ollama (local)': 'Ollama (محلي)',
+  'Ollama inference stays on this computer. Gemini and OpenAI receive information only after explicit per-request consent.': 'تُعالج طلبات Ollama محلياً على هذا الحاسوب. ولا تتلقى Gemini وOpenAI أي معلومات إلا بعد موافقة صريحة لكل طلب.',
+  'API keys remain on the Windows server and are never returned to this page.': 'تبقى مفاتيح API على خادم Windows ولا تُرسل إلى هذه الصفحة.',
+  'External providers receive equipment context only after per-request consent.': 'لا تتلقى المزودات الخارجية سياق الجهاز إلا بعد موافقة صريحة لكل طلب.',
+  'Only an administrator can save settings or test a provider.': 'يمكن للمسؤول فقط حفظ الإعدادات أو اختبار المزود.',
+  'AI draft · not approved': 'مسودة ذكاء اصطناعي · غير معتمدة',
+  'System Design Lead': 'قائد تصميم النظام',
+  'Engineering Review': 'المراجعة الهندسية',
+  'Equipment guidance': 'إرشادات الأجهزة',
+  'Engineering decision support based on the selected equipment record.': 'دعم القرار الهندسي استناداً إلى سجل الجهاز المحدد.',
+  'Templates provide a starting point only. Review and edit the question before sending.': 'توفر القوالب نقطة بداية فقط. راجع السؤال وعدّله قبل الإرسال.',
+  'Example: Based on these findings, what inspection checks should a biomedical engineer perform first?': 'مثال: استناداً إلى هذه النتائج، ما فحوصات المعاينة التي ينبغي لمهندس الأجهزة الطبية إجراؤها أولاً؟',
+  'General engineering review': 'مراجعة هندسية عامة',
+  'Preventive maintenance planning': 'تخطيط الصيانة الوقائية',
+  'Troubleshooting approach': 'منهجية استكشاف الأعطال',
+  'Safety verification checklist': 'قائمة التحقق من السلامة',
+  'Maintenance documentation': 'توثيق الصيانة'
+});
 UI_TEXT.ar["In progress"] = "قيد التنفيذ";
 UI_TEXT.ar["All tasks"] = "كل المهام";
 UI_TEXT.ar["Team queue"] = "قائمة الفريق";
@@ -725,7 +846,7 @@ async function startApp() {
     ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-reports' }, 'MEME Reports') : null,
     ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-engineering-review' }, 'Engineering Review') : null,
     ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-decisions' }, 'Engineering Decision Log') : null,
-    ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-ai' }, 'MediCore AI Assistant') : null,
+    ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-ai?mode=design' }, 'MediCore AI Design Lead') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/lookup' }, 'Device Lookup') : null,
     ...order.filter(g => groups[g]).flatMap(g => [h('div', { class: 'grp' }, g), ...groups[g].flatMap(e => [h('a', { href: `#/list/${e.name}` }, e.plural),
       e.name === 'pm_schedules' && S.user.role !== 'requester' ? h('a', { href: '#/pm-planner' }, 'PM Planner') : null])]),
@@ -836,7 +957,7 @@ async function route() {
   const [path, query] = location.hash.slice(1).split('?');
   const parts = path.split('/').filter(Boolean);
   const params = Object.fromEntries(new URLSearchParams(query || ''));
-  $('.side a, .mobile-nav a').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + path || (parts[0] !== 'list' && a.getAttribute('href') === `#/list/${parts[0]}`)));
+  $$('.side a, .mobile-nav a').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + path || (parts[0] !== 'list' && a.getAttribute('href') === `#/list/${parts[0]}`)));
   content.replaceChildren(h('div', { class: 'muted' }, 'Loading…'));
   window.scrollTo(0, 0);
   try {
@@ -3304,19 +3425,25 @@ async function viewEngineeringDecisionLog(el) {
 async function viewMediCoreAiAssistant(el, params = {}) {
   el.replaceChildren(h('div', { class: 'boot' }, 'Loading MediCore AI assistant…'));
   try {
-    const [status, review] = await Promise.all([
-      api('GET', '/api/medicore/ai/status'),
-      api('GET', '/api/medicore/engineering-review'),
-    ]);
+    const status = await api('GET', '/api/medicore/ai/status');
+    if (params.mode === 'design') return viewMediCoreSystemDesigner(el, status);
+    if (params.mode === 'settings') return viewMediCoreAiSettings(el, status);
+    const review = await api('GET', '/api/medicore/engineering-review');
     const items = review.items || [];
-    const hasExternalProvider = status.external_provider_configured === true;
     const asset = h('select', { class: 'input' },
       h('option', { value: '' }, 'Select equipment'),
       ...items.map(item => h('option', { value: item.asset_id },
         [item.asset_tag, item.manufacturer, item.model, item.asset_description].filter(Boolean).join(' · '))));
     if (items.some(item => String(item.asset_id) === String(params.asset_id || ''))) asset.value = String(params.asset_id);
+    const isArabic = currentUiLanguage() === 'ar';
     const question = h('textarea', { rows: 4, maxlength: 1500, placeholder: 'Example: Based on these findings, what inspection checks should a biomedical engineer perform first?' });
-    const guidancePresets = {
+    const guidancePresets = isArabic ? {
+      general: 'راجع أدلة الجهاز والصيانة المتاحة. لخّص أبرز المسائل الهندسية وحدد المعلومات الناقصة واقترح قائمة تحقق ذات أولوية لطاقم الهندسة الطبية المؤهل.',
+      pm: 'أعد قائمة إرشادية لتخطيط الصيانة الوقائية لهذا الجهاز. اذكر الفحوصات التي يجب مطابقتها مع دليل الشركة المصنعة والأدوات واحتياطات السلامة والتوثيق ومعايير التصعيد. لا تخترع فترات أو حدوداً خاصة بالطراز.',
+      troubleshooting: 'قدّم منهجية آمنة ومتدرجة لاستكشاف العطل بالاستناد إلى الأدلة المتاحة فقط. ابدأ بالفحوصات غير التدخلية وحدد متى يجب إبقاء الجهاز خارج الخدمة والمعلومات المطلوبة قبل المتابعة. لا توجّه إلى تجاوز الإنذارات أو وسائل الحماية.',
+      safety: 'أنشئ قائمة تحقق إرشادية للسلامة الكهربائية والوظيفية المناسبة لفئة الجهاز. ميّز بين الفحص البصري واختبارات التأريض أو تيار التسرب عند الاقتضاء والفحوصات الوظيفية وأجهزة الاختبار المعايرة. ارجع إلى إجراء الشركة المصنعة والمعايير المحلية دون اختراع حدود قبول.',
+      documentation: 'حدّد معلومات الصيانة وسجل الجهاز التي ينبغي توثيقها لضمان التتبع، بما فيها النتائج والقياسات ومعرّفات أجهزة الاختبار والقطع والتغييرات البرمجية أو الإعدادية واعتماد المراجع والمسائل غير المحلولة.',
+    } : {
       general: 'Review the available equipment and maintenance evidence. Summarize the main engineering concerns, identify missing information, and suggest a prioritized verification checklist for qualified biomedical staff.',
       pm: 'Prepare an advisory preventive-maintenance planning checklist for this equipment. Include applicable checks to verify against the OEM service manual, required tools and safety precautions, documentation, and escalation criteria. Do not invent model-specific intervals or tolerances.',
       troubleshooting: 'Provide a safe, step-by-step engineering troubleshooting approach based only on the available evidence. Start with non-invasive checks, identify when the device must remain out of service, and state what information is needed before proceeding. Do not instruct bypassing alarms or protective systems.',
@@ -3327,61 +3454,122 @@ async function viewMediCoreAiAssistant(el, params = {}) {
       ...[['general','General engineering review'],['pm','Preventive maintenance planning'],['troubleshooting','Troubleshooting approach'],['safety','Safety verification checklist'],['documentation','Maintenance documentation']].map(([value,label]) => h('option', { value }, label)));
     const applyFocus = () => { question.value = guidancePresets[focus.value] || guidancePresets.general; };
     focus.addEventListener('change', applyFocus);
-    if (params.source === 'daily-round') question.value = 'Review the latest daily biomedical round evidence for this equipment. What engineering checks and follow-up should be considered?';
-    else if (params.source === 'engineering-review') question.value = 'Explain the engineering review evidence and suggest a prioritized checklist for qualified biomedical staff to verify.';
-    else if (params.source === 'pm-planner') question.value = 'Review this equipment’s preventive-maintenance context. What maintenance planning checks, documentation and engineering follow-up should be verified?';
-
-    const output = h('div', { class: 'stack' });
+    if (params.source === 'daily-round') question.value = isArabic
+      ? 'راجع أحدث نتائج الجولة اليومية لهذا الجهاز. ما الفحوصات الهندسية والمتابعة التي ينبغي أخذها في الاعتبار؟'
+      : 'Review the latest daily biomedical round evidence for this equipment. What engineering checks and follow-up should be considered?';
+    else if (params.source === 'engineering-review') question.value = isArabic
+      ? 'اشرح أدلة المراجعة الهندسية واقترح قائمة تحقق ذات أولوية ليتحقق منها طاقم الهندسة الطبية المؤهل.'
+      : 'Explain the engineering review evidence and suggest a prioritized checklist for qualified biomedical staff to verify.';
+    else if (params.source === 'pm-planner') question.value = isArabic
+      ? 'راجع سياق الصيانة الوقائية لهذا الجهاز. ما فحوصات التخطيط والتوثيق والمتابعة الهندسية التي ينبغي التحقق منها؟'
+      : 'Review this equipment’s preventive-maintenance context. What maintenance planning checks, documentation and engineering follow-up should be verified?';
+    const output = h('div', { class: 'stack', 'aria-live': 'polite' });
+    const conversation = [];
+    asset.addEventListener('change', () => {
+      conversation.length = 0;
+      output.replaceChildren();
+    });
+    const clearConversation = h('button', { class: 'btn small', type: 'button', onclick: () => {
+      conversation.length = 0;
+      output.replaceChildren();
+    } }, 'Clear conversation');
     const consent = h('input', { type: 'checkbox', class: 'check' });
-    const consentRow = hasExternalProvider
-      ? h('label', { class: 'check-row' }, consent,
-          'Optional: use the configured external AI provider for this request. I approve sending the selected equipment context and my question outside this server, and confirm the question contains no patient-identifiable information.')
-      : h('div', { class: 'muted small' },
-          'Offline mode only: no API key, internet connection or external data sharing is required.');
-    const askButton = h('button', { class: 'btn primary', disabled: !status.enabled || !items.length, onclick: async () => {
+    const providerChoice = h('select', { class: 'input' },
+      ...(status.providers || []).map(provider => h('option', {
+        value: provider.id,
+        disabled: !provider.configured,
+      }, provider.label, ' · ', provider.model, (!provider.configured ? ' · Not configured on server' : ''))));
+    providerChoice.value = status.active_provider || 'ollama';
+    const consentRow = h('label', { class: 'check-row' }, consent,
+      'I approve sending this equipment and maintenance context, this question, and the conversation history to the selected external AI provider. I confirm that they contain no patient-identifiable information.');
+    const selectedProvider = () => (status.providers || []).find(provider => provider.id === providerChoice.value);
+    const canSubmit = () => {
+      const selected = selectedProvider();
+      if (!items.length || !status.ai_enabled || !selected?.configured) return false;
+      return selected.external ? consent.checked : selected.id === 'ollama';
+    };
+    const askButton = h('button', { class: 'btn primary', disabled: !canSubmit(), onclick: async () => {
+      if (selectedProvider()?.external && !consent.checked) { toast('Confirm external AI data sharing before sending.', true); return; }
       if (!asset.value) { toast('Select equipment first.', true); return; }
       if (question.value.trim().length < 8) { toast('Enter a specific engineering question.', true); return; }
-      const useExternalProvider = hasExternalProvider && consent.checked;
+      const currentQuestion = question.value.trim();
+      const history = [];
+      let historyLength = 0;
+      for (let index = conversation.length - 2; index >= 0 && history.length < 10; index -= 2) {
+        const pair = conversation.slice(index, index + 2);
+        const pairLength = pair.reduce((total, turn) => total + turn.content.length, 0);
+        if (historyLength + pairLength > 20000) break;
+        history.unshift(...pair);
+        historyLength += pairLength;
+      }
       askButton.disabled = true;
-      askButton.textContent = 'Preparing guidance…';
-      output.replaceChildren(h('div', { class: 'muted' }, 'Preparing an advisory response from the selected equipment evidence…'));
+      askButton.textContent = 'Consulting AI…';
+      const turn = h('section', { class: 'card stack' },
+        h('div', { class: 'banner info' }, h('strong', {}, 'You'), h('div', {}, currentQuestion)),
+        h('div', { class: 'muted' }, 'Preparing an advisory response from the selected equipment evidence…'));
+      output.append(turn);
       try {
         const result = await api('POST', '/api/medicore/ai/ask', {
           asset_id: Number(asset.value),
-          question: question.value.trim(),
-          external_ai_consent: useExternalProvider
+          question: currentQuestion,
+          history,
+          provider: providerChoice.value,
+          external_ai_consent: Boolean(selectedProvider()?.external && consent.checked),
         });
-        output.replaceChildren(
-          h('div', { class: 'card' },
+        const providerLabel = result.mode === 'offline' ? 'MediCore Offline Rules' : selectedProvider()?.label || result.provider;
+        const answer = h('div', { class: 'stack' },
             h('div', { class: 'toolbar' },
-              pill(result.mode === 'external' ? 'External AI advisory' : 'Offline rules advisory'),
-              h('span', { class: 'muted small' }, result.model || 'MediCore guidance')),
+              pill(result.mode === 'offline' ? 'Offline rules advisory' : 'AI advisory'),
+              h('span', { class: 'muted small' }, providerLabel, ' · ', result.model)),
             h('div', { class: 'pre' }, result.answer),
-            h('div', { class: 'muted small' }, 'Evidence codes: ' + (result.evidence_codes || []).join(', '))),
-          h('div', { class: 'banner warn' }, result.disclaimer || 'Guidance requires qualified engineering verification.'));
+            h('div', { class: 'muted small' }, 'Evidence codes: ' + (result.evidence_codes || []).join(', ')),
+            ...(result.sources || []).map(source => h('div', { class: 'card' },
+              h('strong', {}, source.title + (source.revision ? ' · ' + source.revision : '')),
+              h('div', { class: 'muted small' }, source.source_id + ' · ' + source.type),
+              h('div', { class: 'small' }, source.excerpt))),
+            h('div', { class: 'banner warn' }, result.disclaimer || 'AI-generated guidance requires qualified engineering verification.'));
+        turn.lastChild.replaceWith(h('div', { class: 'banner info' }, h('strong', {}, 'MediCore AI'), answer));
+        conversation.push(
+          { role: 'user', content: currentQuestion },
+          { role: 'assistant', content: result.answer.slice(0, 4000) }
+        );
       } catch (e) {
-        output.replaceChildren(h('div', { class: 'banner bad' }, e.message || 'AI request failed.'));
+        turn.lastChild.replaceWith(h('div', { class: 'banner bad' }, e.message || 'AI request failed.'));
       } finally {
         consent.checked = false;
-        askButton.disabled = !status.enabled || !items.length;
+        consentRow.hidden = !selectedProvider()?.external;
+        askButton.disabled = !canSubmit();
         askButton.textContent = 'Ask MediCore AI';
       }
     } }, 'Ask MediCore AI');
-
-    const configuration = hasExternalProvider
-      ? h('div', { class: 'banner ok' }, 'Offline evidence guidance is always available. The external AI provider is optional and is used only when you select the consent checkbox for a request.')
-      : h('div', { class: 'banner ok' }, 'MediCore offline engineering guidance is ready. It uses recorded maintenance evidence and transparent rules; it is not a generative language model and sends no data outside this server.');
-
+    const updateProvider = () => {
+      consentRow.hidden = !selectedProvider()?.external;
+      askButton.disabled = !canSubmit();
+    };
+    consent.addEventListener('change', updateProvider);
+    providerChoice.addEventListener('change', () => { consent.checked = false; updateProvider(); });
+    updateProvider();
+    const configuration = status.enabled
+      ? h('div', { class: 'banner ok' }, h('strong', {}, status.provider.label, ' ', 'is connected and ready'), ' · ', 'Model: ', status.provider.model, '.')
+      : h('div', { class: 'banner warn' }, status.ai_enabled
+        ? h('span', {}, status.provider.label, ' ', 'is unavailable.', ' ', 'Built-in offline rules remain available. Check the provider connection in AI settings.')
+        : 'MediCore AI is disabled by the administrator.');
     el.replaceChildren(
       h('div', { class: 'page-head' },
         h('div', {}, h('h1', {}, 'MediCore AI Assistant'),
           h('div', { class: 'muted' }, 'Engineering decision support based on the selected equipment record.')),
-        h('a', { class: 'btn', href: '#/medicore-engineering-review' }, 'Engineering Review')),
+        h('div', { class: 'actions' },
+          h('a', { class: 'btn', href: '#/medicore-ai?mode=settings' }, 'AI Settings'),
+          h('a', { class: 'btn', href: '#/medicore-ai?mode=design' }, 'System Design Lead'),
+          h('a', { class: 'btn', href: '#/medicore-engineering-review' }, 'Engineering Review'))),
       configuration,
       h('div', { class: 'card stack' },
         h('div', { class: 'banner warn' }, 'Do not enter patient names, medical record numbers, clinical notes or other patient-identifiable information. AI advice is not a safety certification or authorization to return equipment to clinical use.'),
         h('label', {}, 'Equipment'),
         asset,
+        h('label', {}, 'AI provider'),
+        providerChoice,
+        h('div', { class: 'muted small' }, status.privacy),
         h('label', {}, 'Engineering task template'),
         focus,
         h('div', { class: 'muted small' }, 'Templates provide a starting point only. Review and edit the question before sending.'),
@@ -3389,12 +3577,211 @@ async function viewMediCoreAiAssistant(el, params = {}) {
         question,
         consentRow,
         askButton,
+        h('div', { class: 'toolbar' }, h('h2', {}, 'Conversation history'), clearConversation),
         output)
     );
   } catch (e) {
     el.replaceChildren(h('div', { class: 'card' }, h('h1', {}, 'MediCore AI Assistant'),
       h('div', { class: 'banner bad' }, e.message || 'Unable to load the AI assistant.')));
   }
+}
+function viewMediCoreAiSettings(el, status) {
+  const isAdmin = S.user?.role === 'admin';
+  const statusById = new Map((status.providers || []).map(provider => [provider.id, provider]));
+  const providerSelect = h('select', { class: 'input' },
+    ...(status.providers || []).map(provider => h('option', {
+      value: provider.id,
+    }, provider.label, (!provider.configured ? ' · Not configured on server' : ''))));
+  providerSelect.value = status.active_provider || 'ollama';
+  if (status.provider_locked || !isAdmin) providerSelect.disabled = true;
+  const model = h('input', { class: 'input', maxlength: 120, value: status.provider.model });
+  const modelLocked = status.model_locked || providerSelect.value === 'ollama' || !isAdmin;
+  model.disabled = modelLocked;
+  const enabled = h('input', { type: 'checkbox', class: 'check' });
+  enabled.checked = Boolean(status.ai_enabled);
+  enabled.disabled = !isAdmin || status.ai_enabled_locked;
+  const result = h('div', { class: 'stack', 'aria-live': 'polite' });
+  const providerStatus = h('div', { class: 'banner ' + (status.enabled ? 'ok' : 'warn') },
+    status.enabled
+      ? h('span', {}, status.provider.label, ' ', 'is connected and ready', ' (', status.provider.model, ').')
+      : status.ai_enabled
+        ? h('span', {}, status.provider.label, ' ', 'is not currently available. Test the connection or verify the server environment.')
+        : 'MediCore AI is currently disabled.');
+  const updateModelField = () => {
+    const selected = statusById.get(providerSelect.value);
+    model.value = selected?.model || '';
+    model.disabled = status.model_locked || providerSelect.value === 'ollama' || !isAdmin;
+  };
+  providerSelect.addEventListener('change', updateModelField);
+  const test = h('button', { class: 'btn', disabled: !isAdmin, onclick: async () => {
+    test.disabled = true;
+    test.textContent = 'Testing connection…';
+    result.replaceChildren(h('div', { class: 'muted' }, 'Checking provider availability. No equipment or conversation data is sent.'));
+    try {
+      const response = await api('POST', '/api/medicore/ai/test', { provider: providerSelect.value });
+      result.replaceChildren(h('div', { class: 'banner ' + (response.available ? 'ok' : 'warn') },
+        response.available
+          ? h('span', {}, response.provider, ' ', 'connection succeeded. Model: ', response.model, '.')
+          : h('span', {}, response.provider, ' ', 'is unavailable. ', response.configured ? 'Check network access, model availability, and server credentials.' : 'Configure the required API key on the Windows server.')));
+    } catch (error) {
+      result.replaceChildren(h('div', { class: 'banner bad' }, error.message || 'Provider test failed.'));
+    } finally {
+      test.disabled = !isAdmin;
+      test.textContent = 'Test connection';
+    }
+  } }, 'Test connection');
+  const save = h('button', { class: 'btn primary', disabled: !isAdmin, onclick: async () => {
+    save.disabled = true;
+    save.textContent = 'Saving settings…';
+    try {
+      await api('POST', '/api/medicore/ai/settings', {
+        provider: providerSelect.value,
+        enabled: enabled.checked,
+        ...(!model.disabled && model.value.trim() ? { model: model.value.trim() } : {}),
+      });
+      const fresh = await api('GET', '/api/medicore/ai/status');
+      viewMediCoreAiSettings(el, fresh);
+    } catch (error) {
+      result.replaceChildren(h('div', { class: 'banner bad' }, error.message || 'Could not save AI settings.'));
+      save.disabled = !isAdmin;
+      save.textContent = 'Save settings';
+    }
+  } }, 'Save settings');
+  el.replaceChildren(
+    h('div', { class: 'page-head' },
+      h('div', {}, h('h1', {}, 'MediCore AI Settings'),
+        h('div', { class: 'muted' }, 'Configure the biomedical engineering assistant and verify provider connectivity.')),
+      h('div', { class: 'actions' }, h('a', { class: 'btn', href: '#/medicore-ai' }, 'Engineering assistant'))),
+    h('div', { class: 'card stack' },
+      h('div', { class: 'banner info' }, status.privacy, ' ',
+        'API keys remain on the Windows server and are never returned to this page.', ' ',
+        'External providers receive equipment context only after per-request consent.'),
+      providerStatus,
+      h('label', {}, 'AI provider'),
+      providerSelect,
+      h('label', {}, 'Model'),
+      model,
+      h('div', { class: 'muted small' }, providerSelect.value === 'ollama'
+        ? 'Ollama model selection is managed with MEDICORE_AI_MODEL or MEDICORE_OLLAMA_MODEL on the Windows server.'
+        : status.model_locked
+          ? 'Model selection is managed by MEDICORE_AI_MODEL on the Windows server.'
+          : 'Enter a provider-supported model name. The model name is not a secret.'),
+      h('label', { class: 'check-row' }, enabled, 'Enable MediCore AI'),
+      h('div', { class: 'muted small' }, 'Disabling AI does not affect CMMS features. Only an administrator can save settings or test a provider.'),
+      h('div', { class: 'actions' }, test, save),
+      result,
+      h('h2', {}, 'Provider configuration'),
+      h('div', { class: 'table-wrap' }, h('table', {},
+        h('thead', {}, h('tr', {}, ['Provider', 'Configured', 'Model', 'Connection'].map(label => h('th', {}, label)))),
+        h('tbody', {}, ...(status.providers || []).map(provider => h('tr', {},
+          h('td', {}, provider.label),
+          h('td', {}, provider.configured ? 'Yes' : 'No'),
+          h('td', {}, provider.model),
+          h('td', {}, provider.available === null ? 'Not tested' : provider.available ? 'Available' : 'Unavailable'))))))
+    )
+  );
+}
+
+function viewMediCoreSystemDesigner(el, status) {
+  const designTemplates = currentUiLanguage() === 'ar' ? {
+    architecture: 'صمّم خطة بنية تدريجية للميزة المطلوبة في MediCore. حافظ على التطبيق الحالي وحدد تغييرات الواجهة والخادم وقاعدة البيانات والصلاحيات والتدقيق والترحيل والاختبارات والإطلاق.',
+    authorization: 'صمّم صلاحيات يفرضها الخادم وعزلاً للأقسام لسير العمل المطلوب. أدرج فحوصات السجلات والسلوك الآمن عند الرفض وأدلة التدقيق واختبارات منع الوصول بين الأقسام.',
+    bilingual: 'صمّم سير عمل يبدأ بالهاتف لقدرة MediCore المطلوبة. غطِ الحاسوب والهاتف والعربية RTL والإنجليزية والتفاعل باللمس والتحقق ومعايير قبول الواجهة الآلية.',
+    ai: 'صمّم قدرة ذكاء اصطناعي واضحة وإرشادية فقط في MediCore. غطِ تقليل البيانات والموافقة والأدوار ونطاق الأقسام وبيانات التدقيق والمراجعة البشرية والفشل والاختبارات. لا تسمح بتغييرات تشغيلية مستقلة.',
+  } : {
+    architecture: 'Design an incremental architecture plan for the requested MediCore feature. Preserve the existing application and identify the UI, backend, database, authorization, audit, migration, test and rollout changes needed.',
+    authorization: 'Design a server-enforced authorization and department-isolation approach for the requested workflow. Include object-level checks, failure-closed behavior, audit evidence and cross-department negative tests.',
+    bilingual: 'Design a mobile-first workflow for the requested MediCore capability. Cover desktop and phone layouts, Arabic RTL and English, touch interactions, validation, and automated UI acceptance criteria.',
+    ai: 'Design an explainable, advisory-only AI capability for MediCore. Cover data minimization, consent, role and department scope, audit metadata, human review, failure behavior and tests. Do not allow autonomous operational changes.',
+  };
+  const brief = h('textarea', {
+    rows: 8,
+    maxlength: 5000,
+    placeholder: 'Describe the user problem, desired outcome, constraints and what should remain unchanged.',
+  });
+  const template = h('select', { class: 'input' },
+    ...[['architecture', 'Incremental feature architecture'], ['authorization', 'Authorization and department isolation'],
+      ['bilingual', 'Mobile and bilingual workflow'], ['ai', 'Safe AI capability']].map(([value, label]) => h('option', { value }, label)));
+  const useTemplate = () => { brief.value = designTemplates[template.value]; };
+  template.addEventListener('change', useTemplate);
+  useTemplate();
+  const consent = h('input', { type: 'checkbox', class: 'check' });
+  const output = h('div', { class: 'stack', 'aria-live': 'polite' });
+  const providerChoice = h('select', { class: 'input' },
+    ...(status.providers || []).map(provider => h('option', {
+      value: provider.id,
+      disabled: !provider.configured,
+    }, provider.label + ' · ' + provider.model + (!provider.configured ? ' · Not configured' : ''))));
+  providerChoice.value = status.active_provider || 'ollama';
+  const selectedProvider = () => (status.providers || []).find(provider => provider.id === providerChoice.value);
+  const consentRow = h('label', { class: 'check-row' }, consent,
+    'I approve sending this design brief to the selected external AI provider. It contains no patient-identifiable information, credentials, secrets or production data.');
+  const canSubmit = () => {
+    const selected = selectedProvider();
+    if (!status.ai_enabled || !selected?.configured) return false;
+    return selected.external ? consent.checked : selected.available === true;
+  };
+  const designButton = h('button', { class: 'btn primary', disabled: !canSubmit(), onclick: async () => {
+    if (selectedProvider()?.external && !consent.checked) { toast('Confirm external AI data sharing before sending.', true); return; }
+    if (brief.value.trim().length < 8) { toast('Describe the system design objective.', true); return; }
+    designButton.disabled = true;
+    designButton.textContent = 'Designing proposal…';
+    output.replaceChildren(h('div', { class: 'muted' }, 'Preparing a draft design proposal for human review…'));
+    try {
+      const result = await api('POST', '/api/medicore/ai/design', {
+        brief: brief.value.trim(),
+        provider: providerChoice.value,
+        external_ai_consent: Boolean(selectedProvider()?.external && consent.checked),
+      });
+      output.replaceChildren(
+        h('div', { class: 'card' },
+          h('div', { class: 'toolbar' }, pill('AI draft · not approved'), h('span', { class: 'muted small' }, `${selectedProvider()?.label || result.provider} · ${result.model || 'AI model'}`)),
+          h('div', { class: 'pre' }, result.answer)),
+        h('div', { class: 'banner warn' }, result.disclaimer));
+    } catch (e) {
+      output.replaceChildren(h('div', { class: 'banner bad' }, e.message || 'AI design request failed.'));
+    } finally {
+      consent.checked = false;
+      updateProvider();
+      designButton.textContent = 'Generate design proposal';
+    }
+  } }, 'Generate design proposal');
+  function updateProvider() {
+    consentRow.hidden = !selectedProvider()?.external;
+    designButton.disabled = !canSubmit();
+  }
+  consent.addEventListener('change', updateProvider);
+  providerChoice.addEventListener('change', () => { consent.checked = false; updateProvider(); });
+  updateProvider();
+  const configuration = status.enabled
+    ? h('div', { class: 'banner ok' }, h('strong', {}, status.provider.label + ' is ready.'), ' ', 'Model: ', status.provider.model, '.')
+    : h('div', { class: 'banner warn' }, status.ai_enabled
+      ? status.provider.label + ' is unavailable. Check AI settings and the provider connection.'
+      : 'MediCore AI is disabled by the administrator.');
+
+  el.replaceChildren(
+    h('div', { class: 'page-head' },
+      h('div', {}, h('h1', {}, 'MediCore AI Design Lead'),
+        h('div', { class: 'muted' }, 'Turn a product need into a reviewable system design proposal.')),
+      h('div', { class: 'actions' },
+        h('a', { class: 'btn', href: '#/medicore-ai?mode=settings' }, 'AI Settings'),
+        h('a', { class: 'btn', href: '#/medicore-ai' }, 'Equipment Guidance'),
+        h('a', { class: 'btn', href: '#/medicore-engineering-review' }, 'Engineering Review'))),
+    configuration,
+    h('div', { class: 'card stack' },
+      h('div', { class: 'banner info' }, 'Design guardrails: preserve the existing MediCore/Libre application; target Windows; keep the real backend and database connected; enforce server-side roles and department scope; support English, Arabic RTL, mobile and desktop. Every proposal remains a human-reviewed draft.'),
+      h('div', { class: 'banner warn' }, 'Do not include patient-identifiable information, passwords, API keys, production data or other secrets. Local mode keeps the brief on this computer; external mode requires separate consent.'),
+      h('label', {}, 'Design starting point'),
+      template,
+      h('label', {}, 'AI provider'),
+      providerChoice,
+      h('label', {}, 'System design brief'),
+      brief,
+      h('div', { class: 'muted small' }, 'Include the user problem, expected outcome, constraints and what must not change. The response should identify assumptions, dependencies, security, migration, tests, risks and rollout.'),
+      consentRow,
+      designButton,
+      output)
+  );
 }
 // MEME Reports: read-only summaries of completed and in-progress inspection rounds.
 async function viewMemeReports(el) {

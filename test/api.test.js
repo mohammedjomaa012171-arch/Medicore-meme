@@ -9,6 +9,11 @@ const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
 
+const aiEnvironment = Object.fromEntries([
+  'MEDICORE_AI_PROVIDER', 'MEDICORE_AI_ENABLED', 'MEDICORE_AI_MODEL',
+  'GEMINI_API_KEY', 'MEDICORE_AI_API_KEY', 'OPENAI_API_KEY',
+].map(name => [name, process.env[name]]));
+for (const name of Object.keys(aiEnvironment)) delete process.env[name];
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'libre-test-'));
 process.env.LIBRE_DATA_DIR = dir;
 process.env.LIBRE_CONFIG = path.join(dir, 'none.json');
@@ -31,7 +36,15 @@ test('Libre end-to-end', async (t) => {
   const server = http.createServer(handle);
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${server.address().port}`;
-  t.after(() => { server.close(); db.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  t.after(() => {
+    server.close();
+    db.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+    for (const [name, value] of Object.entries(aiEnvironment)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  });
 
   await t.test('setup + login', async () => {
     assert.equal((await api('GET', '/api/setup/status')).data.needsSetup, true);
@@ -87,6 +100,54 @@ test('Libre end-to-end', async (t) => {
   await t.test('csrf header required', async () => {
     const res = await fetch(base + '/api/e/vendors', { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: '{"name":"x"}' });
     assert.equal(res.status, 403);
+  });
+
+  await t.test('external AI requires consent while local rules remain available without Ollama', async () => {
+    assert.equal((await api('GET', '/api/medicore/ai/status')).status, 200);
+    const response = await api('POST', '/api/medicore/ai/design', {
+      brief: 'Design a safer department maintenance workflow.',
+      provider: 'external',
+      external_ai_consent: false,
+    });
+    assert.equal(response.status, 400, JSON.stringify(response.data));
+
+    const asset = (await api('GET', '/api/e/assets?q=RGH-00001')).data.rows[0];
+    const local = await api('POST', '/api/medicore/ai/ask', {
+      asset_id: asset.id,
+      question: 'What manual-backed checks should be prioritized?',
+      provider: 'local',
+    });
+    assert.equal(local.status, 200, JSON.stringify(local.data));
+    assert.equal(local.data.external_data_shared, false);
+    assert.ok(['local', 'offline'].includes(local.data.mode));
+    if (local.data.mode === 'offline') assert.match(local.data.answer, /MediCore local guidance/);
+  });
+
+  await t.test('AI provider settings are server-side, admin-controlled, and secret-free', async () => {
+    const initial = await api('GET', '/api/medicore/ai/status');
+    assert.deepEqual(initial.data.providers.map(provider => provider.id), ['ollama', 'gemini', 'openai']);
+    assert.equal(JSON.stringify(initial.data).includes('GEMINI_API_KEY'), false);
+    const tested = await api('POST', '/api/medicore/ai/test', { provider: 'gemini' });
+    assert.equal(tested.status, 200);
+    assert.equal(typeof tested.data.available, 'boolean');
+
+    const changed = await api('POST', '/api/medicore/ai/settings', {
+      provider: 'gemini',
+      enabled: false,
+      model: 'gemini-2.5-flash',
+    });
+    assert.equal(changed.status, 200, JSON.stringify(changed.data));
+    const disabled = await api('GET', '/api/medicore/ai/status');
+    assert.equal(disabled.data.active_provider, 'gemini');
+    assert.equal(disabled.data.ai_enabled, false);
+    assert.equal(disabled.data.provider.model, 'gemini-2.5-flash');
+
+    const request = await api('POST', '/api/medicore/ai/design', { brief: 'Design an auditable equipment workflow.', provider: 'gemini', external_ai_consent: true });
+    assert.equal(request.status, 503, JSON.stringify(request.data));
+
+    const restored = await api('POST', '/api/medicore/ai/settings', { provider: 'ollama', enabled: true });
+    assert.equal(restored.status, 200);
+    assert.equal((await api('GET', '/api/medicore/ai/status')).data.active_provider, 'ollama');
   });
 
   await t.test('meta, dashboard, search', async () => {
