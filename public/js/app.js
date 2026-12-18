@@ -2850,7 +2850,7 @@ async function viewLabelStation(el) {
         ['Approved', 'Printing'].includes(r.status) && canPrint ? h('a', { class: 'btn', href: `#/labels?ids=${r.asset_id}&printRequest=${r.id}` }, 'Open labels') : null,
         r.status === 'Printing' && canPrint ? action('Confirm printed', r.id, 'printed', 'btn primary') : null,
         r.status === 'Printed' && canApprove ? action('Reprint', r.id, 'reprint', 'btn') : null
-      ))))) : h('div', { class: 'card muted' }, 'No print requests');
+      )))))) : h('div', { class: 'card muted' }, 'No print requests');
   el.replaceChildren(
     h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Hospital Print Station'),
       h('div', { class: 'muted small' }, `${station.name} · ${station.location}`)),
