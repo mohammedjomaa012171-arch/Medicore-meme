@@ -1,13 +1,13 @@
-# MediCore — Product Vision
+# MediCore CMMS AI — Product Vision
 
-**Product name:** MediCore MEME (Medical Equipment Management Ecosystem)  
-**Brand display:** MediCore — the MEME acronym describes the product ecosystem and is not part of the approved logo lockup.  
+**Product name:** MediCore CMMS AI  
+**Brand display:** MediCore CMMS AI · Healthcare Technology Management.  
 **Positioning:** A practical, auditable platform for managing the complete service lifecycle of medical equipment in hospitals and healthcare organizations.  
 **Foundation:** This product is being developed from the existing Libre CMMS codebase. The current implementation must be treated as the baseline, not replaced without a demonstrated need.
 
 ## 1. Product purpose
 
-MediCore MEME helps clinical engineering and biomedical engineering teams keep medical equipment visible, safe, maintained, traceable and available for clinical use. It connects equipment records, maintenance work, technical testing, inventory, people, parts and management reporting in one operational system.
+MediCore CMMS AI helps clinical engineering and biomedical engineering teams keep medical equipment visible, safe, maintained, traceable and available for clinical use. It connects equipment records, maintenance work, technical testing, inventory, people, parts and management reporting in one operational system.
 
 The product should prioritize dependable daily workflows over feature volume. A technician should be able to find an asset, understand its history, perform assigned work, record evidence and close the task with as few unnecessary steps as possible.
 
