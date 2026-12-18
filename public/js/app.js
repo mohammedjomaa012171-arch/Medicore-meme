@@ -575,6 +575,7 @@ async function startApp() {
     S.user.role !== 'requester' ? h('a', { href: '#/inventory' }, 'Inventory Mode') : null,
     ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-rounds' }, 'Daily Biomedical Rounds') : null,
     ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-overview' }, 'MediCore MEME Overview') : null,
+    ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-alerts' }, 'Biomedical Alerts') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/lookup' }, 'Device Lookup') : null,
     ...order.filter(g => groups[g]).flatMap(g => [h('div', { class: 'grp' }, g), ...groups[g].flatMap(e => [h('a', { href: `#/list/${e.name}` }, e.plural),
       e.name === 'pm_schedules' && S.user.role !== 'requester' ? h('a', { href: '#/pm-planner' }, 'PM Planner') : null])]),
@@ -701,6 +702,7 @@ async function route() {
     if (parts[0] === 'inventory') return parts[1] ? await viewInventory(content, Number(parts[1])) : await viewInventoryStart(content);
     if (parts[0] === 'medicore-rounds') return parts[1] ? await viewBiomedicalRound(content, Number(parts[1])) : await viewBiomedicalRounds(content);
     if (parts[0] === 'medicore-overview') return await viewMemeOverview(content);
+    if (parts[0] === 'medicore-alerts') return await viewBiomedicalAlerts(content);
     if (parts[0] === 'run') return await viewRun(content, Number(parts[1]));
     if (parts[0] === 'labels') return await viewLabels(content, params);
     if (parts[0] === 'about') return viewAbout(content);
@@ -2843,13 +2845,72 @@ function viewAbout(el) {
 
 
  
+
+ 
+// Biomedical Alerts: current actionable findings from the latest round evidence.
+// Guidance is rule-based and advisory; no maintenance or clinical action is executed.
+async function viewBiomedicalAlerts(el) {
+  el.replaceChildren(h('div', { class: 'boot' }, 'Loading biomedical alerts…'));
+  try {
+    const alerts = await api('GET', '/api/medicore/alerts');
+    const outOfService = alerts.filter(x => x.alert_type === 'Out of Service').length;
+    const needsAttention = alerts.filter(x => x.alert_type === 'Needs Attention').length;
+    const followups = alerts.filter(x => x.alert_type === 'Follow-up').length;
+    const cards = alerts.map(alert => h('article', { class: 'card' },
+      h('div', { class: 'page-head' },
+        h('div', {}, h('h2', {}, alert.asset_tag || ('Asset #' + alert.asset_id)),
+          h('div', { class: 'muted small' }, [
+            alert.manufacturer, alert.model || alert.asset_description,
+            alert.facility, alert.department, alert.round_date
+          ].filter(Boolean).join(' · '))),
+        h('span', { class: 'pill ' + (alert.alert_type === 'Out of Service' ? 'bad' : alert.alert_type === 'Needs Attention' ? 'warn' : '') }, alert.alert_type)),
+      h('div', { class: 'grid g2' },
+        h('div', {}, h('div', { class: 'muted small' }, 'Inspection finding'),
+          h('p', { class: 'pre' }, alert.findings || 'No written finding was recorded.')),
+        h('div', {}, h('div', { class: 'muted small' }, 'Current asset register status'),
+          h('p', {}, alert.asset_status || 'Not recorded'),
+          h('div', { class: 'muted small' }, 'Inspection recorded by ' + (alert.reviewed_by || 'Unknown')))),
+      h('div', { class: 'card', style: 'background:var(--info-bg)' },
+        h('strong', {}, alert.recommendation.title),
+        h('p', {}, alert.recommendation.guidance),
+        h('p', {}, h('strong', {}, 'Suggested next step: '), alert.recommendation.next_step),
+        h('div', { class: 'muted small' }, 'Rule-based engineering guidance from the recorded finding. It is not an AI diagnosis, a substitute for the OEM manual, or authorization to return equipment to service.')),
+      h('div', { class: 'toolbar' },
+        h('a', { class: 'btn', href: '#/assets/' + alert.asset_id }, 'Open asset record'),
+        alert.open_work_order_id
+          ? h('a', { class: 'btn primary', href: '#/work_orders/' + alert.open_work_order_id }, 'Open ' + (alert.open_work_order_number || 'linked work order'))
+          : h('span', { class: 'muted small' }, 'No open work order is currently linked. Review before creating one.'),
+        h('a', { class: 'btn', href: '#/medicore-rounds/' + alert.round_id }, 'Open inspection round'))
+    ));
+    el.replaceChildren(
+      h('div', { class: 'page-head' },
+        h('div', {}, h('h1', {}, 'Biomedical Alerts'),
+          h('div', { class: 'muted' }, 'Actionable findings derived from Daily Biomedical Rounds.')),
+        h('div', { class: 'actions' },
+          h('button', { class: 'btn', onclick: () => viewBiomedicalAlerts(el) }, 'Refresh'),
+          h('a', { class: 'btn', href: '#/medicore-overview' }, 'MEME Overview'))),
+      h('div', { class: 'kpis' },
+        h('div', { class: 'kpi bad' }, h('div', { class: 'v' }, outOfService), h('div', { class: 'l' }, 'Out of service observations')),
+        h('div', { class: 'kpi warn' }, h('div', { class: 'v' }, needsAttention), h('div', { class: 'l' }, 'Needs attention')),
+        h('div', { class: 'kpi' }, h('div', { class: 'v' }, followups), h('div', { class: 'l' }, 'Other requested follow-ups'))),
+      h('div', { class: 'banner info' }, 'Alerts remain active until a later completed inspection records a new condition for the same asset. A pending or incomplete check does not clear an existing alert.'),
+      ...(cards.length ? cards : [h('div', { class: 'card muted' }, 'No active biomedical alerts from recorded rounds.')])
+    );
+  } catch (e) {
+    el.replaceChildren(h('div', { class: 'card' }, h('h1', {}, 'Biomedical Alerts'),
+      h('p', { class: 'banner warn' }, e.message || 'Unable to load biomedical alerts.'),
+      h('button', { class: 'btn primary', onclick: () => viewBiomedicalAlerts(el) }, 'Retry')));
+  }
+}
+
 // MediCore MEME Overview: combines native Libre KPIs with biomedical round history.
 async function viewMemeOverview(el) {
   el.replaceChildren(h('div', { class: 'boot' }, 'Loading MediCore MEME overview…'));
   try {
-    const [dashboard, rounds] = await Promise.all([
+    const [dashboard, rounds, alerts] = await Promise.all([
       api('GET', '/api/dashboard'),
       api('GET', '/api/medicore/rounds'),
+      api('GET', '/api/medicore/alerts'),
     ]);
     const k = dashboard.kpi || {};
     const recent = (Array.isArray(rounds) ? rounds : []).slice(0, 6);
@@ -2877,6 +2938,7 @@ async function viewMemeOverview(el) {
         tile(k.overdue_wos ?? 0, 'Overdue work orders', '#/list/work_orders?view=overdue', k.overdue_wos ? 'bad' : 'ok'),
         tile(k.down_assets ?? 0, 'Equipment out of service', '#/list/assets?view=down', k.down_assets ? 'warn' : 'ok'),
         tile(rounds.length, 'Biomedical rounds recorded', '#/medicore-rounds'),
+        tile(alerts.length, 'Active biomedical alerts', '#/medicore-alerts', alerts.some(x => x.alert_type === 'Out of Service') ? 'bad' : alerts.length ? 'warn' : 'ok'),
         tile(count('Needs Attention'), 'Needs attention · recent rounds', '#/medicore-rounds', count('Needs Attention') ? 'warn' : 'ok'),
         tile(count('Out of Service'), 'Out of service · recent rounds', '#/medicore-rounds', count('Out of Service') ? 'bad' : 'ok'),
         tile(count('Pending'), 'Pending checks · recent rounds', '#/medicore-rounds', count('Pending') ? 'warn' : 'ok')),
