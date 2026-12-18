@@ -644,6 +644,7 @@ const entities = {
       { name: 'phone', label: 'Phone', type: 'text' },
       { name: 'title', label: 'Job Title', type: 'text' },
       { name: 'facility_id', label: 'Home Facility', type: 'ref', ref: 'facilities' },
+      { name: 'department_id', label: 'Assigned Department', type: 'ref', ref: 'departments', list: true, hint: 'Required for technicians and viewers. Admins assign department access here.' },
       { name: 'territory', label: 'Service Territory', type: 'text' },
       { name: 'skills', label: 'Skills / Equipment Specialties', type: 'textarea' },
       { name: 'labor_rate', label: 'Labor Rate ($/hr)', type: 'money' },
