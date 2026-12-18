@@ -2740,6 +2740,7 @@ async function viewLabels(el, params) {
     const queue = await api('GET', '/api/label-requests');
     printRequest = queue.rows.find(x => x.id === Number(params.printRequest));
     if (!printRequest) throw new Error('Print request not found');
+    if (r.rows.length !== 1 || r.rows[0].id !== printRequest.asset_id) throw new Error('The label asset does not match this print request');
   }
   // Defaults come from Settings; choices made here are remembered on this device.
   const saved = JSON.parse(localStorage.getItem('libre.labels') || '{}');
@@ -2771,18 +2772,18 @@ async function viewLabels(el, params) {
     const body = opt.code === 'both' ? [h('div', { class: 'top' }, qr, text), bar] : [qr, text];
     return h('div', { class: `asset-label code-${opt.code}`, style: `width:${sz.w}in;height:${sz.h}in` }, ...body);
   }
+  const labelRows = printRequest ? Array.from({ length: printRequest.quantity }, () => r.rows[0]).filter(Boolean) : r.rows;
   function render() {
     const sz = LABEL_SIZES[opt.size];
     sheet.className = 'label-sheet' + (opt.perPage ? ' per-page' : '') + (sz.sheet ? ' avery' : '');
     pageStyle.textContent = opt.perPage ? `@media print { @page { size: ${sz.w}in ${sz.h}in; margin: 0; } }` : '';
-    const printRows = printRequest ? Array.from({ length: printRequest.quantity }, () => r.rows[0]).filter(Boolean) : r.rows;
-    sheet.replaceChildren(...printRows.map(label));
+    sheet.replaceChildren(...labelRows.map(label));
     const host = (S.meta.labels.public_url || location.origin);
     warn.replaceChildren(opt.code !== 'barcode' && opt.qr_content === 'url' && /\/\/(localhost|127\.|\[::1\])/.test(host)
       ? h('div', { class: 'banner warn' }, `QR codes will point to ${host}, which phones cannot reach. An administrator should set Settings → Public URL to the address staff use (e.g. https://cmms.hospital.org).`) : '');
   }
   el.replaceChildren(
-    h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Asset Labels'), h('div', { class: 'muted small' }, `${printRows.length} label(s)`)),
+    h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Asset Labels'), h('div', { class: 'muted small' }, `${labelRows.length} label(s)`)),
       h('div', { class: 'actions' },
         h('a', { class: 'btn', href: '#/labels?station=1' }, 'Print Station Queue'),
         h('button', { class: 'btn primary', onclick: () => window.print() }, 'Print'))),
@@ -2795,6 +2796,7 @@ async function viewLabels(el, params) {
           h('div', { class: 'field' }, h('label', {}, 'Notes'), h('input', { id: 'label-request-notes', type: 'text', maxlength: 1000, placeholder: 'Optional instructions' }))),
         h('div', { class: 'hint' }, `Hospital label specification: ${S.meta.labels.material}; ${S.meta.labels.adhesive}; ${S.meta.labels.ribbon}; ${S.meta.labels.laminate ? 'protective laminate' : 'no laminate'}. Disinfectant and surface compatibility must be validated using sample labels before bulk use.`),
         h('button', { class: 'btn primary', style: 'margin-top:.7rem', onclick: async () => {
+          if (r.rows.length > 200) return toast('Submit no more than 200 equipment records per request');
           const quantity = Number($('#label-request-quantity').value);
           if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) return toast('Quantity must be between 1 and 100');
           try {
@@ -2832,7 +2834,7 @@ async function viewLabelStation(el) {
     try { await api('POST', `/api/label-requests/${id}/${name}`, {}); await viewLabelStation(el); }
     catch (e) { fail(e); }
   } }, label);
-  const table = rows.length ? h('div', { class: 'table-wrap' }, h('table', {},
+  const table = rows.length ? h('div', { class: 'table-wrap label-station-table' }, h('table', {},
     h('thead', {}, h('tr', {}, ['Request', 'Equipment', 'Department', 'Requester', 'Quantity', 'Priority', 'Status', 'Actions'].map(x => h('th', {}, x)))),
     h('tbody', {}, rows.map(r => h('tr', {},
       h('td', {}, `#${r.id} · ${dt(r.created_at)}`),
