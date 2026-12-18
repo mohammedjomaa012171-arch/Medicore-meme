@@ -3309,6 +3309,7 @@ async function viewMediCoreAiAssistant(el, params = {}) {
       api('GET', '/api/medicore/engineering-review'),
     ]);
     const items = review.items || [];
+    const hasExternalProvider = status.external_provider_configured === true;
     const asset = h('select', { class: 'input' },
       h('option', { value: '' }, 'Select equipment'),
       ...items.map(item => h('option', { value: item.asset_id },
@@ -3329,35 +3330,48 @@ async function viewMediCoreAiAssistant(el, params = {}) {
     if (params.source === 'daily-round') question.value = 'Review the latest daily biomedical round evidence for this equipment. What engineering checks and follow-up should be considered?';
     else if (params.source === 'engineering-review') question.value = 'Explain the engineering review evidence and suggest a prioritized checklist for qualified biomedical staff to verify.';
     else if (params.source === 'pm-planner') question.value = 'Review this equipment’s preventive-maintenance context. What maintenance planning checks, documentation and engineering follow-up should be verified?';
+
     const output = h('div', { class: 'stack' });
     const consent = h('input', { type: 'checkbox', class: 'check' });
-    const askButton = h('button', { class: 'btn primary', disabled: !status.enabled || !items.length || !consent.checked, onclick: async () => {
-      if (!consent.checked) { toast('Confirm external AI data sharing before sending.', true); return; }
+    const consentRow = hasExternalProvider
+      ? h('label', { class: 'check-row' }, consent,
+          'Optional: use the configured external AI provider for this request. I approve sending the selected equipment context and my question outside this server, and confirm the question contains no patient-identifiable information.')
+      : h('div', { class: 'muted small' },
+          'Offline mode only: no API key, internet connection or external data sharing is required.');
+    const askButton = h('button', { class: 'btn primary', disabled: !status.enabled || !items.length, onclick: async () => {
       if (!asset.value) { toast('Select equipment first.', true); return; }
       if (question.value.trim().length < 8) { toast('Enter a specific engineering question.', true); return; }
+      const useExternalProvider = hasExternalProvider && consent.checked;
       askButton.disabled = true;
-      askButton.textContent = 'Consulting AI…';
+      askButton.textContent = 'Preparing guidance…';
       output.replaceChildren(h('div', { class: 'muted' }, 'Preparing an advisory response from the selected equipment evidence…'));
       try {
-        const result = await api('POST', '/api/medicore/ai/ask', { asset_id: Number(asset.value), question: question.value.trim(), external_ai_consent: true });
+        const result = await api('POST', '/api/medicore/ai/ask', {
+          asset_id: Number(asset.value),
+          question: question.value.trim(),
+          external_ai_consent: useExternalProvider
+        });
         output.replaceChildren(
           h('div', { class: 'card' },
-            h('div', { class: 'toolbar' }, pill('AI advisory'), h('span', { class: 'muted small' }, result.model || 'Configured model')),
+            h('div', { class: 'toolbar' },
+              pill(result.mode === 'external' ? 'External AI advisory' : 'Offline rules advisory'),
+              h('span', { class: 'muted small' }, result.model || 'MediCore guidance')),
             h('div', { class: 'pre' }, result.answer),
             h('div', { class: 'muted small' }, 'Evidence codes: ' + (result.evidence_codes || []).join(', '))),
-          h('div', { class: 'banner warn' }, result.disclaimer || 'AI-generated guidance requires qualified engineering verification.'));
+          h('div', { class: 'banner warn' }, result.disclaimer || 'Guidance requires qualified engineering verification.'));
       } catch (e) {
         output.replaceChildren(h('div', { class: 'banner bad' }, e.message || 'AI request failed.'));
       } finally {
         consent.checked = false;
-        askButton.disabled = true;
+        askButton.disabled = !status.enabled || !items.length;
         askButton.textContent = 'Ask MediCore AI';
       }
     } }, 'Ask MediCore AI');
-    consent.addEventListener('change', () => { askButton.disabled = !status.enabled || !items.length || !consent.checked; });
-    const configuration = status.enabled
-      ? h('div', { class: 'banner ok' }, 'AI provider is configured. Each request sends only the selected equipment and maintenance evidence plus your question.')
-      : h('div', { class: 'banner warn' }, 'AI assistance is not configured. An administrator must set MEDICORE_AI_API_KEY on the Windows server. No external AI request will be made until configured.');
+
+    const configuration = hasExternalProvider
+      ? h('div', { class: 'banner ok' }, 'Offline evidence guidance is always available. The external AI provider is optional and is used only when you select the consent checkbox for a request.')
+      : h('div', { class: 'banner ok' }, 'MediCore offline engineering guidance is ready. It uses recorded maintenance evidence and transparent rules; it is not a generative language model and sends no data outside this server.');
+
     el.replaceChildren(
       h('div', { class: 'page-head' },
         h('div', {}, h('h1', {}, 'MediCore AI Assistant'),
@@ -3373,7 +3387,7 @@ async function viewMediCoreAiAssistant(el, params = {}) {
         h('div', { class: 'muted small' }, 'Templates provide a starting point only. Review and edit the question before sending.'),
         h('label', {}, 'Engineering question'),
         question,
-        h('label', { class: 'check-row' }, consent, 'I approve sending this equipment and maintenance context and my question to the configured external AI provider. I confirm that my question contains no patient-identifiable information.'),
+        consentRow,
         askButton,
         output)
     );
@@ -3382,7 +3396,6 @@ async function viewMediCoreAiAssistant(el, params = {}) {
       h('div', { class: 'banner bad' }, e.message || 'Unable to load the AI assistant.')));
   }
 }
-
 // MEME Reports: read-only summaries of completed and in-progress inspection rounds.
 async function viewMemeReports(el) {
   const toDate = new Date();

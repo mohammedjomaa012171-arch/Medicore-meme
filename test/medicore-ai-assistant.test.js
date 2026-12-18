@@ -9,6 +9,10 @@ test('MediCore AI question validation rejects empty and oversized prompts', () =
   assert.throws(() => ai.validateQuestion('short'), { status: 400 });
   assert.throws(() => ai.validateQuestion('x'.repeat(1501)), { status: 400 });
   assert.equal(ai.validateQuestion('What should I inspect first?'), 'What should I inspect first?');
+  assert.equal(ai.questionHasPatientIdentifiers('What should I inspect on the patient monitor?'), false);
+  assert.equal(ai.questionHasPatientIdentifiers('Please review patient MRN 12345678.'), true);
+  assert.equal(ai.questionHasPatientIdentifiers('Contact nurse@example.test about the device.'), true);
+  assert.equal(ai.questionHasPatientIdentifiers('Review device 123456789012.'), true);
 });
 
 test('AI context includes technical evidence and excludes serial numbers and patient data fields', () => {
@@ -24,7 +28,7 @@ test('AI context includes technical evidence and excludes serial numbers and pat
     review_priority: 'High Review',
     priority_points: 75,
     rule_version: '1.0',
-    evidence: [{ code: 'PM_OVERDUE', label: 'Preventive maintenance overdue', detail: 'Due 2026-11-01', points: 30 }],
+    evidence: [{ code: 'PM_OVERDUE', label: 'Preventive maintenance overdue', detail: 'Patient Jane Doe, MRN 12345678, reported a battery alarm.', points: 30 }],
     recommendations: ['Review overdue preventive maintenance.'],
     overdue_pm_count: 1,
     earliest_overdue_pm: '2026-11-01',
@@ -54,7 +58,8 @@ test('AI context includes technical evidence and excludes serial numbers and pat
   assert.match(serialized, /REPEATED_RECORDED_FAILURE_CODE/);
   assert.match(serialized, /"recent_90_day_count":3/);
   assert.match(serialized, /not a predictive model/);
-  assert.doesNotMatch(serialized, /SERIAL-SECRET|Battery alarm observed|Patient monitor/);
+  assert.match(serialized, /\"category\":\"Patient Monitor\"/);
+  assert.doesNotMatch(serialized, /SERIAL-SECRET|Battery alarm observed|Patient Jane Doe|12345678|battery alarm/i);
   assert.doesNotMatch(serialized, /work_order_number|work_order_id|requested_by|problem/);
   assert.doesNotMatch(serialized, /asset_tag|equipment_description|latest_inspection_findings/);
   assert.doesNotMatch(serialized, /patient_name|medical_record_number|clinical_notes/i);
@@ -64,34 +69,108 @@ test('AI context rejects a missing equipment record', () => {
   assert.throws(() => ai.buildEquipmentContext(null), { status: 404 });
 });
 
-test('AI assistant requires explicit per-request external data-sharing consent', async () => {
+test('AI assistant stays local unless external data sharing is explicitly approved', async () => {
+  const previousMedicoreKey = process.env.MEDICORE_AI_API_KEY;
+  const previousOpenAiKey = process.env.OPENAI_API_KEY;
+  process.env.MEDICORE_AI_API_KEY = 'test-key-not-used';
+  delete process.env.OPENAI_API_KEY;
   let providerCalled = false;
-  await assert.rejects(
-    ai.ask(
-      { user: { id: 9002, username: 'biomed', role: 'technician' } },
-      { asset_id: 91, question: 'What should I inspect first?' },
-      { list() { throw new Error('Review lookup must not run without consent'); } },
-      async () => { providerCalled = true; return { answer: 'No', model: 'test' }; },
-    ),
-    { status: 400 },
-  );
-  assert.equal(providerCalled, false);
+  const ctx = {
+    user: { id: 9002, username: 'biomed', role: 'technician' },
+    db: { prepare() { return { run() {} }; } },
+  };
+  const item = {
+    asset_id: 91, manufacturer: 'Example Medical', model: 'Monitor X',
+    device_category: 'Patient Monitor', asset_criticality: 'High',
+    asset_status: 'Active', review_priority: 'High Review',
+    evidence: [{ code: 'OVERDUE_PM', label: 'Preventive maintenance overdue', detail: 'One schedule is overdue.' }],
+    recommendations: ['Review the approved preventive-maintenance procedure.'],
+    overdue_pm_count: 1,
+  };
+  try {
+    const result = await ai.ask(ctx, {
+      asset_id: 91, question: 'What should I inspect first?', external_ai_consent: false,
+    }, { list: () => ({ items: [item] }) }, async () => {
+      providerCalled = true;
+      return { answer: 'External response', model: 'test' };
+    });
+    assert.equal(providerCalled, false);
+    assert.equal(result.mode, 'offline');
+    assert.equal(result.external_data_shared, false);
+    assert.match(result.answer, /Offline rules|local guidance/i);
+    assert.match(result.answer, /OVERDUE_PM|Preventive maintenance overdue/);
+  } finally {
+    if (previousMedicoreKey === undefined) delete process.env.MEDICORE_AI_API_KEY;
+    else process.env.MEDICORE_AI_API_KEY = previousMedicoreKey;
+    if (previousOpenAiKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = previousOpenAiKey;
+  }
 });
 
-test('AI assistant stays disabled and makes no provider call without a server key', async () => {
+test('AI assistant provides offline guidance without an API key', async () => {
   const previousMedicoreKey = process.env.MEDICORE_AI_API_KEY;
   const previousOpenAiKey = process.env.OPENAI_API_KEY;
   delete process.env.MEDICORE_AI_API_KEY;
   delete process.env.OPENAI_API_KEY;
+  const ctx = {
+    user: { id: 9003, username: 'admin', role: 'admin' },
+    db: { prepare() { return { run() {} }; } },
+  };
+  const item = {
+    asset_id: 92, manufacturer: 'Example Medical', model: 'Monitor Y',
+    device_category: 'Patient Monitor', asset_status: 'Active',
+    review_priority: 'Routine', evidence: [], recommendations: [],
+  };
   try {
-    const ctx = { user: { id: 1, username: 'admin', role: 'admin' } };
-    assert.equal(ai.status(ctx).enabled, false);
-    await assert.rejects(
-      ai.ask(ctx, { asset_id: 1, question: 'What should be inspected first?', external_ai_consent: true }, {
-        list() { throw new Error('Review lookup must not run while AI is disabled'); },
-      }),
-      { status: 503 },
-    );
+    const status = ai.status(ctx);
+    assert.equal(status.enabled, true);
+    assert.equal(status.mode, 'offline');
+    assert.equal(status.external_provider_configured, false);
+    const result = await ai.ask(ctx, {
+      asset_id: 92, question: 'How should this device be checked?', external_ai_consent: false,
+    }, { list: () => ({ items: [item] }) }, async () => {
+      throw new Error('External provider must not be called in offline mode.');
+    });
+    assert.equal(result.mode, 'offline');
+    assert.equal(result.external_data_shared, false);
+    assert.match(result.answer, /does not prove|لا يثبت/);
+  } finally {
+    if (previousMedicoreKey === undefined) delete process.env.MEDICORE_AI_API_KEY;
+    else process.env.MEDICORE_AI_API_KEY = previousMedicoreKey;
+    if (previousOpenAiKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = previousOpenAiKey;
+  }
+});
+
+test('AI assistant uses the external provider only after explicit per-request consent', async () => {
+  const previousMedicoreKey = process.env.MEDICORE_AI_API_KEY;
+  const previousOpenAiKey = process.env.OPENAI_API_KEY;
+  process.env.MEDICORE_AI_API_KEY = 'test-key-not-used';
+  delete process.env.OPENAI_API_KEY;
+  const ctx = {
+    user: { id: 9004, username: 'biomed', role: 'technician' },
+    db: { prepare() { return { run() {} }; } },
+  };
+  const item = { asset_id: 93, evidence: [], recommendations: [] };
+  try {
+    let providerCalled = false;
+    await assert.rejects(ai.ask(ctx, {
+      asset_id: 93, question: 'Review patient MRN 12345678 for this device.',
+      external_ai_consent: true,
+    }, { list: () => ({ items: [item] }) }, async () => {
+      providerCalled = true;
+      return { answer: 'Must not be sent', model: 'test-model' };
+    }), { status: 400 });
+    assert.equal(providerCalled, false, 'obvious patient identifiers must be rejected before external inference');
+    const result = await ai.ask(ctx, {
+      asset_id: 93, question: 'What should I inspect first?', external_ai_consent: true,
+    }, { list: () => ({ items: [item] }) }, async () => {
+      providerCalled = true;
+      return { answer: 'Verified provider response', model: 'test-model' };
+    });
+    assert.equal(providerCalled, true);
+    assert.equal(result.mode, 'external');
+    assert.equal(result.external_data_shared, true);
   } finally {
     if (previousMedicoreKey === undefined) delete process.env.MEDICORE_AI_API_KEY;
     else process.env.MEDICORE_AI_API_KEY = previousMedicoreKey;

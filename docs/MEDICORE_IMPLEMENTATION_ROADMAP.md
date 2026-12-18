@@ -4,26 +4,23 @@ This roadmap tracks delivery of MediCore on the existing Libre CMMS foundation. 
 
 ## Progress snapshot — December 18, 2026
 
-- **Foundation:** existing application and backend modules are retained; Node.js 24 automated tests run in GitHub Actions.
-- **Brand identity:** MediCore naming, logo assets, palette and core app/portal branding were merged into `main`.
-- **Mobile UX:** responsive layout, bottom shortcuts, mobile drawer, safe-area support and readable table scrolling are under review in the current pull request.
-- **Arabic / English:** a browser-stored language switch, an initial Arabic translation dictionary and RTL layout rules are implemented in this branch. Translation coverage is not yet complete; see [language support](MEDICORE-LANGUAGE-SUPPORT.md).
-- **Technician workflow:** a first “My Work” view reuses the existing dashboard API and displays assigned/team-queue work with basic filters. Further workflow testing is still required.
+- **Windows consolidation merged:** PR #30 was squash-merged into `main` as commit `480cc8ef8bf7b262bfca25097d7aba3ccb18b5d3`. The main branch now contains the Windows-only release path, Daily Biomedical Rounds, biomedical alerts and reports, Engineering Review, human decision history, facility/department authorization and the hospital QR print-request workflow.
+- **Automated validation:** the Windows CI run for the consolidated branch passed 101 tests and built the install, source and demo archives. The post-merge `main` workflow run #290 also completed successfully. These checks are software validation only; they are not a hospital deployment or security certification.
+- **Linux deployment artifacts:** the consolidated Windows branch removed the Linux/Docker launch and deployment files from the default branch. The supported deployment documented for this release is Windows.
+- **MediCore AI:** deterministic engineering review is available. The optional external generative assistant requires a separately configured API key and per-request consent. A built-in offline rules-and-evidence mode is being added so the interface remains useful without an API key; it is not a local generative language model.
+- **Arabic / English and mobile:** bilingual labels, RTL rules and responsive/PWA behavior exist, but translation coverage and role-based phone workflows still require end-to-end acceptance testing.
 
-## Current implementation status — December 18, 2026
+## Remaining release and pilot gates
 
-The following incremental work is available in open pull requests and has not yet been merged into `main`:
+1. **Authorization review:** test every protected API route with at least two facilities, multiple departments and all roles. The current facility/department scope implementation has automated coverage but is not a production security certification.
+2. **Inventory boundaries:** the parts catalogue and stock transaction ledger remain instance-wide. Do not use one shared instance for independently controlled hospital storerooms until a store/location allocation model is implemented and tested.
+3. **Public endpoints:** perform a separate exposure review for public asset lookup and token-based service-request status/feedback before enabling them in a hospital network.
+4. **QR and physical printing:** test the real Windows print station, printer driver, QR scan reliability, label stock, adhesive and disinfectant resistance using the hospital's actual cleaning agents.
+5. **Windows deployment:** install on the target Windows host, verify firewall/network behavior, perform an upgrade test, and complete a backup/restore drill.
+6. **Clinical engineering acceptance:** validate workflows, role permissions, procedures, alerts and return-to-service controls with qualified hospital personnel. The application does not itself certify equipment safety or regulatory compliance.
+7. **Language and phone acceptance:** test the full Arabic/English journeys, RTL layout, scanning, forms, signatures and tables on representative Android and iPhone browsers.
 
-- **Windows-only deployment cleanup (PR #9):** removes Linux and Docker deployment paths and documents Windows installation.
-- **Daily Biomedical Rounds (PR #10):** department-based condition checks using the existing asset register, with progress, history and audit logging.
-- **MEME Overview (PR #11):** consolidated CMMS and biomedical-round indicators.
-- **Biomedical Alerts (PR #12):** derived alerts and advisory engineering guidance from round findings.
-- **MEME Reports (PR #13):** date-range, department and daily inspection summaries.
-- **Engineering Review (PR #14):** explainable prioritization from existing asset, PM, recall, calibration, cybersecurity and inspection evidence, plus deduplicated in-app supervisor notifications.
-- **Engineering Decision Log (PR #15):** human decisions, required rationale, reviewer attribution and evidence snapshots.
-- **Optional MediCore AI Assistant (PR #16):** server-side, opt-in generative assistance using structured equipment evidence, with data minimization, role checks, rate limits and advisory-only safeguards.
-
-Windows CI passed for the engineering review and decision-history revisions (PR #14 and PR #15). The AI Assistant (PR #16) passed Windows CI run #102 with 69 tests and 0 failures, including per-request consent and metadata-only audit coverage. The feature pull requests are chained incrementally and remain open; none of PR #9–#16 is merged into `main`. Review and merge the chain in dependency order only after the corresponding checks and code review pass.
+The PDF architecture baseline in [MEDICORE-PDF-IMPLEMENTATION-BASELINE.md](MEDICORE-PDF-IMPLEMENTATION-BASELINE.md) describes a separate React/LocalStorage prototype and Django/PostgreSQL production direction. The current merged application remains Node.js/SQLite. Do not replace that working foundation with the PDF architecture in a single rewrite; any migration requires a separately reviewed plan and data/behavior parity tests.
 
 ## Delivery rules
 
