@@ -36,7 +36,7 @@ function createSession(db, userId, hours, ip, ua) {
 
 function sessionUser(db, token) {
   if (!token) return null;
-  const row = db.prepare(`SELECT u.id, u.username, u.full_name, u.role, u.email, u.active, u.must_change_password, s.expires_at
+  const row = db.prepare(`SELECT u.id, u.username, u.full_name, u.role, u.email, u.facility_id, u.department_id, u.active, u.must_change_password, s.expires_at
     FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?`).get(token);
   if (!row) return null;
   if (row.expires_at < new Date().toISOString() || !row.active) {
