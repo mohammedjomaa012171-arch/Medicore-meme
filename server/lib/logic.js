@@ -824,7 +824,8 @@ function matchRecall(ctx, id) {
   }
   const match = serialMatcher(r.serial_numbers);
   const ids = [...modelIds];
-  const assets = ids.length ? db.prepare(`SELECT id, serial_number FROM assets WHERE model_id IN (${ids.map(() => '?').join(',')}) AND status NOT IN ('Disposed')`).all(...ids) : [];
+  const assets = (ids.length ? db.prepare(`SELECT id, serial_number FROM assets WHERE model_id IN (${ids.map(() => '?').join(',')}) AND status NOT IN ('Disposed')`).all(...ids) : [])
+    .filter(a => dataScope.canAccessAsset(ctx, a.id));
   let added = 0;
   tx(db, () => {
     for (const a of assets.filter(a => match(a.serial_number))) {
@@ -841,7 +842,8 @@ function recallWorkOrders(ctx, id) {
   const db = ctx.db;
   const r = getRaw(db, 'recalls', id);
   if (!r) throw new HttpError(404, 'Recall not found');
-  const rows = db.prepare("SELECT * FROM recall_assets WHERE recall_id = ? AND work_order_id IS NULL AND status = 'Affected'").all(id);
+  const rows = db.prepare("SELECT * FROM recall_assets WHERE recall_id = ? AND work_order_id IS NULL AND status = 'Affected'").all(id)
+    .filter(row => dataScope.canAccessAsset(ctx, row.asset_id));
   return tx(db, () => rows.map(ra => {
     const wo = crud.create(sys(ctx), 'work_orders', {
       type: 'Recall / FCA', asset_id: ra.asset_id, recall_id: id, priority: r.classification === 'Class I' ? 'Urgent' : 'High',
