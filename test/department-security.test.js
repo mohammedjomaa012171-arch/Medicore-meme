@@ -181,4 +181,32 @@ test('department data isolation is enforced by the server', async (t) => {
   assert.equal(assetsB.status, 200);
   assert.ok(assetsB.data.rows.some(row => row.id === assetBId));
   assert.ok(!assetsB.data.rows.some(row => row.id === assetAId));
+
+  // Inventory scanning may flag a physically discovered foreign asset, but
+  // must not disclose its serial number or let another department's technician
+  // rewrite its owning/current location during completion.
+  const inventory = await api('POST', '/api/inventories', { department_id: deptA }, cookieA);
+  assert.equal(inventory.status, 200, JSON.stringify(inventory.data));
+  const inventoryId = inventory.data.id;
+  const crossScan = await api('POST', `/api/inventories/${inventoryId}/scan`, {
+    code: 'SEC-DEPT-B-001', room: 'Ward A storage',
+  }, cookieA);
+  assert.equal(crossScan.status, 200, JSON.stringify(crossScan.data));
+  assert.equal(crossScan.data.scan.result, 'Found - Other Department');
+  assert.equal(crossScan.data.asset.department_mismatch, true);
+  assert.equal(crossScan.data.asset.description, 'Asset assigned to another department');
+  assert.equal(crossScan.data.asset.serial_number, undefined);
+
+  const inventorySession = await api('GET', `/api/inventories/${inventoryId}/session`, undefined, cookieA);
+  assert.equal(inventorySession.status, 200);
+  const foreignScan = inventorySession.data.scans.find(row => row.asset_id === assetBId);
+  assert.ok(foreignScan);
+  assert.equal(foreignScan.serial_number, null);
+  assert.equal(foreignScan.description, 'Asset assigned to another department');
+
+  const beforeForeignLocation = db.prepare('SELECT current_department_id FROM assets WHERE id = ?').get(assetBId).current_department_id;
+  const completedInventory = await api('POST', `/api/inventories/${inventoryId}/complete`, {}, cookieA);
+  assert.equal(completedInventory.status, 200, JSON.stringify(completedInventory.data));
+  const afterForeignLocation = db.prepare('SELECT current_department_id FROM assets WHERE id = ?').get(assetBId).current_department_id;
+  assert.equal(afterForeignLocation, beforeForeignLocation);
 });
