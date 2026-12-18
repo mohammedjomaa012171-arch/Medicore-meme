@@ -128,6 +128,12 @@ function scopeSql(user, entity) {
     case 'utl_events':
     case 'recall_assets':
       return { sql: `asset_id IN (${assets.sql})`, params: assets.params };
+    case 'incidents':
+      return {
+        sql: `((asset_id IN (${assets.sql})) OR (asset_id IS NULL AND work_order_id IN (${workOrders.sql})))
+          AND (work_order_id IS NULL OR work_order_id IN (${workOrders.sql}))`,
+        params: [...assets.params, ...workOrders.params, ...workOrders.params],
+      };
     case 'documents':
       return { sql: `asset_id IS NULL OR asset_id IN (${assets.sql})`, params: assets.params };
     case 'test_runs':
