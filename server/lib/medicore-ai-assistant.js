@@ -334,8 +334,8 @@ async function ask(ctx, body = {}, reviewModule, provider = askProvider) {
   // explicitly opts in for this single request. Otherwise stay on this server.
   // A checkbox is not enough if the prompt itself visibly contains common
   // patient identifiers. Reject these before any external request is made.
-  if (body.external_ai_consent === true && configured() && questionHasPatientIdentifiers(question)) {
-    throw new HttpError(400, 'Remove patient names, medical record numbers, contact details or other patient identifiers before using external AI.');
+  if (body.external_ai_consent === true && configured() && questionHasPatientIdentifiers(JSON.stringify({ question, context }))) {
+    throw new HttpError(400, 'Remove patient identifiers or contact details from the question and retrieved engineering context before using external AI.');
   }
   const useExternalProvider = body.external_ai_consent === true && configured();
   const result = useExternalProvider
