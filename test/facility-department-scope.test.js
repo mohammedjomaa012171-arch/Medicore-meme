@@ -12,6 +12,7 @@ const dataScope = require('../server/lib/data-scope');
 const reports = require('../server/lib/reports');
 const pmPlanner = require('../server/lib/pm-planner');
 const logic = require('../server/lib/logic');
+const engineeringReview = require('../server/lib/medicore-engineering-review');
 
 function fixture() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'medicore-scope-'));
@@ -70,6 +71,44 @@ function fixture() {
     workOrderA1, workOrderA2, workOrderB1, context,
   };
 }
+
+test('engineering-review failure-pattern aggregates respect facility and technician department scope', async t => {
+  const f = fixture();
+  t.after(() => { f.db.close(); fs.rmSync(f.dir, { recursive: true, force: true }); });
+
+  const completedAt = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const addCompletedFailure = (assetId, departmentId, failureCode) => f.insert(
+    `INSERT INTO work_orders
+      (type, status, asset_id, department_id, failure_code, completed_at, updated_at, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    'Corrective', 'Completed', assetId, departmentId, failureCode, completedAt, completedAt, completedAt,
+  );
+
+  addCompletedFailure(f.assetA1, f.departmentA1, 'FACILITY-A-ONLY');
+  addCompletedFailure(f.assetB1, f.departmentB1, 'FACILITY-B-ONLY');
+
+  const technician = f.context(f.technicianId, 'tech-a', 'technician', f.facilityA);
+  const technicianReview = engineeringReview.list(technician, {});
+  const technicianCodes = technicianReview.failure_patterns.flatMap(group =>
+    group.failure_codes.map(item => item.failure_code));
+  assert.ok(technicianCodes.includes('FACILITY-A-ONLY'));
+  assert.equal(technicianCodes.includes('FACILITY-B-ONLY'), false,
+    'technician must not receive cross-facility failure-pattern aggregates');
+
+  const supervisor = f.context(f.supervisorId, 'supervisor-a', 'supervisor', f.facilityA);
+  const supervisorReview = engineeringReview.list(supervisor, {});
+  const supervisorCodes = supervisorReview.failure_patterns.flatMap(group =>
+    group.failure_codes.map(item => item.failure_code));
+  assert.equal(supervisorCodes.includes('FACILITY-B-ONLY'), false,
+    'facility supervisor must not receive another hospital\'s failure-pattern aggregates');
+
+  const globalAdmin = f.context(f.globalAdminId, 'admin-global', 'admin', f.facilityA, 1);
+  const globalReview = engineeringReview.list(globalAdmin, {});
+  const globalCodes = globalReview.failure_patterns.flatMap(group =>
+    group.failure_codes.map(item => item.failure_code));
+  assert.ok(globalCodes.includes('FACILITY-B-ONLY'),
+    'explicit global administrator retains cross-facility oversight');
+});
 
 test('technicians are limited to explicit multi-department memberships', async t => {
   const f = fixture();
