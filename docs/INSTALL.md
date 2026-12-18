@@ -1,95 +1,77 @@
-# Installing Libre CMMS
+# Installing MediCore CMMS on Windows
 
 Copyright © 2026 CreativeMed LLC — AGPL-3.0-or-later
 
-Check [REQUIREMENTS.md](REQUIREMENTS.md) first. Installation takes about 10 minutes.
+Check [REQUIREMENTS.md](REQUIREMENTS.md) first. The supported server deployment in this project is Windows.
 
-## Windows (Windows 10/11, Windows Server 2016+)
+## Windows 10/11 and Windows Server 2016+
 
-1. **Install Node.js 24 LTS** from https://nodejs.org (Windows Installer `.msi`, default options).
-2. **Unzip** `libre-<version>.zip` to a permanent folder, for example `C:\Libre`.
-3. **Run the installer** in an *Administrator* PowerShell window:
+1. **Install Node.js 24 LTS** from https://nodejs.org using the Windows Installer (.msi).
+2. **Unzip** the release archive to a permanent folder, for example `C:\MediCore`.
+3. **Run the installer** in an Administrator PowerShell window:
+
    ```powershell
-   cd C:\Libre
+   cd C:\MediCore
    powershell -ExecutionPolicy Bypass -File scripts\install-windows.ps1
    ```
-   The script:
-   * checks the Node.js version
-   * creates `config\libre.config.json` (port 8080) if it does not exist
-   * adds a Windows Firewall rule for the port
-   * registers a **"Libre CMMS"** scheduled task that starts Libre when the computer boots (runs as SYSTEM and restarts on failure)
-   * starts Libre
 
-   Options: `-Port 8443`, `-NoService` (only create config and firewall rule), `-NoFirewall`.
-4. Open **http://localhost:8080** on the server, or `http://<server-name>:8080` from another PC.
-5. Complete **first-time setup**: create the administrator account. Optionally load the demonstration data to explore, then start a fresh database for production by deleting the `data` folder.
+   The installer:
+   - Checks the Node.js version.
+   - Creates `config\libre.config.json` if it does not exist.
+   - Adds a Windows Firewall rule for the configured port.
+   - Registers a **MediCore CMMS** scheduled task that starts the service at computer startup and restarts it after failure.
+   - Starts the web server and writes logs under `data\logs`.
 
-To run Libre manually instead (for evaluation), double-click `start-libre.cmd`.
+   Options: `-Port 8443`, `-NoService` (create configuration/firewall rule only), `-NoFirewall`.
 
-**Uninstall:** `scripts\install-windows.ps1 -Uninstall` removes the scheduled task and firewall rule. Your `data` folder is not touched.
+4. Open **http://localhost:8080** on the server, or `http://<server-name>:8080` from another authorized device.
+5. Complete first-time setup and create the administrator account. Demonstration data is optional; do not use demonstration accounts or records for real hospital operations.
 
-## Linux (Ubuntu / Debian / RHEL)
+To run manually during evaluation, double-click `start-libre.cmd`.
 
-```bash
-# 1. Node.js 24 (example for Ubuntu/Debian using NodeSource; or use your distro / nvm)
-curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
-sudo apt-get install -y nodejs
-
-# 2. Unzip and install as a systemd service (installs to /opt/libre, runs as user 'libre')
-unzip libre-<version>.zip -d /tmp/libre
-cd /tmp/libre
-sudo bash scripts/install-linux.sh
-```
-
-The script creates the `libre` system user, copies the files to `/opt/libre`, keeps data in
-`/var/lib/libre`, and enables `libre.service`. Use `sudo systemctl status libre` and
-`journalctl -u libre -f` to check the service.
-
-## macOS / manual
-
-```bash
-cd libre
-node server/server.js
-```
+**Uninstall:** Run `scripts\install-windows.ps1 -Uninstall` from Administrator PowerShell. This removes the scheduled task and firewall rule. Your `data` folder is not deleted.
 
 ## Configuration
 
-Copy `config/libre.config.example.json` to `config/libre.config.json` and edit it. Restart Libre after any change.
+Copy `config\libre.config.example.json` to `config\libre.config.json` and edit it. Restart MediCore after changes.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `host` | `0.0.0.0` | Listen address. Use `127.0.0.1` when behind a reverse proxy on the same machine. |
+| `host` | `0.0.0.0` | Listen address. Use `127.0.0.1` behind a reverse proxy on the same Windows server. |
 | `port` | `8080` | TCP port. |
-| `dataDir` | `data` | Database, uploads and backups. Relative paths are resolved from the Libre folder. |
+| `dataDir` | `data` | Database, uploads and backups. Relative paths are resolved from the MediCore folder. |
 | `https.enabled` | `false` | Built-in HTTPS. Set `certFile` and `keyFile` to PEM files. |
-| `https.redirectHttpPort` | `0` | Optionally listen on this port (e.g. 80) and redirect to HTTPS. |
-| `trustProxy` | `false` | Set `true` behind a reverse proxy, to use `X-Forwarded-For` and Secure cookies. |
-| `lookup.openFdaApiKey` | `""` | Optional free openFDA API key (https://open.fda.gov/apis/authentication/) for heavier Device Lookup use. Not needed for normal use. |
-| `sessionHours` | `12` | How long users stay signed in. |
+| `https.redirectHttpPort` | `0` | Optional HTTP redirect listener. |
+| `trustProxy` | `false` | Enable only when using a correctly configured trusted reverse proxy. |
+| `lookup.openFdaApiKey` | `""` | Optional free openFDA API key for heavier Device Lookup use. |
+| `sessionHours` | `12` | Session lifetime. |
 | `maxUploadMB` | `50` | Largest attachment allowed. |
-| `backup.enabled` / `hour` / `keep` / `dir` | `true` / `2` / `14` / `data/backups` | Automatic daily backup. |
+| `backup.enabled / hour / keep / dir` | `true / 2 / 14 / data/backups` | Automatic daily backup. |
 
-Environment variables `LIBRE_PORT`, `LIBRE_HOST`, `LIBRE_DATA_DIR` and `LIBRE_CONFIG` override the file.
+Environment variables `LIBRE_PORT`, `LIBRE_HOST`, `LIBRE_DATA_DIR` and `LIBRE_CONFIG` override the configuration file.
 
 ## Upgrading
 
-1. In Libre go to **Settings → Back up now** (or copy the `data` folder).
-2. Stop Libre (Windows: `Stop-ScheduledTask "Libre CMMS"`; Linux: `sudo systemctl stop libre`).
-3. Replace the program files (everything **except** `data/` and `config/libre.config.json`) with the new version.
-4. Start Libre. Database changes are applied automatically on start.
+1. In MediCore, use **Settings → Back up now** (or copy the `data` folder while the service is stopped).
+2. Stop the service: `Stop-ScheduledTask -TaskName "MediCore CMMS"`.
+3. Replace program files, preserving `data\` and `config\libre.config.json`.
+4. Start the service: `Start-ScheduledTask -TaskName "MediCore CMMS"`.
+5. Confirm the dashboard and database health check before returning the system to use.
 
 ## Backup and restore
 
-* Automatic: daily into `data/backups/` (14 kept). Manual: **Settings → Back up now**, which also offers downloads.
-* **Copy backups off the server** with your normal backup system.
-* Restore: stop Libre, copy a backup over `data/libre.db` (and delete any `libre.db-wal` / `libre.db-shm` files next to it), then start Libre.
+- Automatic backups are saved daily under `data\backups\` (14 kept by default).
+- Use **Settings → Back up now** for an on-demand backup.
+- Copy backups to a separate, access-controlled storage device on a regular schedule.
+- To restore: stop the service, back up the current data folder, restore the selected database backup as `data\libre.db`, remove stale `libre.db-wal` and `libre.db-shm` files if present, then restart the service.
+- Test restoration on a separate copy before relying on a backup for recovery.
 
 ## Troubleshooting
 
 | Symptom | Fix |
 |---|---|
-| `node is not recognized` | Install Node.js 24 and open a new terminal. |
-| `EADDRINUSE` | Another program uses the port. Change `port` in the config. |
-| Other PCs cannot connect | Check the firewall rule and that `host` is `0.0.0.0`. Use the server's IP address or DNS name. |
+| `node is not recognized` | Install Node.js 24 and open a new PowerShell window. |
+| `EADDRINUSE` | Another program uses the port. Change `port` in the configuration file. |
+| Other PCs cannot connect | Check the Windows Firewall rule and confirm `host` is `0.0.0.0`. |
 | Camera scanning does not work on phones | Phones require HTTPS for camera access. Enable HTTPS or use a barcode scanner. |
-| Forgot the admin password | Another admin can use **Users → Set Password**. If no admin can sign in, stop Libre and run `node scripts/reset-password.js <username> <new-password>`. |
+| Forgot the admin password | Another admin can use **Users → Set Password**. If no admin can sign in, stop MediCore and run `node scripts/reset-password.js <username> <new-password>`. |
