@@ -85,7 +85,7 @@ function updateItem(ctx, roundId, itemId, body) {
   if (['Needs Attention', 'Out of Service'].includes(body.status) || !!body.action_required) {
     const asset = ctx.db.prepare('SELECT asset_tag FROM assets WHERE id=?').get(item.asset_id);
     const message = `Daily biomedical round #${roundId}: ${asset?.asset_tag || 'Asset #' + item.asset_id} recorded as ${body.status}.`;
-    logic.notify(ctx.db, logic.managers(ctx.db), message, '#/medicore-alerts',
+    logic.notify(ctx.db, logic.managersForFacility(ctx.db, round.facility_id), message, '#/medicore-alerts',
       `biomed-round-${roundId}-item-${itemId}-${body.status}`);
   }
   return get(ctx, roundId);
