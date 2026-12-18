@@ -92,6 +92,13 @@ Alerts are derived from Daily Biomedical Rounds rather than stored as a second a
 
 The report returns summary counts, department aggregates and daily activity. Invalid calendar dates, reversed date ranges and invalid numeric filters are rejected. Metrics describe recorded inspections only; they are not a certification of equipment safety, regulatory compliance or clinical availability.
 
+## MediCore Biomedical Engineering Review
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/medicore/engineering-review` | Read-only equipment prioritization from existing asset, PM, work-order, recall, calibration, cybersecurity and latest completed-round records. Optional `facility_id` and `department_id` filters are supported. |
+
+The response includes a rule version, evidence codes, point contributions, review-priority band and suggested engineering actions. This v1 is a transparent deterministic rules engine, not a trained predictive model or connected external AI service. Points rank review attention only; they are not a probability, clinical risk certification or device-safety decision. The endpoint never changes asset status, creates or closes work orders, changes inventory, or authorizes return to service. A qualified human reviewer remains responsible for every action.
+
 ## Inventory Mode & Unable To Locate
 | Method | Path | Body |
 |---|---|---|
