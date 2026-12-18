@@ -1,4 +1,4 @@
-// MediCore CMMS AI - biomedical rounds reporting
+// MediCore CMMS - biomedical rounds reporting
 // Read-only summaries over the existing round and asset records.
 'use strict';
 

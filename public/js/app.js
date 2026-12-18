@@ -566,7 +566,7 @@ async function boot() {
 
 function authShell(title, ...kids) {
   $('#app').replaceChildren(h('div', { class: 'auth' }, h('div', { class: 'card stack' },
-    h('div', { class: 'logo' }, h('img', { src: '/medicore-logo.svg', alt: 'MediCore CMMS AI — Healthcare Technology Management' })),
+    h('div', { class: 'logo' }, h('img', { src: '/medicore-logo.svg', alt: 'MediCore CMMS — Healthcare Technology Management' })),
     h('div', { class: 'auth-tools' }, languageButton()),
     h('h1', { class: 'auth-title' }, title),
     ...kids,
@@ -707,13 +707,13 @@ async function logout() {
 // ======================================================================
 async function startApp() {
   S.meta = await api('GET', '/api/meta');
-  document.title = `MediCore CMMS AI - ${S.meta.org_name}`; 
+  document.title = `MediCore CMMS - ${S.meta.org_name}`; 
   const groups = {};
   for (const e of Object.values(S.meta.entities)) if (e.group) (groups[e.group] = groups[e.group] || []).push(e);
   const order = ['Maintenance', 'Equipment', 'Help Desk', 'Inventory', 'Vendors & Contracts', 'Compliance', 'Knowledge', 'People', 'Organization'];
   const isMgr = ['admin', 'supervisor'].includes(S.user.role);
   const side = h('nav', { class: 'side', id: 'main-nav', 'aria-label': 'Main navigation' },
-    h('div', { class: 'brand' }, h('img', { src: '/medicore-logo-light.svg', alt: 'MediCore CMMS AI — Healthcare Technology Management' })),
+    h('div', { class: 'brand' }, h('img', { src: '/medicore-logo-light.svg', alt: 'MediCore CMMS — Healthcare Technology Management' })),
     S.user.role !== 'requester' ? h('a', { href: '#/dashboard' }, 'Dashboard') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/my-work' }, 'My Work') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/scan' }, 'Scan / Find Asset') : null,
@@ -748,13 +748,20 @@ async function startApp() {
   results.addEventListener('click', () => { results.style.display = 'none'; searchBox.value = ''; });
 
   const bell = h('button', { class: 'icon-btn', title: 'Notifications', onclick: e => { e.stopPropagation(); toggleNotifications(bell); } }, '\u{1F514}');
-  const userBtn = h('button', { class: 'btn', onclick: async e => {
+  const hospitalId = h('div', { class: 'hospital-id' }, h('span', { class: 'hospital-mark', 'aria-hidden': 'true' }, '\u{1F3E5}'),
+    h('div', {}, h('strong', {}, S.meta.org_name || 'MediCore CMMS'), h('div', { class: 'muted small' }, S.user.role)));
+  const clock = h('span', { class: 'clock' });
+  const tickClock = () => { clock.textContent = new Date().toLocaleString(currentUiLanguage() === 'ar' ? 'ar' : undefined,
+    { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+  tickClock(); setInterval(tickClock, 30000);
+  const avatar = h('span', { class: 'avatar', 'aria-hidden': 'true' }, (S.user.full_name || S.user.username || '?').trim().charAt(0).toUpperCase());
+  const userBtn = h('button', { class: 'btn user-btn', onclick: async e => {
     e.stopPropagation();
     const r = await modal(S.user.full_name, h('div', { class: 'muted' }, `Signed in as ${S.user.username} (${S.user.role})`),
       [{ label: 'Change password', value: 'pw' }, { label: 'Sign out', cls: 'danger', value: 'out' }]);
     if (r === 'pw') showChangePassword(false);
     if (r === 'out') logout();
-  } }, S.user.full_name);
+  } }, avatar, h('span', { class: 'user-name' }, S.user.full_name));
   let closeMobileNav = () => {};
   const menuBtn = h('button', {
     class: 'icon-btn menu-btn', type: 'button', title: 'Menu',
@@ -777,7 +784,7 @@ async function startApp() {
     menuBtn.setAttribute('aria-label', 'Open navigation');
     document.body.classList.remove('nav-open');
   };
-  const top = h('header', { class: 'top' }, menuBtn, h('div', { class: 'search' }, searchBox, results), h('div', { class: 'spacer' }), languageButton(), bell, userBtn);
+  const top = h('header', { class: 'top' }, menuBtn, hospitalId, h('div', { class: 'search' }, searchBox, results), h('div', { class: 'spacer' }), clock, languageButton(), bell, userBtn);
   const content = h('main', { class: 'content', id: 'content' });
   const mobileItems = S.user.role === 'requester'
     ? [
@@ -872,7 +879,7 @@ async function route() {
   }
 }
 
-// MediCore CMMS AI - Daily Biomedical Rounds
+// MediCore CMMS - Daily Biomedical Rounds
 async function viewBiomedicalRounds(el) {
   const [rounds, facilities, departments] = await Promise.all([
     api('GET', '/api/medicore/rounds'), api('GET', '/api/e/facilities?limit=500'), api('GET', '/api/e/departments?limit=1000'),
@@ -950,7 +957,10 @@ async function viewBiomedicalRound(el, id) {
 async function viewDashboard(el) {
   const d = await api('GET', '/api/dashboard');
   const k = d.kpi;
-  const tile = (v, l, href, cls = '') => h('a', { class: `kpi ${cls}`, href }, h('div', { class: 'v' }, v ?? '–'), h('div', { class: 'l' }, l));
+  const kpiGlyph = { ok: '\u2713', warn: '\u26A0', bad: '!' };
+  const tile = (v, l, href, cls = '') => h('a', { class: `kpi ${cls}`, href },
+    h('span', { class: 'kpi-ic', 'aria-hidden': 'true' }, kpiGlyph[cls] || '\u25A3'),
+    h('span', { class: 'kpi-body' }, h('span', { class: 'v' }, v ?? '–'), h('span', { class: 'l' }, l)));
   const pct = k.pm_completion_pct;
   const max = 100;
   const bars = h('div', { class: 'bars' }, d.pm_series.map(s => h('div', { class: 'bar', title: `${s.done}/${s.total} completed, ${s.ontime} on time` },
@@ -965,6 +975,11 @@ async function viewDashboard(el) {
   el.replaceChildren(
     h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Dashboard'), h('div', { class: 'muted' }, `${S.meta.org_name} · ${new Date().toLocaleDateString(undefined, { dateStyle: 'full' })}`)),
       h('div', { class: 'actions' }, h('a', { class: 'btn primary', href: '#/work_orders/new' }, '+ Work Order'), h('a', { class: 'btn', href: '#/scan' }, 'Scan Asset'), h('a', { class: 'btn', href: '#/inventory' }, 'Inventory Mode'))),
+    h('div', { class: 'quick-actions', role: 'group', 'aria-label': 'Quick actions' },
+      h('a', { class: 'qa blue', href: '#/assets/new' }, '+ Register equipment'),
+      h('a', { class: 'qa green', href: '#/work_orders/new' }, 'Create maintenance'),
+      h('a', { class: 'qa orange', href: '#/service_requests/new' }, 'New request'),
+      h('a', { class: 'qa purple', href: '#/reports' }, 'View reports')),
     h('div', { class: 'kpis' },
       tile(k.active_assets.toLocaleString(), 'Active assets', '#/list/assets?view=active'),
       tile(pct == null ? '–' : `${pct}%`, 'PM completion (due so far this month)', '#/reports/pm_compliance', pct == null ? '' : pct >= 95 ? 'ok' : pct >= 85 ? 'warn' : 'bad'),
@@ -3064,7 +3079,7 @@ async function viewLabelRequests(el) {
 }
 
 function viewAbout(el) {
-  el.replaceChildren(h('div', { class: 'card', style: 'max-width:720px' }, h('h1', {}, 'MediCore CMMS AI'), h('p', { class: 'muted' }, 'Healthcare Technology Management · Biomedical Equipment Management'),
+  el.replaceChildren(h('div', { class: 'card', style: 'max-width:720px' }, h('h1', {}, 'MediCore CMMS'), h('p', { class: 'muted' }, 'Healthcare Technology Management · Biomedical Equipment Management'),
     h('p', {}, `Version ${S.meta.version}`),
     h('p', {}, 'MediCore provides a clear, branded workspace for healthcare technology management and medical equipment service.'),
     h('p', {}, 'This edition is based on Libre CMMS. Copyright © 2026 CreativeMed LLC. Licensed under the GNU Affero General Public License v3.0 or later. This program comes with ABSOLUTELY NO WARRANTY. The source code is available to all users of this server under the terms of the AGPL.'),

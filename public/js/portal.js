@@ -51,7 +51,7 @@
     },
   };
   const portalLanguage = () => localStorage.getItem(UI_LANGUAGE_KEY) === 'ar' ? 'ar' : 'en';
-  const header = org => `<div class="portal-tools"><button class="btn small language-toggle" id="portal-language-toggle" type="button">${portalLanguage() === 'ar' ? 'English' : 'العربية'}</button></div><div class="portal-brand"><img src="/medicore-logo.svg" alt="MediCore CMMS AI — Healthcare Technology Management"></div><h1>Equipment Service Request</h1><div class="muted small" style="margin-bottom:1rem">${esc(org)}</div>`;
+  const header = org => `<div class="portal-tools"><button class="btn small language-toggle" id="portal-language-toggle" type="button">${portalLanguage() === 'ar' ? 'English' : 'العربية'}</button></div><div class="portal-brand"><img src="/medicore-logo.svg" alt="MediCore CMMS — Healthcare Technology Management"></div><h1>Equipment Service Request</h1><div class="muted small" style="margin-bottom:1rem">${esc(org)}</div>`;
   const footer = '<div class="muted small">Powered by MediCore · Based on Libre CMMS · © 2026 CreativeMed LLC · <a href="/">Staff sign in</a></div>';
   function applyPortalLanguage() {
     const language = portalLanguage();

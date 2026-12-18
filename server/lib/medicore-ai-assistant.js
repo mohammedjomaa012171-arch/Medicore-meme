@@ -1,4 +1,4 @@
-// MediCore CMMS AI - optional, human-in-the-loop engineering assistant
+// MediCore CMMS - optional, human-in-the-loop engineering assistant
 // Sends only equipment-maintenance context; never sends patient records.
 'use strict';
 
@@ -124,7 +124,7 @@ function askProvider(question, equipmentContext) {
       {
         role: 'system',
         content: [
-          'You are MediCore CMMS AI, an assistant for qualified biomedical engineering and healthcare technology management staff.',
+          'You are MediCore CMMS, an assistant for qualified biomedical engineering and healthcare technology management staff.',
           'Use only the equipment and maintenance evidence provided. Clearly separate recorded facts from hypotheses.',
           'Give practical inspection questions, likely engineering checks, and a prioritized next-step checklist.',
           'Do not diagnose patients, infer patient conditions, certify device safety, declare regulatory compliance, or authorize return to clinical service.',

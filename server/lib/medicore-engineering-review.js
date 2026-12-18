@@ -1,4 +1,4 @@
-// MediCore CMMS AI - explainable biomedical engineering review
+// MediCore CMMS - explainable biomedical engineering review
 // Read-only prioritization from existing CMMS evidence. Not a predictive model.
 'use strict';
 

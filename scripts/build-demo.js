@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// MediCore CMMS AI, built on Libre CMMS - Copyright (C) 2026 CreativeMed LLC
+// MediCore CMMS, built on Libre CMMS - Copyright (C) 2026 CreativeMed LLC
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Builds a self-contained DEMO copy of Libre with a fully populated demonstration
 // database (fictional data), ready to run and show to people.
@@ -50,10 +50,10 @@ if (gen.status !== 0) { console.error('Demo data generation failed.'); process.e
 // Launchers.
 fs.writeFileSync(path.join(OUT, 'start-demo.cmd'), [
   '@echo off',
-  'rem MediCore CMMS AI DEMO - Copyright (C) 2026 CreativeMed LLC - AGPL-3.0-or-later',
+  'rem MediCore CMMS DEMO - Copyright (C) 2026 CreativeMed LLC - AGPL-3.0-or-later',
   'cd /d "%~dp0"',
   'where node >nul 2>nul || (echo Node.js 24 or later is required: https://nodejs.org & pause & exit /b 1)',
-  `echo Starting the MediCore CMMS AI demo on http://localhost:${PORT}  (close this window to stop)`,
+  `echo Starting the MediCore CMMS demo on http://localhost:${PORT}  (close this window to stop)`,
   `start "" http://localhost:${PORT}`,
   'node server\\server.js',
   'pause', '',

@@ -1,4 +1,4 @@
-// MediCore CMMS AI - facility, department and assignment data scope.
+// MediCore CMMS - facility, department and assignment data scope.
 // This is server-side row authorization. UI filters are never a security boundary.
 'use strict';
 

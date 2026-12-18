@@ -1,4 +1,4 @@
-# MediCore CMMS AI - Windows post-install verification
+# MediCore CMMS - Windows post-install verification
 # Run from PowerShell after starting the application:
 #   powershell -ExecutionPolicy Bypass -File scripts\test-windows.ps1
 [CmdletBinding()]
@@ -17,7 +17,7 @@ function Fail([string]$Message) {
 }
 
 Write-Host ''
-Write-Host 'MediCore CMMS AI - Windows readiness check' -ForegroundColor White
+Write-Host 'MediCore CMMS - Windows readiness check' -ForegroundColor White
 Write-Host "Target: $Url"
 Write-Host ''
 

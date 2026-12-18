@@ -1,10 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 140" role="img" aria-labelledby="title desc">
-  <title id="title">MediCore</title>
-  <desc id="desc">Innovative Solutions for Better Healthcare</desc>
-  <defs><linearGradient id="mark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0c3c47"/><stop offset="1" stop-color="#168a9a"/></linearGradient></defs>
-  <rect x="5" y="9" width="116" height="116" rx="30" fill="url(#mark)"/>
-  <path d="M20 68h19l10-25 18 52 13-37 9 10h17" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M77 22v17M68.5 30.5h17" fill="none" stroke="#7ce0e7" stroke-width="4.5" stroke-linecap="round"/>
-  <text x="148" y="83" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="68" font-weight="750" letter-spacing="-2.5" fill="#0c3c47">Medi<tspan fill="#168a9a">Core</tspan></text>
-  <text x="153" y="111" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="15" font-weight="650" letter-spacing="2.05" fill="#607783">INNOVATIVE SOLUTIONS FOR BETTER HEALTHCARE</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 230" role="img" aria-labelledby="title desc">
+  <title id="title">MediCore CMMS</title>
+  <desc id="desc">Computerized Maintenance Management System</desc>
+  <g transform="translate(80,4)"><path d="M50 84 C20 62 6 46 10 30 C14 14 34 10 50 28 C66 10 86 14 90 30 C94 46 80 62 50 84 Z" fill="none" stroke="#ff8000" stroke-width="7" stroke-linejoin="round"/><path d="M12 50 H34 L40 38 L50 64 L58 42 L63 50 H88" fill="none" stroke="#ff8000" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="90" cy="14" r="12" fill="none" stroke="#03142a" stroke-width="6" stroke-dasharray="5 4"/><circle cx="90" cy="14" r="5" fill="none" stroke="#03142a" stroke-width="3"/></g>
+  <text x="130" y="158" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="40" font-weight="800" fill="#03142a">MediCore</text>
+  <text x="130" y="196" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="36" font-weight="800" letter-spacing="2" fill="#ff8000">CMMS</text>
+  <text x="130" y="220" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="600" fill="#5d6b82">Computerized Maintenance Management System</text>
 </svg>

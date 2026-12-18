@@ -1,8 +1,11 @@
 /* Libre CMMS - Copyright (C) 2026 CreativeMed LLC - AGPL-3.0-or-later */
+/* MediCore MEME visual identity: navy sidebar, orange accent, blue actions (sampled from MEME dashboard and QR screens) */
 :root {
-  --brand: #0c5360; --brand-2: #168a9a; --brand-ink: #ffffff;
-  --bg: #f4f6f8; --panel: #ffffff; --ink: #1d2733; --muted: #66727f; --line: #dfe4ea;
-  --ok: #1f7a3a; --ok-bg: #e5f4ea; --bad: #b42318; --bad-bg: #fdecea; --warn: #9a5b00; --warn-bg: #fff4e0;
+  --navy: #03142a; --navy-2: #0b2a4f; --orange: #ff8000; --orange-2: #f07000; --blue: #0070ff; --blue-2: #0058cc;
+  --brand: #0070ff; --brand-2: #0058cc; --brand-ink: #ffffff;
+  --bg: #f5f9fd; --panel: #ffffff; --ink: #03142a; --muted: #5d6b82; --line: #e1e8f1;
+  --ok: #00b050; --ok-bg: #e6f7ee; --bad: #e53935; --bad-bg: #fdecea; --warn: #ff8000; --warn-bg: #fff3e5;
+  --purple: #7030d0;
   --info-bg: #e8f2f8; --radius: 8px; --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px; color: var(--ink);
 }
@@ -22,13 +25,13 @@ h3 { font-size: 1rem; margin: 1rem 0 .5rem; }
 
 /* layout */
 .shell { display: grid; grid-template-columns: 236px 1fr; min-height: 100vh; }
-.side { background: #0c3c47; color: #cfe3e8; padding: .75rem 0 2rem; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+.side { background: linear-gradient(180deg, var(--navy) 0%, #071f3d 100%); color: #c9d6e6; padding: .75rem .6rem 1.5rem; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
 .side .brand { display: block; padding: .7rem .85rem 1.1rem; }
 .side .brand img { display: block; width: 100%; max-width: 210px; height: auto; margin: 0 auto; }
-.side .grp { text-transform: uppercase; font-size: .68rem; letter-spacing: .08em; color: #7fa9b3; padding: .9rem 1rem .3rem; }
-.side a { display: block; color: #d9ebef; padding: .38rem 1rem .38rem 1.2rem; border-left: 3px solid transparent; }
-.side a:hover { background: rgba(255,255,255,.06); text-decoration: none; }
-.side a.active { background: rgba(255,255,255,.1); border-left-color: #5fd0e3; color: #fff; }
+.side .grp { text-transform: uppercase; font-size: .68rem; letter-spacing: .08em; color: #6f8aa8; padding: .9rem .85rem .3rem; }
+.side a { display: flex; align-items: center; color: #d6e2f0; padding: .55rem .85rem; border-radius: 10px; margin: 2px 0; border-left: 0; font-weight: 500; }
+.side a:hover { background: rgba(255,255,255,.07); text-decoration: none; color: #fff; }
+.side a.active { background: linear-gradient(90deg, var(--orange) 0%, var(--orange-2) 100%); color: #fff; box-shadow: 0 6px 16px rgba(255,128,0,.28); }
 .main { min-width: 0; }
 .top { display: flex; align-items: center; gap: .75rem; padding: .6rem 1.25rem; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
 .top .search { flex: 1; max-width: 520px; position: relative; }
@@ -474,3 +477,33 @@ html[dir="rtl"] #portal details summary { cursor:pointer; }
   .label-request-controls { align-items:stretch; }
   .label-request-controls label, .label-request-controls input, .label-request-controls select, .label-request-controls .btn { width:100%; }
 }
+
+/* MediCore CMMS: MEME-style header, quick actions and KPI tiles */
+.hospital-id { display: flex; align-items: center; gap: .55rem; padding-inline-end: .75rem; border-inline-end: 1px solid var(--line); line-height: 1.25; }
+.hospital-id strong { color: var(--navy); font-size: .95rem; }
+.hospital-mark { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: #e8f2ff; color: var(--blue); font-size: 1.05rem; }
+.clock { color: var(--muted); font-size: .82rem; white-space: nowrap; }
+.user-btn { display: inline-flex; align-items: center; gap: .5rem; border: 0; background: transparent; padding: .25rem .4rem; }
+.user-btn:hover { background: #eef4fb; }
+.user-name { font-weight: 600; color: var(--navy); }
+.avatar { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, var(--blue), var(--navy-2)); color: #fff; font-weight: 700; font-size: .85rem; }
+.quick-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+.qa { display: flex; align-items: center; justify-content: center; min-height: 52px; border-radius: 10px; color: #fff; font-weight: 700; text-decoration: none; box-shadow: 0 6px 16px rgba(3,20,42,.12); transition: transform .12s ease, filter .12s ease; }
+.qa:hover { transform: translateY(-1px); filter: brightness(1.05); text-decoration: none; color: #fff; }
+.qa.blue { background: linear-gradient(90deg, #0a7bff, #0058cc); }
+.qa.green { background: linear-gradient(90deg, #1fc063, #00a050); }
+.qa.orange { background: linear-gradient(90deg, #ff9a2e, #ff7000); }
+.qa.purple { background: linear-gradient(90deg, #8a4ff0, #6a2fd0); }
+.kpis { gap: .75rem; }
+.kpi { display: flex; align-items: center; gap: .75rem; border-radius: 12px; border: 1px solid var(--line); border-top: 3px solid var(--blue); padding: .85rem 1rem; }
+.kpi.ok { border-top-color: var(--ok); }
+.kpi.warn { border-top-color: var(--orange); }
+.kpi.bad { border-top-color: var(--bad); }
+.kpi-ic { flex: 0 0 auto; display: inline-grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #e8f2ff; color: var(--blue); font-size: 1.1rem; font-weight: 700; }
+.kpi.ok .kpi-ic { background: var(--ok-bg); color: var(--ok); }
+.kpi.warn .kpi-ic { background: var(--warn-bg); color: var(--orange-2); }
+.kpi.bad .kpi-ic { background: var(--bad-bg); color: var(--bad); }
+.kpi-body { display: flex; flex-direction: column; min-width: 0; }
+.kpi .v { font-size: 1.5rem; font-weight: 800; color: var(--navy); line-height: 1.1; }
+.kpi .l { color: var(--muted); font-size: .8rem; }
+.side .grp:first-child { padding-top: .25rem; }

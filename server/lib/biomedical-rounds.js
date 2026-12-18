@@ -1,4 +1,4 @@
-// MediCore CMMS AI - Daily Biomedical Rounds
+// MediCore CMMS - Daily Biomedical Rounds
 // Additive workflow; equipment condition observations never silently change asset status.
 'use strict';
 

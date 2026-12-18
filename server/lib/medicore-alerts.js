@@ -1,4 +1,4 @@
-// MediCore CMMS AI - Biomedical Alerts and Engineering Recommendations
+// MediCore CMMS - Biomedical Alerts and Engineering Recommendations
 // Alerts are derived from inspection evidence; recommendations are advisory only.
 'use strict';
 

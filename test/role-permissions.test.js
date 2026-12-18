@@ -1,4 +1,4 @@
-// MediCore CMMS AI - role and permission regression tests
+// MediCore CMMS - role and permission regression tests
 // Copyright (C) 2026 CreativeMed LLC
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use strict';

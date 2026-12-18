@@ -1,4 +1,4 @@
-// MediCore CMMS AI - facility and department authorization tests.
+// MediCore CMMS - facility and department authorization tests.
 'use strict';
 
 const test = require('node:test');
