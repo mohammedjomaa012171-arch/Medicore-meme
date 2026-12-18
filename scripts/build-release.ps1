@@ -11,8 +11,7 @@ $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
 $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
 
-# Windows PowerShell's Compress-Archive writes '\' separators, which break on Linux/macOS.
-# Build zips with standard '/' entry names instead.
+# Build portable release archives with standard '/' entry names.
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 function New-PortableZip([string]$SourceDir, [string]$ZipPath) {
   if (Test-Path $ZipPath) { Remove-Item $ZipPath -Force }
