@@ -3,6 +3,8 @@
 'use strict';
 
 const crud = require('./crud');
+const dataScope = require('./data-scope');
+const { entities } = require('../schema');
 const { HttpError } = crud;
 const STAFF = ['admin', 'supervisor', 'technician'];
 const ACTIVE_WO = "status NOT IN ('Completed','Closed','Cancelled')";
@@ -197,8 +199,16 @@ function list(ctx, query = {}) {
   const today = new Date().toISOString().slice(0, 10);
   const where = ["a.status NOT IN ('Retired','Disposed')"];
   const params = [today, today];
-  if (facilityId != null) { where.push('a.facility_id = ?'); params.push(facilityId); }
-  if (departmentId != null) { where.push('a.department_id = ?'); params.push(departmentId); }
+  const scopedAssets = dataScope.scopeSql(ctx.user, entities.assets);
+  if (scopedAssets) { where.push(`a.id IN (SELECT id FROM assets WHERE ${scopedAssets.sql})`); params.push(...scopedAssets.params); }
+  if (facilityId != null) {
+    if (!dataScope.canAccessFacility(ctx, facilityId)) throw new HttpError(404, 'Facility not found.');
+    where.push('a.facility_id = ?'); params.push(facilityId);
+  }
+  if (departmentId != null) {
+    if (!dataScope.canAccessDepartment(ctx, departmentId)) throw new HttpError(404, 'Department not found.');
+    where.push('a.department_id = ?'); params.push(departmentId);
+  }
 
   const rows = ctx.db.prepare(`
     SELECT
@@ -430,7 +440,7 @@ function recordDecision(ctx, body = {}) {
   if (notes.length > 4000) throw new HttpError(400, 'Decision notes are limited to 4000 characters.');
 
   const asset = ctx.db.prepare('SELECT id, facility_id, department_id FROM assets WHERE id=?').get(assetId);
-  if (!asset) throw new HttpError(404, 'Asset not found.');
+  if (!asset || !dataScope.canAccessAsset(ctx, assetId)) throw new HttpError(404, 'Asset not found.');
   const current = list(ctx, {
     facility_id: asset.facility_id || undefined,
     department_id: asset.department_id || undefined,
@@ -440,7 +450,7 @@ function recordDecision(ctx, body = {}) {
   const workOrderId = positiveId(body.work_order_id, 'work order');
   if (workOrderId) {
     const wo = ctx.db.prepare('SELECT id, asset_id FROM work_orders WHERE id=?').get(workOrderId);
-    if (!wo || Number(wo.asset_id) !== assetId) {
+    if (!wo || !dataScope.visible(ctx, 'work_orders', workOrderId) || Number(wo.asset_id) !== assetId) {
       throw new HttpError(400, 'The linked work order must belong to the selected asset.');
     }
   }
@@ -484,7 +494,7 @@ function decisionById(ctx, id) {
     LEFT JOIN work_orders w ON w.id = d.work_order_id
     WHERE d.id = ?
   `).get(id);
-  if (!row) throw new HttpError(404, 'Engineering decision not found.');
+  if (!row || !dataScope.canAccessAsset(ctx, row.asset_id)) throw new HttpError(404, 'Engineering decision not found.');
   let evidenceSnapshot = {};
   try { evidenceSnapshot = JSON.parse(row.evidence_json || '{}'); } catch { evidenceSnapshot = {}; }
   return { ...row, evidence_snapshot: evidenceSnapshot };
@@ -499,7 +509,12 @@ function listDecisions(ctx, query = {}) {
   }
   const where = [];
   const params = [];
-  if (assetId != null) { where.push('d.asset_id = ?'); params.push(assetId); }
+  const scopedAssets = dataScope.scopeSql(ctx.user, entities.assets);
+  if (scopedAssets) { where.push(`d.asset_id IN (SELECT id FROM assets WHERE ${scopedAssets.sql})`); params.push(...scopedAssets.params); }
+  if (assetId != null) {
+    if (!dataScope.canAccessAsset(ctx, assetId)) throw new HttpError(404, 'Asset not found.');
+    where.push('d.asset_id = ?'); params.push(assetId);
+  }
   const rows = ctx.db.prepare(`
     SELECT d.*, a.asset_tag, a.description AS asset_description, f.name AS facility,
       dep.name AS department, w.wo_number
