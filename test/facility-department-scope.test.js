@@ -143,6 +143,31 @@ test('facility-wide access is limited to the home facility unless explicitly gra
   );
 });
 
+test('scheduled SLA and overdue notifications do not cross facility boundaries', async t => {
+  const f = fixture();
+  t.after(() => { f.db.close(); fs.rmSync(f.dir, { recursive: true, force: true }); });
+  const supervisorB = f.insert(
+    'INSERT INTO users (username, full_name, role, email, facility_id, active) VALUES (?, ?, ?, ?, ?, 1)',
+    'supervisor-b', 'Supervisor B', 'supervisor', 'supervisor-b@example.test', f.facilityB,
+  );
+  f.db.prepare(`UPDATE work_orders
+    SET priority='Emergency', requested_at='2000-01-01T00:00:00.000Z', due_date='2000-01-01'
+    WHERE id=?`).run(f.workOrderB1);
+  logic.runAlerts({ db: f.db, internal: true });
+
+  const externalManagerNotes = f.db.prepare('SELECT COUNT(*) n FROM notifications WHERE user_id = ? AND dedupe_key IN (?, ?)')
+    .get(f.localAdminId, `esc-${f.workOrderB1}`, `overdue-${f.workOrderB1}`).n;
+  assert.equal(externalManagerNotes, 0, 'another facility local admin must not receive this alert');
+
+  const localManagerNotes = f.db.prepare('SELECT COUNT(*) n FROM notifications WHERE user_id = ? AND dedupe_key IN (?, ?)')
+    .get(supervisorB, `esc-${f.workOrderB1}`, `overdue-${f.workOrderB1}`).n;
+  assert.equal(localManagerNotes, 2, 'the owning facility supervisor receives SLA and overdue alerts');
+
+  const globalManagerNotes = f.db.prepare('SELECT COUNT(*) n FROM notifications WHERE user_id = ? AND dedupe_key IN (?, ?)')
+    .get(f.globalAdminId, `esc-${f.workOrderB1}`, `overdue-${f.workOrderB1}`).n;
+  assert.equal(globalManagerNotes, 2, 'the explicit global administrator retains oversight');
+});
+
 test('facility notifications are routed only to local managers and explicit global administrators', async t => {
   const f = fixture();
   t.after(() => { f.db.close(); fs.rmSync(f.dir, { recursive: true, force: true }); });
