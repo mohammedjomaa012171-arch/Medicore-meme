@@ -2764,7 +2764,7 @@ async function viewLabels(el, params) {
       h('div', {}, h('label', { class: 'small muted' }, 'QR code contains'), sel('qr_content', { url: 'Service request link (any phone camera)', tag: 'Asset tag only' })),
       h('div', {}, h('label', { class: 'small muted' }, 'Label size'), sel('size', Object.fromEntries(Object.entries(LABEL_SIZES).map(([k, v]) => [k, v.label])))),
       h('label', { class: 'check', style: 'padding-bottom:.5rem' }, perPage, 'One label per page (thermal label printer)'),
-      !params.request ? h('div', { class: 'label-request-controls' },
+      !params.request && ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('div', { class: 'label-request-controls' },
         h('label', {}, 'Copies per asset', h('input', { type: 'number', min: 1, max: 100, value: '1', id: 'label-copies' })),
         h('label', {}, 'Priority', h('select', { id: 'label-priority' }, h('option', { value: 'Normal' }, 'Normal'), h('option', { value: 'High' }, 'High'), h('option', { value: 'Urgent' }, 'Urgent'))),
         h('button', { class: 'btn primary', onclick: async () => {
@@ -2802,7 +2802,7 @@ async function viewLabelRequests(el) {
       h('div', { class: 'section-title' }, `Request #${row.id}`, pill(row.status)),
       h('div', { class: 'fields' },
         h('div', {}, h('div', { class: 'k' }, 'Requested by'), h('strong', {}, row.requested_by_name), h('div', { class: 'small muted' }, '@' + row.requested_by_username)),
-        h('div', {}, h('div', { class: 'k' }, 'Assets'), h('strong', {}, row.asset_count)),
+        h('div', {}, h('div', { class: 'k' }, 'Assets'), h('strong', {}, row.asset_count), h('div', { class: 'small muted' }, (row.asset_tags || []).join(', '))),
         h('div', {}, h('div', { class: 'k' }, 'Copies per asset'), h('strong', {}, row.quantity)),
         h('div', {}, h('div', { class: 'k' }, 'Priority'), pill(row.priority)),
         h('div', {}, h('div', { class: 'k' }, 'Department(s)'), row.department_summary || '—'),
