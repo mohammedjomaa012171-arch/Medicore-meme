@@ -6,6 +6,10 @@ MediCore provides a local evidence-based engineering guidance mode by default. A
 
 ### Built-in offline guidance (default)
 
+- Includes a versioned bilingual device-knowledge baseline with detailed guidance for common device families and reference-only coverage for the existing device catalogue.
+- When the question is Arabic, the optional generative assistant is instructed to use clear professional Modern Standard Arabic, explain technical abbreviations and separate recorded evidence from general reference information.
+- The current knowledge release and device catalogue coverage are exposed by the AI status endpoint.
+
 - Runs inside the MediCore Windows server process.
 - Requires no API key, external provider account, additional npm package or internet access.
 - Summarizes the selected equipment's structured engineering-review evidence and recorded maintenance indicators.
@@ -75,3 +79,7 @@ API keys remain server-side. The question and generated answer are not written t
 | POST | `/api/medicore/ai/ask` | Body: `{ "asset_id": 123, "question": "...", "external_ai_consent": false }`. A false/missing consent value always selects offline mode. External inference occurs only when consent is exactly `true` and a server key is configured. |
 
 All requests use the existing authenticated session and CSRF protection.
+
+## Safe learning boundary
+
+The current knowledge pack is curated reference retrieval, not autonomous model training. External sources and uploaded manuals must enter a pending-review workflow with source metadata, device/model applicability, revision history and human engineering approval before they become trusted knowledge. MediCore must not silently learn from arbitrary web pages or user prompts. See [MEDICORE_AI_EVOLUTION.md](MEDICORE_AI_EVOLUTION.md) for the learning lifecycle, founder-network architecture and autonomy boundaries.
