@@ -27,7 +27,7 @@ MediCore daily biomedical rounds, alerts, round reports and Engineering Review a
 3. Verify the department belongs to the user's home facility. The API rejects cross-facility memberships.
 4. Test each role with one record in its allowed department, another department in the same facility, and a second facility.
 
-Existing users are not automatically assigned to every department. This is intentional least-privilege behavior; an administrator must review and create the memberships.
+On an upgrade where exactly one facility already exists, the migration assigns unassigned users to that facility and gives technicians active memberships only for departments found in their historical assigned work orders or PM schedules. It does not grant every department. On a multi-facility upgrade, users without a home facility remain blocked until an administrator assigns one and reviews technician memberships.
 
 ## Boundaries still requiring implementation and acceptance testing
 
