@@ -65,6 +65,19 @@ Field definitions: `GET /api/meta` or `server/schema.js`.
 | POST | `/api/device-lookup/apply` | candidate fields (+ `model_id`, `overwrite`) → creates or fills an equipment model |
 | POST | `/api/device-lookup/recall` | an FDA recall row (+ `model_id`) → creates a Libre recall |
 
+## MediCore Daily Biomedical Rounds
+Daily Biomedical Rounds is an equipment-condition inspection workflow, separate from Inventory Mode (physical asset verification). It snapshots active assets in the selected department and records inspection observations without silently changing the asset register's service status.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/medicore/rounds` | Recent rounds with inspection progress (admin, supervisor, technician) |
+| POST | `/api/medicore/rounds` | `{ facility_id, department_id, round_date?, notes? }`; creates/resumes the day's department round |
+| GET | `/api/medicore/rounds/{id}` | Round details and equipment inspection items |
+| PUT | `/api/medicore/rounds/{id}/items/{itemId}` | `{ status, findings?, action_required? }`; status: Pending, Operational, Needs Attention, Out of Service, Not Available |
+| POST | `/api/medicore/rounds/{id}/complete` | `{ notes? }`; refused while any equipment item remains Pending |
+
+Only admin, supervisor and technician roles can use this workflow. Non-operational findings require a written description. Every round and inspection update is recorded in the existing audit log. An inspection result is an observation; it does not automatically alter the equipment's service status or close/create a work order.
+
 ## Inventory Mode & Unable To Locate
 | Method | Path | Body |
 |---|---|---|

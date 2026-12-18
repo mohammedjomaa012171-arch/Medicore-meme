@@ -35,6 +35,18 @@ CREATE TABLE IF NOT EXISTS notifications (
   id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, message TEXT NOT NULL,
   link TEXT, created_at TEXT NOT NULL, read_at TEXT, dedupe_key TEXT);
 CREATE UNIQUE INDEX IF NOT EXISTS ux_notif_dedupe ON notifications(user_id, dedupe_key);
+CREATE TABLE IF NOT EXISTS biomedical_rounds (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, facility_id INTEGER NOT NULL REFERENCES facilities(id),
+  department_id INTEGER NOT NULL REFERENCES departments(id), round_date TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'In Progress', notes TEXT, created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL, completed_by TEXT, completed_at TEXT);
+CREATE INDEX IF NOT EXISTS ix_biomed_round_department ON biomedical_rounds(department_id, round_date, status);
+CREATE TABLE IF NOT EXISTS biomedical_round_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, round_id INTEGER NOT NULL REFERENCES biomedical_rounds(id) ON DELETE CASCADE,
+  asset_id INTEGER NOT NULL REFERENCES assets(id), status TEXT NOT NULL DEFAULT 'Pending',
+  findings TEXT, action_required INTEGER NOT NULL DEFAULT 0, reviewed_by TEXT, reviewed_at TEXT,
+  UNIQUE(round_id, asset_id));
+CREATE INDEX IF NOT EXISTS ix_biomed_round_items_round ON biomedical_round_items(round_id, status);
 CREATE TABLE IF NOT EXISTS test_results (
   id INTEGER PRIMARY KEY AUTOINCREMENT, run_id INTEGER NOT NULL, step_id INTEGER, seq INTEGER,
   step_type TEXT, prompt TEXT, unit TEXT, nominal REAL, lower_limit REAL, upper_limit REAL,

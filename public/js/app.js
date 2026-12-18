@@ -573,6 +573,7 @@ async function startApp() {
     S.user.role !== 'requester' ? h('a', { href: '#/my-work' }, 'My Work') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/scan' }, 'Scan / Find Asset') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/inventory' }, 'Inventory Mode') : null,
+    ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-rounds' }, 'Daily Biomedical Rounds') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/lookup' }, 'Device Lookup') : null,
     ...order.filter(g => groups[g]).flatMap(g => [h('div', { class: 'grp' }, g), ...groups[g].flatMap(e => [h('a', { href: `#/list/${e.name}` }, e.plural),
       e.name === 'pm_schedules' && S.user.role !== 'requester' ? h('a', { href: '#/pm-planner' }, 'PM Planner') : null])]),
@@ -697,6 +698,7 @@ async function route() {
     if (parts[0] === 'lookup') return viewDeviceLookup(content, params);
     if (parts[0] === 'pm-planner') return await viewPmPlanner(content, params);
     if (parts[0] === 'inventory') return parts[1] ? await viewInventory(content, Number(parts[1])) : await viewInventoryStart(content);
+    if (parts[0] === 'medicore-rounds') return parts[1] ? await viewBiomedicalRound(content, Number(parts[1])) : await viewBiomedicalRounds(content);
     if (parts[0] === 'run') return await viewRun(content, Number(parts[1]));
     if (parts[0] === 'labels') return await viewLabels(content, params);
     if (parts[0] === 'about') return viewAbout(content);
@@ -709,6 +711,75 @@ async function route() {
   } catch (e) {
     if (e.status !== 401 && e.status !== 428) content.replaceChildren(h('div', { class: 'banner bad' }, e.message));
   }
+}
+
+// MediCore CMMS AI - Daily Biomedical Rounds
+async function viewBiomedicalRounds(el) {
+  const [rounds, facilities, departments] = await Promise.all([
+    api('GET', '/api/medicore/rounds'), api('GET', '/api/e/facilities?limit=500'), api('GET', '/api/e/departments?limit=1000'),
+  ]);
+  const fs = facilities.rows || [], ds = departments.rows || [];
+  const facility = h('select', {}, h('option', { value: '' }, 'Select facility'), ...fs.map(x => h('option', { value: x.id }, x.name)));
+  const department = h('select', {}, h('option', { value: '' }, 'Select department'));
+  facility.addEventListener('change', () => department.replaceChildren(h('option', { value: '' }, 'Select department'),
+    ...ds.filter(x => String(x.facility_id) === facility.value).map(x => h('option', { value: x.id }, x.name))));
+  const start = h('button', { class: 'btn primary', onclick: async () => {
+    if (!facility.value || !department.value) return toast('Select a facility and department first', true);
+    try { const r = await api('POST', '/api/medicore/rounds', { facility_id: Number(facility.value), department_id: Number(department.value) }); go('#/medicore-rounds/' + r.id); }
+    catch (e) { fail(e); }
+  } }, 'Start daily round');
+  const history = rounds.length ? h('div', { class: 'table-wrap' }, h('table', {},
+    h('thead', {}, h('tr', {}, ['Date','Facility','Department','Progress','Status',''].map(x => h('th', {}, x)))),
+    h('tbody', {}, rounds.map(r => h('tr', {}, h('td', {}, r.round_date), h('td', {}, r.facility || '—'),
+      h('td', {}, r.department || '—'), h('td', {}, r.reviewed_items + '/' + r.total_items), h('td', {}, pill(r.status)),
+      h('td', {}, h('a', { class: 'btn small', href: '#/medicore-rounds/' + r.id }, 'Open'))))))) :
+    h('div', { class: 'card muted' }, 'No biomedical rounds recorded yet.');
+  el.replaceChildren(h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Daily Biomedical Rounds'),
+    h('div', { class: 'muted' }, 'Inspect equipment condition by department. Separate from physical inventory.'))),
+    h('div', { class: 'card' }, h('h2', {}, 'Start a round'), h('div', { class: 'toolbar' },
+      h('div', { style: 'min-width:220px;flex:1' }, h('label', {}, 'Facility'), facility),
+      h('div', { style: 'min-width:220px;flex:1' }, h('label', {}, 'Department'), department), start)),
+    h('h2', {}, 'Round history'), history);
+}
+async function viewBiomedicalRound(el, id) {
+  let data = await api('GET', '/api/medicore/rounds/' + id);
+  const render = () => {
+    const r = data.round, pending = data.items.filter(x => x.status === 'Pending').length;
+    const cards = data.items.map(item => {
+      const status = h('select', {}, ...['Pending','Operational','Needs Attention','Out of Service','Not Available'].map(v => h('option', { value: v }, v)));
+      status.value = item.status;
+      const findings = h('textarea', { rows: 2, placeholder: 'Inspection findings / observed condition' }); findings.value = item.findings || '';
+      const action = h('input', { type: 'checkbox', checked: !!item.action_required });
+      const save = h('button', { class: 'btn small primary', disabled: r.status !== 'In Progress', onclick: async () => {
+        try { data = await api('PUT', '/api/medicore/rounds/' + id + '/items/' + item.id,
+          { status: status.value, findings: findings.value, action_required: action.checked }); toast('Inspection result saved'); render(); }
+        catch (e) { fail(e); }
+      } }, 'Save result');
+      return h('div', { class: 'card' }, h('div', { class: 'page-head' },
+        h('div', {}, h('strong', {}, item.asset_tag || ('Asset #' + item.asset_id)),
+          h('div', {}, [item.manufacturer, item.model || item.description].filter(Boolean).join(' ')),
+          h('div', { class: 'muted small' }, 'Asset register status: ' + (item.asset_status || '—'))),
+        h('span', { class: 'pill' }, item.status)),
+        h('div', { class: 'grid g2' }, h('div', {}, h('label', {}, 'Inspection result'), status),
+          h('div', {}, h('label', {}, 'Findings'), findings)),
+        h('label', { class: 'check' }, action, ' Action / follow-up required'),
+        h('div', { class: 'toolbar' }, save, item.reviewed_by ? h('span', { class: 'muted small' }, 'Reviewed by ' + item.reviewed_by) : null));
+    });
+    el.replaceChildren(h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Biomedical Round #' + r.id),
+      h('div', { class: 'muted' }, [r.facility, r.department, r.round_date].filter(Boolean).join(' · '))),
+      h('div', { class: 'actions' }, h('a', { class: 'btn', href: '#/medicore-rounds' }, 'Round history'),
+        r.status === 'In Progress' ? h('button', { class: 'btn primary', onclick: async () => {
+          if (pending) return toast(pending + ' equipment item(s) still pending', true);
+          try { data = await api('POST', '/api/medicore/rounds/' + id + '/complete', { notes: r.notes || '' }); toast('Round completed'); render(); }
+          catch (e) { fail(e); }
+        } }, 'Complete round') : h('span', { class: 'pill ok' }, 'Completed'))),
+      h('div', { class: 'kpis' },
+        h('div', { class: 'kpi' }, h('div', { class: 'v' }, data.items.length), h('div', { class: 'l' }, 'Equipment in round')),
+        h('div', { class: 'kpi' }, h('div', { class: 'v' }, data.items.length - pending), h('div', { class: 'l' }, 'Inspected')),
+        h('div', { class: 'kpi ' + (pending ? 'warn' : 'ok') }, h('div', { class: 'v' }, pending), h('div', { class: 'l' }, 'Pending inspections'))),
+      ...cards);
+  };
+  render();
 }
 
 // ======================================================================
