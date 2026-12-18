@@ -9,6 +9,9 @@ test('MediCore AI question validation rejects empty and oversized prompts', () =
   assert.throws(() => ai.validateQuestion('short'), { status: 400 });
   assert.throws(() => ai.validateQuestion('x'.repeat(1501)), { status: 400 });
   assert.equal(ai.validateQuestion('What should I inspect first?'), 'What should I inspect first?');
+  assert.equal(ai.questionHasPatientIdentifiers('What should I inspect on the patient monitor?'), false);
+  assert.equal(ai.questionHasPatientIdentifiers('Please review patient MRN 12345678.'), true);
+  assert.equal(ai.questionHasPatientIdentifiers('Contact nurse@example.test about the device.'), true);
 });
 
 test('AI context includes technical evidence and excludes serial numbers and patient data fields', () => {
@@ -24,7 +27,7 @@ test('AI context includes technical evidence and excludes serial numbers and pat
     review_priority: 'High Review',
     priority_points: 75,
     rule_version: '1.0',
-    evidence: [{ code: 'PM_OVERDUE', label: 'Preventive maintenance overdue', detail: 'Due 2026-11-01', points: 30 }],
+    evidence: [{ code: 'PM_OVERDUE', label: 'Preventive maintenance overdue', detail: 'Patient Jane Doe, MRN 12345678, reported a battery alarm.', points: 30 }],
     recommendations: ['Review overdue preventive maintenance.'],
     overdue_pm_count: 1,
     earliest_overdue_pm: '2026-11-01',
@@ -54,7 +57,7 @@ test('AI context includes technical evidence and excludes serial numbers and pat
   assert.match(serialized, /REPEATED_RECORDED_FAILURE_CODE/);
   assert.match(serialized, /"recent_90_day_count":3/);
   assert.match(serialized, /not a predictive model/);
-  assert.doesNotMatch(serialized, /SERIAL-SECRET|Battery alarm observed|Patient monitor/);
+  assert.doesNotMatch(serialized, /SERIAL-SECRET|Battery alarm observed|Patient monitor|Patient Jane Doe|12345678|battery alarm/i);
   assert.doesNotMatch(serialized, /work_order_number|work_order_id|requested_by|problem/);
   assert.doesNotMatch(serialized, /asset_tag|equipment_description|latest_inspection_findings/);
   assert.doesNotMatch(serialized, /patient_name|medical_record_number|clinical_notes/i);
@@ -149,6 +152,14 @@ test('AI assistant uses the external provider only after explicit per-request co
   const item = { asset_id: 93, evidence: [], recommendations: [] };
   try {
     let providerCalled = false;
+    await assert.rejects(ai.ask(ctx, {
+      asset_id: 93, question: 'Review patient MRN 12345678 for this device.',
+      external_ai_consent: true,
+    }, { list: () => ({ items: [item] }) }, async () => {
+      providerCalled = true;
+      return { answer: 'Must not be sent', model: 'test-model' };
+    }), { status: 400 });
+    assert.equal(providerCalled, false, 'obvious patient identifiers must be rejected before external inference');
     const result = await ai.ask(ctx, {
       asset_id: 93, question: 'What should I inspect first?', external_ai_consent: true,
     }, { list: () => ({ items: [item] }) }, async () => {
