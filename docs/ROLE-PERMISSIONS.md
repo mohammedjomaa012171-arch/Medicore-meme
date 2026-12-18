@@ -24,7 +24,7 @@ This matrix describes entity-level permissions declared in `server/schema.js`. F
 
 ## Remaining boundaries
 
-The current feature branch is not production security certification. Shared device models, procedures, vendors, recalls and parts catalogue remain instance-wide reference data. Parts stock and stock transactions are also instance-wide because the current model has no facility-specific warehouse allocation. Public QR lookup and token-based requester endpoints remain intentionally public. Although dashboard, report, PM, inventory, round and Engineering Review paths now apply scoped filters, each needs endpoint-level acceptance testing against multi-facility test data before pilot use.
+The current feature branch is not production security certification. Shared device models, procedures, vendors, recalls and parts catalogue remain instance-wide reference data. Purchase orders are facility-owned, with an upgrade backfill from linked work orders or the creator's home facility. Parts stock and stock transactions remain instance-wide because the current model has no facility-specific warehouse allocation. Public QR lookup and token-based requester endpoints remain intentionally public. Although dashboard, report, PM, inventory, round and Engineering Review paths now apply scoped filters, each needs endpoint-level acceptance testing against multi-facility test data before pilot use.
 
 See [FACILITY-DEPARTMENT-ACCESS.md](FACILITY-DEPARTMENT-ACCESS.md) for account assignment, migration and test requirements.
 
