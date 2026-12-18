@@ -106,12 +106,13 @@ test('Email', async (t) => {
 
   await t.test('Unable To Locate: grouped by department and sent to each manager with a PDF', async () => {
     const icu = db.prepare("SELECT id FROM departments WHERE name = 'ICU'").get().id;
+    const icuFacility = db.prepare('SELECT facility_id FROM departments WHERE id = ?').get(icu).facility_id;
     const ed = db.prepare("SELECT id FROM departments WHERE name = 'Emergency'").get().id;
     const icuAssets = db.prepare('SELECT id, asset_tag FROM assets WHERE department_id = ? ORDER BY id LIMIT 3').all(icu);
     const edAsset = db.prepare('SELECT id, asset_tag FROM assets WHERE department_id = ? ORDER BY id LIMIT 1').get(ed);
     for (const a of [...icuAssets, edAsset]) assert.equal((await api('POST', `/api/assets/${a.id}/utl`, { notes: 'Searched unit and storage' })).status, 200);
     // ICU manager is a CMMS user (their account email is used); ED has no manager yet.
-    const mgr = (await api('POST', '/api/e/users', { username: 'icu.mgr', full_name: 'Pat Icu', role: 'viewer', email: 'pat.icu@example.org' })).data.row;
+    const mgr = (await api('POST', '/api/e/users', { username: 'icu.mgr', full_name: 'Pat Icu', role: 'viewer', email: 'pat.icu@example.org', facility_id: icuFacility })).data.row;
     await api('PUT', `/api/e/departments/${icu}`, { manager_user_id: mgr.id, manager_email: 'ignored@example.org' });
     const ids = db.prepare("SELECT id FROM utl_events WHERE status = 'Open'").all().map(r => r.id);
     const prev = await api('POST', '/api/utl/email/preview', { utl_ids: ids });
