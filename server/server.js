@@ -565,7 +565,7 @@ route('POST', '/api/label-requests', async (ctx) => {
   const b = await jsonBody(ctx.req);
   const ids = [...new Set((Array.isArray(b.asset_ids) ? b.asset_ids : []).map(Number).filter(Number.isSafeInteger))];
   if (!ids.length || ids.length > 200) throw new HttpError(400, 'Select between 1 and 200 equipment records');
-  const quantity = Number(b.quantity || 1);
+  const quantity = Number(b.quantity ?? 1);
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) throw new HttpError(400, 'Quantity must be between 1 and 100');
   const priority = ['Normal', 'High', 'Urgent'].includes(b.priority) ? b.priority : 'Normal';
   const code = ['qr', 'barcode', 'both'].includes(b.code_type) ? b.code_type : dbm.getSetting(db, 'label_code', 'qr');
@@ -617,6 +617,15 @@ route('POST', '/api/label-requests/:id/:action', async (ctx, p) => {
       .run(ctx.user.id, ctx.user.full_name || ctx.user.username, now, id);
   } else throw new HttpError(400, 'Unknown print action');
   crud.audit(ctx, `label-print-${action}`, 'assets', row.asset_id, `Label print request #${id} ${action}`);
+  const notificationText = {
+    approve: `Your equipment label request #${id} was approved.`,
+    reject: `Your equipment label request #${id} was rejected.`,
+    start: `Your equipment label request #${id} is being printed.`,
+    printed: `Your equipment label request #${id} was marked printed.`,
+    reprint: `Your equipment label request #${id} was approved for reprinting.`,
+  }[action];
+  if (notificationText) db.prepare('INSERT INTO notifications (user_id, message, link, created_at) VALUES (?,?,?,?)')
+    .run(row.requested_by_id, notificationText, '#/labels?station=1', now);
   return { ok: true, id, action };
 });
 
