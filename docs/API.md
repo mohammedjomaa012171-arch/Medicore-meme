@@ -69,7 +69,7 @@ Field definitions: `GET /api/meta` or `server/schema.js`.
 | Method | Path | Body |
 |---|---|---|
 | GET | `/api/medicore/ai/status` | Reports whether the optional server-side AI provider is configured. |
-| POST | `/api/medicore/ai/ask` | `{ asset_id, question }`; returns advisory text, evidence codes and a safety disclaimer. |
+| POST | `/api/medicore/ai/ask` | `{ asset_id, question, external_ai_consent: true }`; the server rejects requests without explicit per-request consent and returns advisory text, evidence codes and a safety disclaimer. |
 
 The optional assistant is disabled until the Windows server is configured with `MEDICORE_AI_API_KEY`. It uses the selected asset's structured equipment and maintenance evidence; free-text inspection notes, asset tags, serial numbers, facility/department names and work-order identifiers are excluded. The browser requires explicit per-request consent before submission. The submitted question is sent as entered after consent, so staff must not include patient-identifiable information. Only admin, supervisor and technician roles may use it. Requests are rate-limited and do not change operational records. See [MEDICORE_AI_ASSISTANT.md](MEDICORE_AI_ASSISTANT.md) for configuration, privacy and safety boundaries.
 
