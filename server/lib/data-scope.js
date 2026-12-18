@@ -70,6 +70,10 @@ function scopeSql(user, entity) {
   switch (name) {
     case 'facilities':
       return { sql: 'id = ?', params: [facilityId] };
+    case 'customers':
+      return { sql: `id IN (SELECT customer_id FROM facilities WHERE id = ?)`, params: [facilityId] };
+    case 'contracts':
+      return { sql: `id IN (SELECT contract_id FROM assets WHERE id IN (${assets.sql}))`, params: assets.params };
     case 'departments':
       return user.role === 'technician'
         ? { sql: `id IN (${departments.sql})`, params: departments.params }
@@ -117,7 +121,7 @@ function scopeSql(user, entity) {
       };
     case 'inventory_scans':
       return {
-        sql: `inventory_id IN (${inventories.sql}) OR asset_id IN (${assets.sql})`,
+        sql: `inventory_id IN (${inventories.sql}) AND (asset_id IS NULL OR asset_id IN (${assets.sql}))`,
         params: [...inventories.params, ...assets.params],
       };
     case 'asset_moves':
@@ -128,9 +132,15 @@ function scopeSql(user, entity) {
       return { sql: `asset_id IS NULL OR asset_id IN (${assets.sql})`, params: assets.params };
     case 'test_runs':
       return {
-        sql: `(asset_id IN (${assets.sql}) OR work_order_id IN (${workOrders.sql}))`,
-        params: [...assets.params, ...workOrders.params],
+        sql: `((asset_id IN (${assets.sql}) OR (asset_id IS NULL AND work_order_id IN (${workOrders.sql})))
+          AND (work_order_id IS NULL OR work_order_id IN (${workOrders.sql})))`,
+        params: [...assets.params, ...workOrders.params, ...workOrders.params],
       };
+    case 'test_results':
+      return { sql: `run_id IN (SELECT id FROM test_runs WHERE ${scopeSql(user, 'test_runs').sql})`,
+        params: [...scopeSql(user, 'test_runs').params] };
+    case 'email_log':
+      return { sql: 'sent_by = ?', params: [user.username] };
     case 'wo_parts':
     case 'part_transactions':
     case 'purchase_orders':
