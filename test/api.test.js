@@ -231,6 +231,59 @@ test('Libre end-to-end', async (t) => {
     assert.deepEqual(rows.map(x => x.category).sort(), ['Infusion Pump', 'Ventilator']);
   });
 
+  await t.test('MediCore biomedical alerts remain until a later completed inspection', async () => {
+    const assetResult = await api('GET', '/api/e/assets?q=RGH-00001');
+    assert.equal(assetResult.status, 200);
+    const asset = assetResult.data.rows[0];
+    assert.ok(asset && asset.facility_id && asset.department_id, 'sample asset has facility and department');
+
+    const first = await api('POST', '/api/medicore/rounds', {
+      facility_id: asset.facility_id, department_id: asset.department_id,
+    });
+    assert.equal(first.status, 200, JSON.stringify(first.data));
+    const firstRound = await api('GET', '/api/medicore/rounds/' + first.data.id);
+    assert.equal(firstRound.status, 200);
+    assert.ok(firstRound.data.items.some(x => x.asset_id === asset.id), 'round includes target asset');
+
+    for (const item of firstRound.data.items) {
+      const isTarget = item.asset_id === asset.id;
+      const saved = await api('PUT', '/api/medicore/rounds/' + first.data.id + '/items/' + item.id, {
+        status: isTarget ? 'Out of Service' : 'Operational',
+        findings: isTarget ? 'Functional inspection identified a fault requiring technical assessment.' : '',
+        action_required: isTarget,
+      });
+      assert.equal(saved.status, 200, JSON.stringify(saved.data));
+    }
+    assert.equal((await api('POST', '/api/medicore/rounds/' + first.data.id + '/complete', {})).status, 200);
+
+    let alerts = await api('GET', '/api/medicore/alerts');
+    assert.equal(alerts.status, 200, JSON.stringify(alerts.data));
+    let alert = alerts.data.find(x => x.asset_id === asset.id);
+    assert.ok(alert, 'Out of Service finding creates an alert');
+    assert.equal(alert.observation_status, 'Out of Service');
+    assert.equal(alert.recommendation.code, 'OUT_OF_SERVICE_ASSESSMENT');
+    assert.ok(alert.recommendation.guidance.includes('authorized biomedical engineer'));
+
+    // Merely starting a new round must not clear the previous completed alert.
+    const second = await api('POST', '/api/medicore/rounds', {
+      facility_id: asset.facility_id, department_id: asset.department_id,
+    });
+    assert.equal(second.status, 200, JSON.stringify(second.data));
+    alerts = await api('GET', '/api/medicore/alerts');
+    assert.ok(alerts.data.some(x => x.asset_id === asset.id), 'pending round does not clear an existing alert');
+
+    const secondRound = await api('GET', '/api/medicore/rounds/' + second.data.id);
+    for (const item of secondRound.data.items) {
+      const saved = await api('PUT', '/api/medicore/rounds/' + second.data.id + '/items/' + item.id, {
+        status: 'Operational', findings: '', action_required: false,
+      });
+      assert.equal(saved.status, 200, JSON.stringify(saved.data));
+    }
+    assert.equal((await api('POST', '/api/medicore/rounds/' + second.data.id + '/complete', {})).status, 200);
+    alerts = await api('GET', '/api/medicore/alerts');
+    assert.ok(!alerts.data.some(x => x.asset_id === asset.id), 'later completed Operational inspection clears the alert');
+  });
+
   await t.test('roles enforced', async () => {
     const tech = (await api('GET', '/api/e/users?q=mtorres')).data.rows[0];
     assert.equal((await api('POST', `/api/users/${tech.id}/password`, { password: 'TechPass123' })).status, 200);
