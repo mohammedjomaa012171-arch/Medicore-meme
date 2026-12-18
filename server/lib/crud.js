@@ -121,6 +121,18 @@ function scope(user, e) {
   }
 
   const columns = new Set(e.columns.map(f => f.name));
+  if (e.name === 'work_orders') {
+    return {
+      sql: 'COALESCE(work_orders.department_id, (SELECT department_id FROM assets WHERE id = work_orders.asset_id)) = ?',
+      params: [departmentId],
+    };
+  }
+  if (e.name === 'service_requests') {
+    return {
+      sql: 'COALESCE(service_requests.department_id, (SELECT department_id FROM assets WHERE id = service_requests.asset_id)) = ?',
+      params: [departmentId],
+    };
+  }
   if (columns.has('department_id')) {
     return { sql: 'department_id = ?', params: [departmentId] };
   }
