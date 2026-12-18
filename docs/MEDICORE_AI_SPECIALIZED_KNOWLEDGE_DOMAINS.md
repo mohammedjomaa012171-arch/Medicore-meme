@@ -190,3 +190,20 @@ Build the domain registry and governance first, then connect the eight high-valu
 ## 13. Product guardrails
 
 MediCore AI is a tool for biomedical engineering and healthcare technology management. It is not a clinical diagnostic system, does not advise patient treatment and does not replace OEM instructions, qualified engineering judgment, hospital policy or regulatory authorities. Its purpose is to improve the quality, traceability and efficiency of equipment-management work inside MediCore MEME.
+
+## 14. Implemented in the current development branch
+
+The current branch contains an initial, deliberately limited vertical slice:
+
+- A version-controlled registry of 18 biomedical/HTM domains with English/Arabic keyword-assisted routing. These are domain categories, not 18 independent trained agents.
+- SQLite tables for facility/department-scoped knowledge-source metadata and extracted text chunks, with source references, revision metadata, page/section anchors and SHA-256 content fingerprints.
+- Source lifecycle controls: quarantined, under review, approved, superseded and rejected. A different authorized reviewer must approve the source; approval requires a permitted-use statement and at least one staged text chunk.
+- Manual text-chunk intake through an authenticated API. The current branch does not parse PDF/DOCX files, perform OCR, crawl external websites or refresh sources automatically.
+- Approved-only lexical search across the routed domains. Results include source title, publisher, revision, document reference, page and section citations. Search is not vector/embedding retrieval.
+- Facility and department access filtering, audit events, request-size limits on text intake, and basic rejection of obvious patient-identifier patterns before storing extracted text. This heuristic is not a guarantee of anonymization or a substitute for hospital privacy review.
+- MediCore AI can include approved excerpts in its answer context. External AI remains opt-in per request; the full question and assembled context are checked for common patient identifiers before any external request.
+
+### Not yet delivered
+
+The branch does not yet include a PDF/DOCX parser, OCR, automatic source discovery/update jobs, semantic vector retrieval, a visual founder review dashboard, autonomous specialist agents, model fine-tuning, or a full 20-question evaluation pack for every domain. These must be built and verified separately before any domain is represented as operational or before the product is used as a regulated technical reference.
+
