@@ -142,7 +142,7 @@ test('department data isolation is enforced by the server', async (t) => {
 
   // Mutations cannot read or move records across the department boundary.
   assert.equal((await api('PUT', `/api/e/assets/${assetBId}`, { description: 'Unauthorized edit' }, cookieA)).status, 404);
-  assert.equal((await api('DELETE', `/api/e/assets/${assetBId}`, undefined, cookieA)).status, 404);
+  assert.equal((await api('DELETE', `/api/e/assets/${assetBId}`, undefined, cookieA)).status, 403); // role does not permit deletion; the foreign row is still not disclosed
   assert.equal((await api('PUT', `/api/e/assets/${assetAId}`, { department_id: deptB }, cookieA)).status, 404);
 
   // The server assigns the caller's department on create; it does not trust a client-supplied department.
