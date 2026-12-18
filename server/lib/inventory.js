@@ -10,6 +10,7 @@ const { tx } = require('../db');
 const { HttpError, getRaw, today, nowIso } = crud;
 
 const WRITER = u => u && ['admin', 'supervisor', 'technician'].includes(u.role);
+const DEPARTMENT_SCOPED = u => u && ['technician', 'viewer', 'requester'].includes(u.role);
 const OPEN_WO = "('Completed','Closed','Cancelled')";
 
 function monthBounds(t = today()) {
@@ -98,7 +99,7 @@ function session(ctx, id) {
     s.flags = s.flags_json ? JSON.parse(s.flags_json) : [];
     if (s.asset_id) {
       const owner = getRaw(db, 'assets', s.asset_id);
-      if (owner && owner.department_id !== inv.department_id) {
+      if (owner && owner.department_id !== inv.department_id && DEPARTMENT_SCOPED(ctx.user)) {
         // Expose only the cross-department marker and any hospital-wide recall
         // notice; never leak another department's repair/PM/EOL/UTL details.
         s.flags = s.flags.filter(flag => ['other_dept', 'recall'].includes(flag.code));
@@ -131,11 +132,12 @@ function scan(ctx, id, body) {
     if (dup) {
       if (room && room !== dup.room) db.prepare('UPDATE inventory_scans SET room = ? WHERE id = ?').run(room, dup.id);
       const otherDepartment = a.department_id !== inv.department_id;
-      const duplicateFlags = JSON.parse(dup.flags_json || '[]').filter(flag => !otherDepartment || ['other_dept', 'recall'].includes(flag.code));
+      const restrictForeign = otherDepartment && DEPARTMENT_SCOPED(ctx.user);
+      const duplicateFlags = JSON.parse(dup.flags_json || '[]').filter(flag => !restrictForeign || ['other_dept', 'recall'].includes(flag.code));
       return {
         duplicate: true,
-        scan: { ...dup, room: room || dup.room, flags: duplicateFlags.map(flag => flag.code === 'other_dept' ? { ...flag, text: 'Asset is owned by another department' } : flag) },
-        asset: otherDepartment ? { id: a.id, asset_tag: a.asset_tag, description: 'Asset assigned to another department', department_mismatch: true } : assetBrief(db, a),
+        scan: { ...dup, room: room || dup.room, flags: duplicateFlags.map(flag => restrictForeign && flag.code === 'other_dept' ? { ...flag, text: 'Asset is owned by another department' } : flag) },
+        asset: restrictForeign ? { id: a.id, asset_tag: a.asset_tag, description: 'Asset assigned to another department', department_mismatch: true } : assetBrief(db, a),
       };
     }
   } else {
@@ -144,7 +146,8 @@ function scan(ctx, id, body) {
   }
   const otherDepartment = !!a && a.department_id !== inv.department_id;
   const rawFlags = a ? assetFlags(db, a, inv.department_id) : [{ level: 'red', code: 'not_found', text: `"${code}" is not in the equipment inventory` }];
-  const flags = otherDepartment
+  const restrictForeign = otherDepartment && DEPARTMENT_SCOPED(ctx.user);
+  const flags = restrictForeign
     ? rawFlags.filter(flag => ['other_dept', 'recall'].includes(flag.code)).map(flag =>
         flag.code === 'other_dept' ? { ...flag, text: 'Asset is owned by another department' } : flag)
     : rawFlags;
