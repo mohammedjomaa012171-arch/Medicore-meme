@@ -16,6 +16,11 @@ function audit(ctx, action, entity, id, summary, changes) {
   const { audit: writeAudit } = require('./crud');
   writeAudit(ctx, action, entity, id, summary, changes || null);
 }
+function assertRoundScope(ctx, round) {
+  if (!round || !dataScope.canAccessFacility(ctx, round.facility_id) || !dataScope.canAccessDepartment(ctx, round.department_id)) {
+    throw new HttpError(404, 'Round not found');
+  }
+}
 function list(ctx) {
   requireStaff(ctx);
   const scoped = dataScope.roundScope(ctx, 'r');
@@ -35,7 +40,7 @@ function get(ctx, id) {
   const round = ctx.db.prepare(`SELECT r.*, f.name AS facility, d.name AS department
     FROM biomedical_rounds r LEFT JOIN facilities f ON f.id=r.facility_id
     LEFT JOIN departments d ON d.id=r.department_id WHERE r.id=?`).get(id);
-  if (!round || !dataScope.canAccessFacility(ctx, round.facility_id) || !dataScope.canAccessDepartment(ctx, round.department_id)) throw new HttpError(404, 'Round not found');
+  assertRoundScope(ctx, round);
   const items = ctx.db.prepare(`SELECT i.*, a.asset_tag, a.description, a.serial_number, a.status AS asset_status,
       m.manufacturer, m.model
     FROM biomedical_round_items i JOIN assets a ON a.id=i.asset_id
@@ -65,7 +70,7 @@ function start(ctx, body) {
 function updateItem(ctx, roundId, itemId, body) {
   requireStaff(ctx);
   const round = ctx.db.prepare('SELECT * FROM biomedical_rounds WHERE id=?').get(roundId);
-  if (!round) throw new HttpError(404, 'Round not found');
+  assertRoundScope(ctx, round);
   if (round.status !== 'In Progress') throw new HttpError(409, 'This round is already completed');
   const item = ctx.db.prepare('SELECT * FROM biomedical_round_items WHERE id=? AND round_id=?').get(itemId, roundId);
   if (!item) throw new HttpError(404, 'Round item not found');
@@ -87,7 +92,7 @@ function updateItem(ctx, roundId, itemId, body) {
 function complete(ctx, id, body) {
   requireStaff(ctx);
   const round = ctx.db.prepare('SELECT * FROM biomedical_rounds WHERE id=?').get(id);
-  if (!round) throw new HttpError(404, 'Round not found');
+  assertRoundScope(ctx, round);
   if (round.status !== 'In Progress') throw new HttpError(409, 'Round is already completed');
   const pending = ctx.db.prepare("SELECT COUNT(*) AS n FROM biomedical_round_items WHERE round_id=? AND status='Pending'").get(id).n;
   if (pending) throw new HttpError(400, `${pending} equipment item(s) still need inspection`);
