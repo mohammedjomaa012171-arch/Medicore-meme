@@ -248,6 +248,11 @@ Object.assign(UI_TEXT.ar, {
   'Latest completed round: ': 'آخر جولة مكتملة: ',
   'Maintenance context': 'بيانات الصيانة',
   'Maintenance trend indicators': 'مؤشرات اتجاهات الصيانة',
+  'Failure patterns by device model': 'أنماط الأعطال حسب طراز الجهاز',
+  'Last 365 days': 'آخر ٣٦٥ يوماً',
+  'Completed corrective work orders grouped by recorded category, manufacturer and model. These are historical counts, not failure rates or predictions.': 'أوامر الصيانة التصحيحية المكتملة مجمّعة حسب الفئة والشركة المصنّعة والطراز المسجل. هذه أعداد تاريخية وليست معدلات أعطال أو تنبؤات.',
+  'No coded completed corrective work orders were found in the selected period.': 'لم تُسجل أوامر صيانة تصحيحية مكتملة برموز أعطال خلال الفترة المحددة.',
+
   'Descriptive history only — not a failure prediction.': 'مؤشرات وصفية للسجل فقط — وليست تنبؤاً بالأعطال.',
   'Recent 90 days: ': 'آخر ٩٠ يوماً: ',
   'Previous 90 days: ': 'الـ٩٠ يوماً السابقة: ',
