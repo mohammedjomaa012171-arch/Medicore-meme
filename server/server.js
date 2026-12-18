@@ -323,6 +323,7 @@ route('POST', '/api/users/:id/password', async (ctx, p) => {
   const problem = auth.passwordProblem(b.password);
   if (problem) throw new HttpError(400, problem);
   const id = Number(p.id);
+  crud.get(ctx, 'users', id); // facility authorization before changing another account's credentials
   if (!crud.getRaw(db, 'users', id)) throw new HttpError(404, 'User not found');
   db.prepare('UPDATE users SET password_hash = ?, must_change_password = ?, failed_logins = 0, locked_until = NULL WHERE id = ?').run(auth.hashPassword(b.password), id === ctx.user.id ? 0 : 1, id);
   db.prepare('DELETE FROM sessions WHERE user_id = ? AND token <> ?').run(id, ctx.token);
@@ -497,7 +498,7 @@ route('POST', '/api/po/:id/receive', (ctx, p) => { crud.get(ctx, 'purchase_order
 // Reports
 route('GET', '/api/reports/:name', (ctx, p) => {
   need(ctx.user.role !== 'requester');
-  const r = reports.runReport(db, p.name, ctx.query);
+  const r = reports.runReport(db, p.name, ctx.query, ctx.user);
   if (!r) throw new HttpError(404, 'Unknown report');
   if (ctx.query.format === 'csv') return { __raw: reports.toCsv(r.columns, r.rows), type: 'text/csv; charset=utf-8', filename: `${p.name}-${crud.today()}.csv` };
   return r;
