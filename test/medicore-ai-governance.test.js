@@ -8,6 +8,7 @@ const path = require('node:path');
 const dbm = require('../server/db');
 const auth = require('../server/lib/auth');
 const governance = require('../server/lib/medicore-ai-governance');
+const crud = require('../server/lib/crud');
 
 test('Founder claim is one-time and ordinary administrators cannot claim authority', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'medicore-governance-'));
@@ -80,6 +81,13 @@ test('Founder control requires Founder identity and recent re-authentication', (
     founder.reauth_at = new Date(Date.now() + 10 * 60e3).toISOString();
     const status = governance.control(db, { user: founder, ip: '127.0.0.1' }, { action: 'pause' });
     assert.equal(status.paused, true);
+    assert.equal(status.autonomous_execution_available, false);
+    assert.throws(
+      () => governance.control(db, { user: { ...founder, reauth_at: new Date(Date.now() + 10 * 60e3).toISOString() }, ip: '127.0.0.1' }, {
+        action: 'set_mode', mode: 'founder_autonomous',
+      }),
+      { status: 409 },
+    );
   } finally {
     db.close();
     fs.rmSync(dir, { recursive: true, force: true });
@@ -105,11 +113,75 @@ test('Founder-delegated autonomy is deny-by-default and does not permit write ac
       policy_json = ?, updated_at = ? WHERE id = 1`)
       .run(JSON.stringify({ allowed_autonomous_actions: ['monitor', 'draft', 'test', 'document', 'report'] }), new Date().toISOString());
 
-    assert.equal(governance.aiActionPermitted(db, founder, 'monitor'), true);
-    assert.equal(governance.aiActionPermitted(db, founder, 'draft'), true);
+    assert.equal(governance.aiActionPermitted(db, founder, 'monitor'), false);
+    assert.equal(governance.aiActionPermitted(db, founder, 'draft'), false);
     assert.equal(governance.aiActionPermitted(db, founder, 'approve'), false);
     assert.equal(governance.aiActionPermitted(db, founder, 'close_work_order'), false);
     assert.equal(governance.aiActionPermitted(db, founder, 'change_equipment_status'), false);
+  } finally {
+    db.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('reauthentication audit stores a session fingerprint, never the bearer session token', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'medicore-governance-'));
+  const db = dbm.open(dir);
+  try {
+    const password = 'FounderPassword123';
+    const inserted = db.prepare(`INSERT INTO users
+      (username, full_name, role, email, active, password_hash, facility_scope_all)
+      VALUES (?, ?, 'admin', ?, 1, ?, 1)`)
+      .run('reauth-owner', 'Reauth Owner', 'reauth-owner@example.test', auth.hashPassword(password));
+    const userId = Number(inserted.lastInsertRowid);
+    const token = 'raw-session-bearer-token-that-must-never-be-audit-logged';
+    const at = new Date().toISOString();
+    db.prepare('INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
+      .run(token, userId, at, new Date(Date.now() + 60 * 60e3).toISOString());
+    governance.reauthenticate(db, {
+      user: { id: userId, username: 'reauth-owner' },
+      token,
+      ip: '127.0.0.1',
+    }, { password });
+    const row = db.prepare(`SELECT target_id FROM medicore_ai_action_history
+      WHERE action = 'sensitive_reauthentication' ORDER BY id DESC LIMIT 1`).get();
+    assert.ok(row?.target_id);
+    assert.notEqual(row.target_id, token);
+    assert.match(row.target_id, /^[a-f0-9]{16}$/);
+  } finally {
+    db.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('ordinary administrators and the Founder cannot change protected Founder identity fields', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'medicore-founder-account-'));
+  const db = dbm.open(dir);
+  try {
+    const passwordHash = auth.hashPassword('FounderPassword123');
+    const ownerId = Number(db.prepare(`INSERT INTO users
+      (username, full_name, role, email, active, password_hash, facility_scope_all)
+      VALUES ('founder-account', 'Founder Account', 'admin', 'founder@example.test', 1, ?, 1)`)
+      .run(passwordHash).lastInsertRowid);
+    const otherAdminId = Number(db.prepare(`INSERT INTO users
+      (username, full_name, role, email, active, password_hash, facility_scope_all)
+      VALUES ('other-admin', 'Other Admin', 'admin', 'admin@example.test', 1, ?, 1)`)
+      .run(passwordHash).lastInsertRowid);
+    db.prepare(`UPDATE medicore_owner_identity SET user_id = ?, claimed_at = ?, claimed_by_name = ?, claim_method = ?, updated_at = ?
+      WHERE id = 1`).run(ownerId, new Date().toISOString(), 'founder-account', 'test', new Date().toISOString());
+
+    const otherAdmin = { db, user: { id: otherAdminId, username: 'other-admin', role: 'admin', facility_scope_all: 1 } };
+    assert.throws(() => crud.update(otherAdmin, 'users', ownerId, { active: 0 }), { status: 403 });
+    assert.throws(() => crud.update(otherAdmin, 'users', ownerId, { role: 'technician' }), { status: 403 });
+    assert.throws(() => crud.remove(otherAdmin, 'users', ownerId), { status: 403 });
+
+    const founder = { db, user: { id: ownerId, username: 'founder-account', role: 'admin', facility_scope_all: 1 } };
+    assert.throws(() => crud.update(founder, 'users', ownerId, { active: 0 }), { status: 403 });
+    assert.throws(() => crud.update(founder, 'users', ownerId, { facility_scope_all: 0 }), { status: 403 });
+    const updated = crud.update(founder, 'users', ownerId, { full_name: 'Founder Display Name' });
+    assert.equal(updated.full_name, 'Founder Display Name');
+    assert.equal(crud.getRaw(db, 'users', ownerId).active, 1);
+    assert.equal(crud.getRaw(db, 'users', ownerId).role, 'admin');
   } finally {
     db.close();
     fs.rmSync(dir, { recursive: true, force: true });
