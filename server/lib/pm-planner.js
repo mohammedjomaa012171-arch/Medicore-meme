@@ -8,6 +8,8 @@ const crud = require('./crud');
 const logic = require('./logic');
 const { tx } = require('../db');
 const { HttpError, getRaw, today, nowIso } = crud;
+const dataScope = require('./data-scope');
+const { entities } = require('../schema');
 
 const WRITER = u => u && ['admin', 'supervisor', 'technician'].includes(u.role);
 const MANAGER = u => u && ['admin', 'supervisor'].includes(u.role);
@@ -18,8 +20,12 @@ const lastDay = ym => logic.addDays(logic.addMonths(monthStart(ym), 1), -1);
 const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 
 // Filters shared by every planner query (asset owning account, device type, people, program).
-function scheduleFilter(q = {}) {
+function scheduleFilter(q = {}, ctx = null) {
   const w = ['s.active = 1', "a.status NOT IN ('Retired','Disposed')"]; const p = [];
+  if (ctx?.user) {
+    const scoped = dataScope.scopeSql(ctx.user, entities.assets);
+    if (scoped) { w.push(`a.id IN (SELECT id FROM assets WHERE ${scoped.sql})`); p.push(...scoped.params); }
+  }
   const add = (sql, v) => { w.push(sql); p.push(v); };
   if (q.facility_id) add('a.facility_id = ?', Number(q.facility_id));
   if (q.department_id) add('a.department_id = ?', Number(q.department_id));
@@ -37,14 +43,18 @@ function scheduleFilter(q = {}) {
 }
 
 // Average PM labor hours per model from completed PM history.
-function hoursByModel(db) {
+function hoursByModel(ctx) {
+  const db = ctx.db;
+  const scoped = dataScope.scopeSql(ctx.user, entities.assets);
+  const scopeSql = scoped ? ` AND a.id IN (SELECT id FROM assets WHERE ${scoped.sql})` : '';
   const rows = db.prepare(`SELECT a.model_id, AVG(w.labor_hours) h FROM work_orders w JOIN assets a ON a.id = w.asset_id
-    WHERE w.pm_schedule_id IS NOT NULL AND w.status IN ('Completed','Closed') AND w.labor_hours > 0 GROUP BY a.model_id`).all();
+    WHERE w.pm_schedule_id IS NOT NULL AND w.status IN ('Completed','Closed') AND w.labor_hours > 0${scopeSql} GROUP BY a.model_id`).all(...(scoped ? scoped.params : []));
   return new Map(rows.map(r => [r.model_id, r.h]));
 }
 
-function loadSchedules(db, q) {
-  const f = scheduleFilter(q);
+function loadSchedules(ctx, q) {
+  const db = ctx.db;
+  const f = scheduleFilter(q, ctx);
   return db.prepare(`SELECT s.id, s.asset_id, s.interval_months, s.next_due, s.deferred_until, s.grace_days, s.program, s.assigned_to, s.team_id, s.procedure_id,
       a.asset_tag, a.model_id, a.department_id, a.facility_id, a.criticality, a.serial_number, a.room,
       m.manufacturer, m.model, m.category, d.name department, f.name facility, u.full_name technician, t.name team
@@ -74,11 +84,11 @@ function horizon(q) {
 function forecast(ctx, q = {}) {
   const db = ctx.db;
   const { list, startDate, endDate } = horizon(q);
-  const hrs = hoursByModel(db);
+  const hrs = hoursByModel(ctx);
   const months = new Map(list.map(m => [m, { month: m, count: 0, hours: 0, life_support: 0, by_category: {} }]));
   const overdue = { count: 0, hours: 0 };
   const t = today();
-  const schedules = loadSchedules(db, q);
+  const schedules = loadSchedules(ctx, q);
   for (const s of schedules) {
     const h = hrs.get(s.model_id) || DEFAULT_HOURS;
     for (const d of occurrences(s, endDate)) {
@@ -95,7 +105,7 @@ function forecast(ctx, q = {}) {
   // have moved on to the next cycle), so it compares fairly with future months.
   const cur = months.get(monthOf(t));
   if (cur) {
-    const f = scheduleFilter(q);
+    const f = scheduleFilter(q, ctx);
     const done = db.prepare(`SELECT COUNT(*) n, COALESCE(SUM(w.labor_hours), 0) h FROM work_orders w JOIN pm_schedules s ON s.id = w.pm_schedule_id
       JOIN assets a ON a.id = s.asset_id LEFT JOIN models m ON m.id = a.model_id
       WHERE ${f.where} AND w.status IN ('Completed','Closed') AND w.due_date >= ? AND w.due_date < ?`).get(...f.params, monthStart(monthOf(t)), logic.addMonths(monthStart(monthOf(t)), 1));
@@ -139,6 +149,8 @@ function list(ctx, q = {}) {
 // Active assets with no active PM schedule (to schedule into a month).
 function unscheduled(ctx, q = {}) {
   const w = ["a.status NOT IN ('Retired','Disposed')", 'NOT EXISTS (SELECT 1 FROM pm_schedules s WHERE s.asset_id = a.id AND s.active = 1)', 'COALESCE(a.is_test_equipment, 0) = 0']; const p = [];
+  const scopedAssets = dataScope.scopeSql(ctx.user, entities.assets);
+  if (scopedAssets) { w.push(`a.id IN (SELECT id FROM assets WHERE ${scopedAssets.sql})`); p.push(...scopedAssets.params); }
   const add = (sql, v) => { w.push(sql); p.push(v); };
   if (q.facility_id) add('a.facility_id = ?', Number(q.facility_id));
   if (q.department_id) add('a.department_id = ?', Number(q.department_id));
@@ -200,7 +212,9 @@ function reschedule(ctx, body = {}) {
   if (items.length > 5000) throw new HttpError(400, 'Too many schedules (max 5000).');
   // Resolve schedules and the occurrence being moved.
   const resolved = items.map(it => {
-    const s = getRaw(db, 'pm_schedules', Number(it.schedule_id));
+    const scheduleId = Number(it.schedule_id);
+    const s = getRaw(db, 'pm_schedules', scheduleId);
+    if (s) crud.get(ctx, 'pm_schedules', scheduleId);
     return s ? { s, from: /^\d{4}-\d{2}-\d{2}$/.test(it.from || '') ? it.from : s.next_due } : null;
   }).filter(Boolean);
   const dates = targetDates(resolved, ym, body.day_mode || 'keep', body.date);
