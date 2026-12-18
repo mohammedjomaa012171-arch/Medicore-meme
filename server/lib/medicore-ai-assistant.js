@@ -3,7 +3,8 @@
 'use strict';
 
 const https = require('node:https');
-const { HttpError } = require('./crud');
+const crud = require('./crud');
+const { HttpError } = crud;
 
 const STAFF = ['admin', 'supervisor', 'technician'];
 const buckets = new Map();
@@ -146,7 +147,7 @@ function askProvider(question, equipmentContext) {
   });
 }
 
-async function ask(ctx, body = {}, reviewModule) {
+async function ask(ctx, body = {}, reviewModule, provider = askProvider) {
   requireStaff(ctx);
   const question = validateQuestion(body.question);
   const assetId = Number(body.asset_id);
@@ -162,7 +163,10 @@ async function ask(ctx, body = {}, reviewModule) {
   const review = reviewModule.list(ctx, {}).items.find(x => Number(x.asset_id) === assetId);
   if (!review) throw new HttpError(404, 'Equipment not found in the engineering review.');
   const context = buildEquipmentContext(review);
-  const result = await askProvider(question, context);
+  const result = await provider(question, context);
+  crud.audit(ctx, 'ai-assist', 'assets', assetId,
+    'AI engineering guidance requested for asset ' + assetId,
+    { model: result.model, evidence_codes: context.engineering_review.evidence.map(x => x.code) });
   return {
     ...result,
     asset_id: assetId,
