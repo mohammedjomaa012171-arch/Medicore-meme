@@ -33,6 +33,8 @@ jobs:
           node --check server/ai/providers/openai.js
           node --check server/ai/providers/http-json.js
           node --check server/lib/local-ai-client.js
+          node --check server/lib/medicore-ai-governance.js
+          node --check server/lib/medicore-founder-command.js
           node --check server/lib/knowledge-retrieval.js
           node --check public/js/app.js
           node --check public/js/portal.js
