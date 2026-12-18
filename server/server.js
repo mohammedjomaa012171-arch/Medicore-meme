@@ -130,7 +130,7 @@ function meta(user) {
       code: dbm.getSetting(db, 'label_code', 'qr'), qr_content: dbm.getSetting(db, 'label_qr_content', 'url'),
       size: dbm.getSetting(db, 'label_size', 'standard'), public_url: dbm.getSetting(db, 'public_url', ''),
     },
-    reports: Object.entries(reports.REPORTS).map(([k, r]) => ({ key: k, title: r.title, filters: r.filters })),
+    reports: isManager(user) ? Object.entries(reports.REPORTS).map(([k, r]) => ({ key: k, title: r.title, filters: r.filters })) : [],
   };
 }
 
@@ -339,6 +339,7 @@ route('GET', '/api/search', (ctx) => {
 route('GET', '/api/lookup/asset', (ctx) => {
   const a = logic.findAssetByText(db, ctx.query.code);
   if (!a) throw new HttpError(404, 'No asset matches that code');
+  crud.get(ctx, 'assets', a.id); // Do not reveal the existence of another department's asset.
   return { id: a.id };
 });
 
@@ -370,6 +371,7 @@ route('PUT', '/api/e/:entity/:id', async (ctx, p) => {
 });
 route('DELETE', '/api/e/:entity/:id', (ctx, p) => { dbm.tx(db, () => crud.remove(ctx, p.entity, Number(p.id))); return { ok: true }; });
 route('POST', '/api/import/:entity', async (ctx, p) => {
+  need(isManager(ctx.user));
   const buf = await readBody(ctx.req, 20 * 1024 * 1024);
   return dbm.tx(db, () => importCsv(ctx, p.entity, buf.toString('utf8')));
 });
@@ -377,13 +379,13 @@ route('POST', '/api/import/:entity', async (ctx, p) => {
 // Workflows
 // Email: Unable To Locate reports to department managers, PM progress reports
 const pdfResult = (r) => ({ __raw: r.buf, type: 'application/pdf', filename: r.name });
-route('GET', '/api/utl/open', (ctx) => emailReports.utlList(ctx, ctx.query));
-route('GET', '/api/utl/report.pdf', (ctx) => pdfResult(emailReports.utlPdfDownload(ctx, ctx.query)));
-route('POST', '/api/utl/email/preview', async (ctx) => emailReports.utlPreview(ctx, await jsonBody(ctx.req)));
-route('POST', '/api/utl/email', async (ctx) => emailReports.utlSend(ctx, await jsonBody(ctx.req)));
-route('GET', '/api/pm/progress', (ctx) => { const r = emailReports.pmPdfDownload(ctx, ctx.query); return r.data; });
-route('GET', '/api/pm/progress.pdf', (ctx) => pdfResult(emailReports.pmPdfDownload(ctx, ctx.query)));
-route('POST', '/api/pm/progress/email', async (ctx) => emailReports.pmSend(ctx, await jsonBody(ctx.req)));
+route('GET', '/api/utl/open', (ctx) => { need(isManager(ctx.user)); return emailReports.utlList(ctx, ctx.query); });
+route('GET', '/api/utl/report.pdf', (ctx) => { need(isManager(ctx.user)); return pdfResult(emailReports.utlPdfDownload(ctx, ctx.query)); });
+route('POST', '/api/utl/email/preview', async (ctx) => { need(isManager(ctx.user)); return emailReports.utlPreview(ctx, await jsonBody(ctx.req)); });
+route('POST', '/api/utl/email', async (ctx) => { need(isManager(ctx.user)); return emailReports.utlSend(ctx, await jsonBody(ctx.req)); });
+route('GET', '/api/pm/progress', (ctx) => { need(isManager(ctx.user)); const r = emailReports.pmPdfDownload(ctx, ctx.query); return r.data; });
+route('GET', '/api/pm/progress.pdf', (ctx) => { need(isManager(ctx.user)); return pdfResult(emailReports.pmPdfDownload(ctx, ctx.query)); });
+route('POST', '/api/pm/progress/email', async (ctx) => { need(isManager(ctx.user)); return emailReports.pmSend(ctx, await jsonBody(ctx.req)); });
 route('POST', '/api/email/test', async (ctx) => {
   need(ctx.user.role === 'admin');
   const b = await jsonBody(ctx.req);
@@ -396,11 +398,11 @@ route('POST', '/api/email/test', async (ctx) => {
 });
 // PM Planner (load balancing)
 const notRequester = ctx => need(ctx.user.role !== 'requester');
-route('GET', '/api/pm/forecast', (ctx) => { notRequester(ctx); return pmPlanner.forecast(ctx, ctx.query); });
-route('GET', '/api/pm/plan', (ctx) => { notRequester(ctx); return pmPlanner.list(ctx, ctx.query); });
-route('GET', '/api/pm/unscheduled', (ctx) => { notRequester(ctx); return pmPlanner.unscheduled(ctx, ctx.query); });
-route('POST', '/api/pm/reschedule', async (ctx) => pmPlanner.reschedule(ctx, await jsonBody(ctx.req)));
-route('POST', '/api/pm/schedule-assets', async (ctx) => pmPlanner.scheduleAssets(ctx, await jsonBody(ctx.req)));
+route('GET', '/api/pm/forecast', (ctx) => { need(isManager(ctx.user)); return pmPlanner.forecast(ctx, ctx.query); });
+route('GET', '/api/pm/plan', (ctx) => { need(isManager(ctx.user)); return pmPlanner.list(ctx, ctx.query); });
+route('GET', '/api/pm/unscheduled', (ctx) => { need(isManager(ctx.user)); return pmPlanner.unscheduled(ctx, ctx.query); });
+route('POST', '/api/pm/reschedule', async (ctx) => { need(isManager(ctx.user)); return pmPlanner.reschedule(ctx, await jsonBody(ctx.req)); });
+route('POST', '/api/pm/schedule-assets', async (ctx) => { need(isManager(ctx.user)); return pmPlanner.scheduleAssets(ctx, await jsonBody(ctx.req)); });
 // Device Lookup (FDA GUDID / classification / recalls + Libre reference table)
 const blockRequester = ctx => need(!['requester'].includes(ctx.user.role));
 route('GET', '/api/device-lookup', async (ctx) => { blockRequester(ctx); return deviceLookup.lookup(ctx, ctx.query); });
@@ -408,19 +410,20 @@ route('GET', '/api/device-lookup/recalls', async (ctx) => { blockRequester(ctx);
 route('POST', '/api/device-lookup/apply', async (ctx) => deviceLookup.apply(ctx, await jsonBody(ctx.req)));
 route('POST', '/api/device-lookup/recall', async (ctx) => deviceLookup.importRecall(ctx, await jsonBody(ctx.req)));
 // Inventory Mode
-route('POST', '/api/inventories', async (ctx) => inventory.start(ctx, await jsonBody(ctx.req)));
-route('GET', '/api/inventories/:id/session', (ctx, p) => inventory.session(ctx, Number(p.id)));
-route('POST', '/api/inventories/:id/scan', async (ctx, p) => inventory.scan(ctx, Number(p.id), await jsonBody(ctx.req)));
-route('POST', '/api/inventories/:id/scans/:scan/link', async (ctx, p) => inventory.linkScan(ctx, Number(p.id), Number(p.scan), await jsonBody(ctx.req)));
-route('DELETE', '/api/inventories/:id/scans/:scan', (ctx, p) => inventory.removeScan(ctx, Number(p.id), Number(p.scan)));
-route('POST', '/api/inventories/:id/complete', async (ctx, p) => ({ row: inventory.complete(ctx, Number(p.id), await jsonBody(ctx.req)) }));
-route('POST', '/api/inventories/:id/cancel', (ctx, p) => ({ row: inventory.cancel(ctx, Number(p.id)) }));
+route('POST', '/api/inventories', async (ctx) => { const b = await jsonBody(ctx.req); crud.get(ctx, 'departments', Number(b.department_id)); return inventory.start(ctx, b); });
+route('GET', '/api/inventories/:id/session', (ctx, p) => { crud.get(ctx, 'inventories', Number(p.id)); return inventory.session(ctx, Number(p.id)); });
+route('POST', '/api/inventories/:id/scan', async (ctx, p) => { crud.get(ctx, 'inventories', Number(p.id)); return inventory.scan(ctx, Number(p.id), await jsonBody(ctx.req)); });
+route('POST', '/api/inventories/:id/scans/:scan/link', async (ctx, p) => { crud.get(ctx, 'inventories', Number(p.id)); const b = await jsonBody(ctx.req); crud.get(ctx, 'assets', Number(b.asset_id)); return inventory.linkScan(ctx, Number(p.id), Number(p.scan), b); });
+route('DELETE', '/api/inventories/:id/scans/:scan', (ctx, p) => { crud.get(ctx, 'inventories', Number(p.id)); return inventory.removeScan(ctx, Number(p.id), Number(p.scan)); });
+route('POST', '/api/inventories/:id/complete', async (ctx, p) => { crud.get(ctx, 'inventories', Number(p.id)); return { row: inventory.complete(ctx, Number(p.id), await jsonBody(ctx.req)) }; });
+route('POST', '/api/inventories/:id/cancel', (ctx, p) => { crud.get(ctx, 'inventories', Number(p.id)); return { row: inventory.cancel(ctx, Number(p.id)) }; });
 route('GET', '/api/assets/:id/flags', (ctx, p) => {
   const a = crud.get(ctx, 'assets', Number(p.id));
   return { flags: inventory.assetFlags(db, crud.getRaw(db, 'assets', a.id), null) };
 });
 route('POST', '/api/assets/:id/utl', async (ctx, p) => {
   need(['admin', 'supervisor', 'technician'].includes(ctx.user.role));
+  crud.get(ctx, 'assets', Number(p.id));
   const b = await jsonBody(ctx.req);
   if (!String(b.notes || '').trim()) throw new HttpError(400, 'Describe where you searched (required).');
   dbm.tx(db, () => logic.markUtl(ctx, Number(p.id), { source: 'Manual', notes: b.notes }));
@@ -428,40 +431,44 @@ route('POST', '/api/assets/:id/utl', async (ctx, p) => {
 });
 route('POST', '/api/assets/:id/located', async (ctx, p) => {
   need(['admin', 'supervisor', 'technician'].includes(ctx.user.role));
+  crud.get(ctx, 'assets', Number(p.id));
   const b = await jsonBody(ctx.req);
   dbm.tx(db, () => logic.resolveUtl(ctx, Number(p.id), `Located manually${b.notes ? ': ' + b.notes : ''}`));
   return { row: crud.getRaw(db, 'assets', Number(p.id)) };
 });
-route('POST', '/api/wo/bulk', async (ctx) => logic.bulkWorkOrders(ctx, await jsonBody(ctx.req)));
-route('GET', '/api/workload', (ctx) => { need(ctx.user.role !== 'requester'); return logic.workload(db); });
+route('POST', '/api/wo/bulk', async (ctx) => { need(isManager(ctx.user)); return logic.bulkWorkOrders(ctx, await jsonBody(ctx.req)); });
+route('GET', '/api/workload', (ctx) => { need(isManager(ctx.user)); return logic.workload(db); });
 route('GET', '/api/distinct/:entity/:field', (ctx, p) => {
   const e = entities[p.entity];
   if (!e || !auth.can(ctx.user, e, 'read')) throw new HttpError(404, 'Not found');
   const f = e.columns.find(c => c.name === p.field && ['text', 'select'].includes(c.type));
   if (!f) throw new HttpError(404, 'Not found');
-  return { values: db.prepare(`SELECT DISTINCT "${f.name}" v FROM "${e.name}" WHERE "${f.name}" IS NOT NULL AND "${f.name}" <> '' ORDER BY 1 LIMIT 500`).all().map(r => r.v) };
+  const sc = crud.scope(ctx.user, e);
+  const where = `"${f.name}" IS NOT NULL AND "${f.name}" <> ''${sc ? ' AND (' + sc.sql + ')' : ''}`;
+  const values = db.prepare(`SELECT DISTINCT "${f.name}" v FROM "${e.name}" WHERE ${where} ORDER BY 1 LIMIT 500`).all(...(sc?.params || []));
+  return { values: values.map(r => r.v) };
 });
-route('POST', '/api/wo/:id/:action', async (ctx, p) => ({ row: logic.woAction(ctx, Number(p.id), p.action, await jsonBody(ctx.req)) }));
+route('POST', '/api/wo/:id/:action', async (ctx, p) => { crud.get(ctx, 'work_orders', Number(p.id)); return { row: logic.woAction(ctx, Number(p.id), p.action, await jsonBody(ctx.req)) }; });
 route('POST', '/api/pm/generate', (ctx) => { need(isManager(ctx.user)); return { created: logic.generatePMs(ctx) }; });
-route('POST', '/api/pm/bulk', async (ctx) => ({ created: logic.bulkSchedule(ctx, await jsonBody(ctx.req)) }));
-route('POST', '/api/pm/:id/defer', async (ctx, p) => ({ row: logic.approveDeferral(ctx, Number(p.id), await jsonBody(ctx.req)) }));
+route('POST', '/api/pm/bulk', async (ctx) => { need(isManager(ctx.user)); return { created: logic.bulkSchedule(ctx, await jsonBody(ctx.req)); });
+route('POST', '/api/pm/:id/defer', async (ctx, p) => { crud.get(ctx, 'pm_schedules', Number(p.id)); return { row: logic.approveDeferral(ctx, Number(p.id), await jsonBody(ctx.req)) }; });
 route('POST', '/api/procedures/:id/:action', (ctx, p) => ({ row: logic.procAction(ctx, Number(p.id), p.action) }));
-route('POST', '/api/runs', async (ctx) => logic.startRun(ctx, await jsonBody(ctx.req)));
-route('GET', '/api/runs/:id', (ctx, p) => logic.getRun(ctx, Number(p.id)));
-route('PUT', '/api/runs/:id/results', async (ctx, p) => logic.recordResults(ctx, Number(p.id), (await jsonBody(ctx.req)).results));
-route('POST', '/api/runs/:id/complete', async (ctx, p) => logic.completeRun(ctx, Number(p.id), await jsonBody(ctx.req)));
-route('DELETE', '/api/runs/:id', (ctx, p) => { logic.discardRun(ctx, Number(p.id)); return { ok: true }; });
-route('POST', '/api/recalls/:id/match', (ctx, p) => { need(['admin', 'supervisor', 'technician'].includes(ctx.user.role)); return logic.matchRecall(ctx, Number(p.id)); });
-route('POST', '/api/recalls/:id/workorders', (ctx, p) => { need(['admin', 'supervisor', 'technician'].includes(ctx.user.role)); return { created: logic.recallWorkOrders(ctx, Number(p.id)) }; });
-route('POST', '/api/requests/:id/convert', async (ctx, p) => ({ row: logic.convertRequest(ctx, Number(p.id), await jsonBody(ctx.req)) }));
-route('POST', '/api/parts/:id/stock', async (ctx, p) => ({ row: logic.adjustStock(ctx, Number(p.id), await jsonBody(ctx.req)) }));
+route('POST', '/api/runs', async (ctx) => { const b = await jsonBody(ctx.req); if (b.work_order_id) crud.get(ctx, 'work_orders', Number(b.work_order_id)); if (b.asset_id) crud.get(ctx, 'assets', Number(b.asset_id)); return logic.startRun(ctx, b); });
+route('GET', '/api/runs/:id', (ctx, p) => { crud.get(ctx, 'test_runs', Number(p.id)); return logic.getRun(ctx, Number(p.id)); });
+route('PUT', '/api/runs/:id/results', async (ctx, p) => { crud.get(ctx, 'test_runs', Number(p.id)); return logic.recordResults(ctx, Number(p.id), (await jsonBody(ctx.req)).results); });
+route('POST', '/api/runs/:id/complete', async (ctx, p) => { crud.get(ctx, 'test_runs', Number(p.id)); return logic.completeRun(ctx, Number(p.id), await jsonBody(ctx.req)); });
+route('DELETE', '/api/runs/:id', (ctx, p) => { crud.get(ctx, 'test_runs', Number(p.id)); logic.discardRun(ctx, Number(p.id)); return { ok: true }; });
+route('POST', '/api/recalls/:id/match', (ctx, p) => { need(isManager(ctx.user)); return logic.matchRecall(ctx, Number(p.id)); });
+route('POST', '/api/recalls/:id/workorders', (ctx, p) => { need(isManager(ctx.user)); return { created: logic.recallWorkOrders(ctx, Number(p.id)) }; });
+route('POST', '/api/requests/:id/convert', async (ctx, p) => { crud.get(ctx, 'service_requests', Number(p.id)); return { row: logic.convertRequest(ctx, Number(p.id), await jsonBody(ctx.req)) }; });
+route('POST', '/api/parts/:id/stock', async (ctx, p) => { need(isManager(ctx.user)); return { row: logic.adjustStock(ctx, Number(p.id), await jsonBody(ctx.req)) }; });
 route('POST', '/api/po/:id/approve', async (ctx, p) => ({ row: logic.approvePo(ctx, Number(p.id), await jsonBody(ctx.req)) }));
-route('GET', '/api/po/:id/approval', (ctx, p) => { const po = crud.getRaw(db, 'purchase_orders', Number(p.id)); if (!po) throw new HttpError(404, 'PO not found'); return logic.poApproval(db, po); });
+route('GET', '/api/po/:id/approval', (ctx, p) => { need(isManager(ctx.user)); const po = crud.getRaw(db, 'purchase_orders', Number(p.id)); if (!po) throw new HttpError(404, 'PO not found'); return logic.poApproval(db, po); });
 route('POST', '/api/po/:id/receive', (ctx, p) => ({ row: logic.receivePo(ctx, Number(p.id)) }));
 
 // Reports
 route('GET', '/api/reports/:name', (ctx, p) => {
-  need(ctx.user.role !== 'requester');
+  need(isManager(ctx.user));
   const r = reports.runReport(db, p.name, ctx.query);
   if (!r) throw new HttpError(404, 'Unknown report');
   if (ctx.query.format === 'csv') return { __raw: reports.toCsv(r.columns, r.rows), type: 'text/csv; charset=utf-8', filename: `${p.name}-${crud.today()}.csv` };
