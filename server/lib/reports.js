@@ -313,7 +313,7 @@ const REPORTS = {
         FROM models m JOIN assets a ON a.model_id = m.id AND a.status NOT IN ('Retired','Disposed')
         LEFT JOIN work_orders wo ON wo.asset_id = a.id AND wo.type = 'Corrective' AND wo.status IN ${DONE} AND substr(wo.completed_at,1,10) BETWEEN ? AND ?
           ${woScoped.sql !== '1 = 1' ? 'AND ' + woScoped.sql : ''}
-        WHERE 1=1 ${fw} GROUP BY m.id ORDER BY failures DESC`).all(...p, ...woScoped.params);
+        WHERE 1=1 ${fw} GROUP BY m.id ORDER BY failures DESC`).all(...p.slice(0, 2), ...woScoped.params, ...p.slice(2));
       for (const r of rows) {
         r.mtbf_days = r.failures ? r2((r.assets * days) / r.failures) : null;
         r.failures_per_asset_year = r2(r.failures / r.assets / (days / 365));
@@ -489,11 +489,15 @@ const REPORTS = {
     title: 'Service Request Response & Satisfaction', filters: ['from', 'to'],
     run(db, q, user) {
       const { from, to } = range(q);
+      const scopedRequests = entityScope(user, 'service_requests', 'r');
+      const scopedWorkOrders = entityScope(user, 'work_orders', 'w');
+      const woFilter = scopedWorkOrders.sql === '1 = 1' ? '' : ` AND ${scopedWorkOrders.sql}`;
       const rows = db.prepare(`SELECT COALESCE(d.name,'(none)') department, COUNT(*) requests,
           AVG(CASE WHEN w.started_at IS NOT NULL THEN (julianday(w.started_at) - julianday(r.created_at)) * 24 END) response_hours,
           AVG(r.satisfaction) satisfaction, SUM(CASE WHEN r.satisfaction IS NOT NULL THEN 1 ELSE 0 END) rated
-        FROM service_requests r LEFT JOIN departments d ON d.id = r.department_id LEFT JOIN work_orders w ON w.id = r.work_order_id
-        WHERE substr(r.created_at,1,10) BETWEEN ? AND ? GROUP BY d.id ORDER BY requests DESC`).all(from, to);
+        FROM service_requests r LEFT JOIN departments d ON d.id = r.department_id LEFT JOIN work_orders w ON w.id = r.work_order_id ${woFilter}
+        WHERE substr(r.created_at,1,10) BETWEEN ? AND ? AND ${scopedRequests.sql}
+        GROUP BY d.id ORDER BY requests DESC`).all(...scopedWorkOrders.params, from, to, ...scopedRequests.params);
       for (const r of rows) { r.response_hours = r2(r.response_hours); r.satisfaction = r2(r.satisfaction); }
       return { columns: cols('department:Department,requests:Requests:int,response_hours:Avg Response (hrs):number,satisfaction:Avg Satisfaction (1-5):number,rated:Ratings:int'), rows };
     },
