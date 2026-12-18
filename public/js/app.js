@@ -701,7 +701,6 @@ async function route() {
     if (parts[0] === 'run') return await viewRun(content, Number(parts[1]));
     if (parts[0] === 'labels') return await viewLabels(content, params);
     if (parts[0] === 'label-requests') return await viewLabelRequests(content);
-    if (parts[0] === 'label-requests') return await viewLabelRequests(content);
     if (parts[0] === 'about') return viewAbout(content);
     if (parts[0] && ent(parts[0])) {
       if (parts[1] === 'new') return viewForm(content, parts[0], null, params);
