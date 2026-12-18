@@ -42,9 +42,9 @@ function questionHasPatientIdentifiers(value) {
   const normalized = String(value || '')
     .replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
     .replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)));
-  const explicitIdentifiers = /\\b(?:mrn|medical record(?: number)?|patient (?:name|id|phone|address)|date of birth|dob|national id)\\b|رقم الملف الطبي|رقم المريض|اسم المريض|تاريخ الميلاد/i;
-  const email = /\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b/i;
-  const longIdentifier = /\\b\\d{10,15}\\b/;
+  const explicitIdentifiers = /\b(?:mrn|medical record(?: number)?|patient (?:name|id|phone|address)|date of birth|dob|national id)\b|رقم الملف الطبي|رقم المريض|اسم المريض|تاريخ الميلاد/i;
+  const email = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i;
+  const longIdentifier = /\b\\d{10,15}\b/;
   return explicitIdentifiers.test(normalized) || email.test(normalized) || longIdentifier.test(normalized);
 }
 
