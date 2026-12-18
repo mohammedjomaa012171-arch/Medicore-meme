@@ -29,7 +29,26 @@ function notify(db, userIds, message, link, dedupeKey) {
   for (const uid of new Set(userIds.filter(Boolean))) ins.run(uid, message, link || null, nowIso(), dedupeKey || null);
 }
 const managers = db => db.prepare("SELECT id FROM users WHERE role IN ('admin','supervisor') AND active = 1").all().map(r => r.id);
-const teamMembers = (db, teamId) => db.prepare('SELECT m.user_id FROM team_members m JOIN users u ON u.id = m.user_id WHERE m.team_id = ? AND u.active = 1').all(teamId).map(r => r.user_id);
+const managersForFacility = (db, facilityId) => {
+  if (!facilityId) return [];
+  return db.prepare(`SELECT id FROM users
+    WHERE active = 1 AND role IN ('admin','supervisor')
+      AND (facility_id = ? OR facility_scope_all = 1)`).all(Number(facilityId)).map(r => r.id);
+};
+const assignedForFacility = (db, userId, facilityId) => {
+  if (!userId || !facilityId) return [];
+  const row = db.prepare('SELECT id FROM users WHERE id = ? AND active = 1 AND facility_id = ?').get(Number(userId), Number(facilityId));
+  return row ? [row.id] : [];
+};
+const teamMembers = (db, teamId) => db.prepare(`SELECT m.user_id FROM team_members m
+  JOIN users u ON u.id = m.user_id JOIN teams t ON t.id = m.team_id
+  WHERE m.team_id = ? AND u.active = 1 AND u.facility_id = t.facility_id`).all(teamId).map(r => r.user_id);
+const workOrderFacility = (db, workOrder) => {
+  if (!workOrder) return null;
+  if (workOrder.asset_id) return db.prepare('SELECT facility_id FROM assets WHERE id = ?').get(workOrder.asset_id)?.facility_id ?? null;
+  if (workOrder.department_id) return db.prepare('SELECT facility_id FROM departments WHERE id = ?').get(workOrder.department_id)?.facility_id ?? null;
+  return null;
+};
 
 function requireSignature(ctx, password) {
   const u = getRaw(ctx.db, 'users', ctx.user.id);
@@ -119,7 +138,7 @@ function resolveUtl(ctx, assetId, resolution, exceptWoId = null) {
       unable_to_locate: 0, status: wo.assigned_to ? 'Assigned' : 'Open',
       work_performed: `${wo.work_performed ? wo.work_performed + '\n' : ''}Asset located ${today()}: ${resolution}`,
     });
-    notify(db, wo.assigned_to ? [wo.assigned_to] : managers(db), `${a.asset_tag} has been located (${resolution}). ${wo.wo_number} is ready to complete.`, `#/work_orders/${wo.id}`, `located-${wo.id}-${today()}`);
+    notify(db, wo.assigned_to ? assignedForFacility(db, wo.assigned_to, a.facility_id) : managersForFacility(db, a.facility_id), `${a.asset_tag} has been located (${resolution}). ${wo.wo_number} is ready to complete.`, `#/work_orders/${wo.id}`, `located-${wo.id}-${today()}`);
   }
   if (n || a.utl_since) crud.audit(ctx, 'located', 'assets', a.id, `Located: ${resolution}`);
   return n;
@@ -397,7 +416,7 @@ function woAction(ctx, id, action, body = {}) {
           work_performed: `${wo.work_performed ? wo.work_performed + '\n' : ''}Unable to locate asset (${today()}, ${ctx.user.full_name}): ${notes}`,
         });
         markUtl(ctx, wo.asset_id, { source: wo.pm_schedule_id ? 'PM Work Order' : 'Work Order', work_order_id: id, notes });
-        notify(db, managers(db).filter(u => u !== ctx.user.id), `${wo.wo_number}: asset could not be located`, `#/work_orders/${id}`, `utl-${id}`);
+        notify(db, managersForFacility(db, workOrderFacility(db, wo)).filter(u => u !== ctx.user.id), `${wo.wo_number}: asset could not be located`, `#/work_orders/${id}`, `utl-${id}`);
         return getRaw(db, 'work_orders', id);
       }
       case 'located': {
@@ -771,7 +790,7 @@ function completeRun(ctx, runId, body) {
           results.filter(r => r.result === 'Fail').map(r => `#${r.seq} ${r.prompt}: ${r.value ?? ''} ${r.unit || ''} (limits ${r.lower_limit ?? '-'}..${r.upper_limit ?? '-'})`).join('\n'),
       });
       if (run.asset_id) crud.update(sys(ctx), 'assets', run.asset_id, { status: 'Out of Service' });
-      notify(db, [wo.assigned_to, ...managers(db)], `Test FAILED on ${wo.wo_number}; follow-up ${followup.wo_number} created`, `#/work_orders/${followup.id}`, `fail-${runId}`);
+      notify(db, [...assignedForFacility(db, wo.assigned_to, workOrderFacility(db, wo)), ...managersForFacility(db, workOrderFacility(db, wo))], `Test FAILED on ${wo.wo_number}; follow-up ${followup.wo_number} created`, `#/work_orders/${followup.id}`, `fail-${runId}`);
     }
     return { ...getRun(ctx, runId), followup };
   });
@@ -871,7 +890,7 @@ on('beforeSave', 'service_requests', (ctx, data, old) => {
 on('afterSave', 'service_requests', (ctx, row, old) => {
   if (row && !old) {
     ctx.db.prepare('UPDATE service_requests SET public_token = ? WHERE id = ?').run(crypto.randomBytes(9).toString('base64url'), row.id);
-    notify(ctx.db, managers(ctx.db), `New service request ${row.request_number} (${row.urgency}): ${String(row.problem).slice(0, 80)}`, `#/service_requests/${row.id}`, `sr-${row.id}`);
+    notify(ctx.db, managersForFacility(ctx.db, row.department_id ? getRaw(ctx.db, 'departments', row.department_id)?.facility_id : row.asset_id ? getRaw(ctx.db, 'assets', row.asset_id)?.facility_id : null), `New service request ${row.request_number} (${row.urgency}): ${String(row.problem).slice(0, 80)}`, `#/service_requests/${row.id}`, `sr-${row.id}`);
   }
 });
 
@@ -958,26 +977,35 @@ function runAlerts(ctx) {
   const sla = { Emergency: Number(getSetting(db, 'sla_emergency_hours', 1)), Urgent: Number(getSetting(db, 'sla_urgent_hours', 4)), High: Number(getSetting(db, 'sla_high_hours', 24)) };
   for (const [prio, hours] of Object.entries(sla)) {
     const cutoff = new Date(Date.now() - hours * 3600e3).toISOString();
-    for (const wo of db.prepare(`SELECT id, wo_number, assigned_to FROM work_orders WHERE priority = ? AND status IN ('Open','Assigned') AND requested_at < ?`).all(prio, cutoff)) {
-      notify(db, [...mgr, wo.assigned_to], `ESCALATION: ${prio} ${wo.wo_number} not started within ${hours}h`, `#/work_orders/${wo.id}`, `esc-${wo.id}`);
+    for (const wo of db.prepare(`SELECT w.id, w.wo_number, w.assigned_to,
+        COALESCE(a.facility_id, d.facility_id) facility_id
+      FROM work_orders w LEFT JOIN assets a ON a.id = w.asset_id
+      LEFT JOIN departments d ON d.id = w.department_id
+      WHERE w.priority = ? AND w.status IN ('Open','Assigned') AND w.requested_at < ?`).all(prio, cutoff)) {
+      notify(db, [...managersForFacility(db, wo.facility_id), ...assignedForFacility(db, wo.assigned_to, wo.facility_id)], `ESCALATION: ${prio} ${wo.wo_number} not started within ${hours}h`, `#/work_orders/${wo.id}`, `esc-${wo.id}`);
     }
   }
-  for (const wo of db.prepare(`SELECT id, wo_number, assigned_to FROM work_orders WHERE status NOT IN ('Completed','Closed','Cancelled') AND due_date < ?`).all(t)) {
-    notify(db, wo.assigned_to ? [wo.assigned_to] : mgr, `Overdue: ${wo.wo_number}`, `#/work_orders/${wo.id}`, `overdue-${wo.id}`);
+  for (const wo of db.prepare(`SELECT w.id, w.wo_number, w.assigned_to,
+      COALESCE(a.facility_id, d.facility_id) facility_id
+    FROM work_orders w LEFT JOIN assets a ON a.id = w.asset_id
+    LEFT JOIN departments d ON d.id = w.department_id
+    WHERE w.status NOT IN ('Completed','Closed','Cancelled') AND w.due_date < ?`).all(t)) {
+    notify(db, wo.assigned_to ? assignedForFacility(db, wo.assigned_to, wo.facility_id) : managersForFacility(db, wo.facility_id), `Overdue: ${wo.wo_number}`, `#/work_orders/${wo.id}`, `overdue-${wo.id}`);
   }
-  for (const c of db.prepare(`SELECT c.*, u.full_name FROM certifications c JOIN users u ON u.id = c.user_id WHERE expires_date BETWEEN ? AND ?`).all(t, addDays(t, 60))) {
-    notify(db, [c.user_id, ...mgr], `Certification expiring ${c.expires_date}: ${c.full_name} - ${c.name}`, `#/certifications/${c.id}`, `cert-${c.id}-${c.expires_date}`);
+  for (const c of db.prepare(`SELECT c.*, u.full_name, u.facility_id FROM certifications c JOIN users u ON u.id = c.user_id WHERE expires_date BETWEEN ? AND ?`).all(t, addDays(t, 60))) {
+    notify(db, [c.user_id, ...managersForFacility(db, c.facility_id)], `Certification expiring ${c.expires_date}: ${c.full_name} - ${c.name}`, `#/certifications/${c.id}`, `cert-${c.id}-${c.expires_date}`);
   }
-  for (const c of db.prepare('SELECT * FROM contracts WHERE end_date >= ?').all(t)) {
-    if (c.end_date <= addDays(t, c.renewal_notice_days || 60)) notify(db, mgr, `Contract renewal: ${c.name} expires ${c.end_date}`, `#/contracts/${c.id}`, `contract-${c.id}-${c.end_date}`);
+  for (const c of db.prepare(`SELECT DISTINCT c.id, c.name, c.end_date, c.renewal_notice_days, a.facility_id
+      FROM contracts c JOIN assets a ON a.contract_id = c.id WHERE c.end_date >= ?`).all(t)) {
+    if (c.end_date <= addDays(t, c.renewal_notice_days || 60)) notify(db, managersForFacility(db, c.facility_id), `Contract renewal: ${c.name} expires ${c.end_date}`, `#/contracts/${c.id}`, `contract-${c.id}-${c.end_date}-${c.facility_id}`);
   }
   for (const a of db.prepare('SELECT * FROM assets WHERE is_test_equipment = 1 AND cal_due_date <= ?').all(addDays(t, 30))) {
-    notify(db, mgr, `Test equipment ${a.asset_tag} calibration due ${a.cal_due_date}`, `#/assets/${a.id}`, `cal-${a.id}-${a.cal_due_date}`);
+    notify(db, managersForFacility(db, a.facility_id), `Test equipment ${a.asset_tag} calibration due ${a.cal_due_date}`, `#/assets/${a.id}`, `cal-${a.id}-${a.cal_due_date}`);
   }
 }
 
 module.exports = {
-  markUtl, resolveUtl, managers, sys,
+  markUtl, resolveUtl, managers, managersForFacility, sys,
   addMonths, addDays, coverage, woAction, approvePo, poApproval, bulkWorkOrders, workload, generatePMs, approveDeferral, bulkSchedule, procAction, startRun, getRun,
   recordResults, completeRun, discardRun, matchRecall, recallWorkOrders, publicSubmit, publicStatus, publicFeedback,
   convertRequest, adjustStock, receivePo, runAlerts, notify, findAssetByText, limitsFor, serialMatcher,
