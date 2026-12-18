@@ -94,7 +94,18 @@ function session(ctx, id) {
     const flags = assetFlags(db, a, inv.department_id);
     return { ...assetBrief(db, a), scanned: scannedIds.has(a.id), flag_level: levelOf(flags), flags };
   });
-  for (const s of scans) s.flags = s.flags_json ? JSON.parse(s.flags_json) : [];
+  for (const s of scans) {
+    s.flags = s.flags_json ? JSON.parse(s.flags_json) : [];
+    if (s.asset_id) {
+      const owner = getRaw(db, 'assets', s.asset_id);
+      if (owner && owner.department_id !== inv.department_id) {
+        // Cross-department scans are useful for inventory reconciliation, but
+        // must not disclose the other department's serial number or description.
+        s.description = 'Asset assigned to another department';
+        s.serial_number = null;
+      }
+    }
+  }
   return { inventory: inv, expected, scans };
 }
 
@@ -114,7 +125,12 @@ function scan(ctx, id, body) {
     const dup = db.prepare('SELECT * FROM inventory_scans WHERE inventory_id = ? AND asset_id = ?').get(id, a.id);
     if (dup) {
       if (room && room !== dup.room) db.prepare('UPDATE inventory_scans SET room = ? WHERE id = ?').run(room, dup.id);
-      return { duplicate: true, scan: { ...dup, room: room || dup.room, flags: JSON.parse(dup.flags_json || '[]') }, asset: assetBrief(db, a) };
+      const otherDepartment = a.department_id !== inv.department_id;
+      return {
+        duplicate: true,
+        scan: { ...dup, room: room || dup.room, flags: JSON.parse(dup.flags_json || '[]') },
+        asset: otherDepartment ? { id: a.id, asset_tag: a.asset_tag, description: 'Asset assigned to another department', department_mismatch: true } : assetBrief(db, a),
+      };
     }
   } else {
     const dup = db.prepare("SELECT * FROM inventory_scans WHERE inventory_id = ? AND asset_id IS NULL AND scanned_code = ? COLLATE NOCASE").get(id, code);
@@ -127,7 +143,14 @@ function scan(ctx, id, body) {
     flag_level: levelOf(flags), flag_text: flags.filter(f => f.level !== 'info').map(f => f.text).join('\n') || null,
     flags_json: JSON.stringify(flags), scanned_by: ctx.user.full_name, created_at: nowIso(), created_by: ctx.user.username,
   });
-  return { scan: { ...getRaw(db, 'inventory_scans', scanId), flags }, asset: a ? assetBrief(db, a) : null, notFound: !a };
+  const otherDepartment = !!a && a.department_id !== inv.department_id;
+  return {
+    scan: { ...getRaw(db, 'inventory_scans', scanId), flags },
+    asset: !a ? null : otherDepartment
+      ? { id: a.id, asset_tag: a.asset_tag, description: 'Asset assigned to another department', department_mismatch: true }
+      : assetBrief(db, a),
+    notFound: !a,
+  };
 }
 
 // After a "not in inventory" scan, the user adds the asset; link it to the scan.
@@ -174,6 +197,9 @@ function complete(ctx, id, body = {}) {
       if (seen.has(s.asset_id)) continue;
       seen.add(s.asset_id);
       const a = getRaw(db, 'assets', s.asset_id);
+      // An inventory may discover another department's equipment, but only
+      // the owning department (or a manager) can change its current location.
+      if (a.department_id !== dept.id && !['admin', 'supervisor'].includes(ctx.user.role)) continue;
       const from = [a.current_department_id ? getRaw(db, 'departments', a.current_department_id)?.name : null, a.current_room].filter(Boolean).join(' / ') || '(unknown)';
       const to = [dept.name, s.room].filter(Boolean).join(' / ');
       const upd = { current_facility_id: inv.facility_id || dept.facility_id || null, current_department_id: dept.id, last_seen_at: s.scanned_at || stamp, last_inventory_id: id };
