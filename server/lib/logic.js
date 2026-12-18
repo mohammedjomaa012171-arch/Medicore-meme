@@ -909,7 +909,18 @@ function publicSubmit(ctx, body) {
   const email = String(body.requester_email || '').trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, 'A valid email address is required so we can update you on your request.');
   const asset = findAssetByText(db, body.asset_text);
-  const dept = body.department_id ? getRaw(db, 'departments', Number(body.department_id)) : null;
+  let dept = null;
+  if (body.department_id != null && body.department_id !== '') {
+    const departmentId = Number(body.department_id);
+    if (!Number.isSafeInteger(departmentId) || departmentId <= 0) {
+      throw new HttpError(400, 'Choose a valid department.');
+    }
+    dept = getRaw(db, 'departments', departmentId);
+    if (!dept) throw new HttpError(400, 'The selected department does not exist.');
+  }
+  if (asset && dept && Number(asset.facility_id) !== Number(dept.facility_id)) {
+    throw new HttpError(400, 'The selected department belongs to a different facility than the equipment.');
+  }
   const row = crud.create(sys({ ...ctx, user: ctx.user || null }), 'service_requests', {
     problem: problem.slice(0, 4000), requester_name: name.slice(0, 200), requester_email: email,
     requester_phone: String(body.requester_phone || '').slice(0, 50), department_id: dept?.id ?? asset?.department_id ?? null,
