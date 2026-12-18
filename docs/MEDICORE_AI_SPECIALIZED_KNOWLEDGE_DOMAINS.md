@@ -198,6 +198,7 @@ The current branch contains an initial, deliberately limited vertical slice:
 - A version-controlled registry of 18 biomedical/HTM domains with English/Arabic keyword-assisted routing. These are domain categories, not 18 independent trained agents.
 - SQLite tables for facility/department-scoped knowledge-source metadata and extracted text chunks, with source references, revision metadata, page/section anchors and SHA-256 content fingerprints.
 - Source lifecycle controls: quarantined, under review, approved, superseded and rejected. A different authorized reviewer must approve the source; approval requires a permitted-use statement and at least one staged text chunk.
+- Only the original source submitter may stage extracted text; the independent reviewer cannot modify the submitted chunks before approving them.
 - Manual text-chunk intake through an authenticated API. The current branch does not parse PDF/DOCX files, perform OCR, crawl external websites or refresh sources automatically.
 - Approved-only lexical search across the routed domains. Results include source title, publisher, revision, document reference, page and section citations. Search is not vector/embedding retrieval.
 - Facility and department access filtering, audit events, request-size limits on text intake, and basic rejection of obvious patient-identifier patterns before storing extracted text. This heuristic is not a guarantee of anonymization or a substitute for hospital privacy review.
