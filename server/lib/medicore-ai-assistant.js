@@ -309,16 +309,6 @@ async function ask(ctx, body = {}, reviewModule, provider = askProvider) {
   const assetId = Number(body.asset_id);
   if (!Number.isSafeInteger(assetId) || assetId <= 0) throw new HttpError(400, 'Select a valid equipment asset.');
 
-  const review = reviewModule.list(ctx, {}).items.find(x => Number(x.asset_id) === assetId);
-  if (!review) throw new HttpError(404, 'Equipment not found in the engineering review.');
-  const context = buildEquipmentContext(review);
-  const domainRouting = domainRegistry.routeQuestion(question);
-  context.domain_routing = domainRouting;
-  const retrievedKnowledge = (Number(ctx.user.facility_id) > 0 || (ctx.user.role === 'admin' && Number(ctx.user.facility_scope_all) === 1))
-    ? knowledge.retrieve(ctx, question, { domainRouting })
-    : { results: [], citations: [], search_mode: 'approved-chunk lexical retrieval' };
-  context.knowledge_evidence = retrievedKnowledge.results;
-
   const now = Date.now();
   for (const [bucketKey, bucketValue] of buckets) {
     if (now >= bucketValue.reset) buckets.delete(bucketKey);
@@ -329,6 +319,16 @@ async function ask(ctx, body = {}, reviewModule, provider = askProvider) {
   bucket.count += 1;
   buckets.set(key, bucket);
   if (bucket.count > 10) throw new HttpError(429, 'AI assistance limit reached. Try again in 15 minutes.');
+
+  const review = reviewModule.list(ctx, {}).items.find(x => Number(x.asset_id) === assetId);
+  if (!review) throw new HttpError(404, 'Equipment not found in the engineering review.');
+  const context = buildEquipmentContext(review);
+  const domainRouting = domainRegistry.routeQuestion(question);
+  context.domain_routing = domainRouting;
+  const retrievedKnowledge = (Number(ctx.user.facility_id) > 0 || (ctx.user.role === 'admin' && Number(ctx.user.facility_scope_all) === 1))
+    ? knowledge.retrieve(ctx, question, { domainRouting })
+    : { results: [], citations: [], search_mode: 'approved-chunk lexical retrieval' };
+  context.knowledge_evidence = retrievedKnowledge.results;
 
   // External inference is used only when a provider key exists AND the user
   // explicitly opts in for this single request. Otherwise stay on this server.
