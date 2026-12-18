@@ -95,9 +95,11 @@ test('PM Planner', async (t) => {
     const adminCookie = cookie; cookie = '';
     await api('POST', '/api/auth/login', { username: 'tech', password: 'TechPass123' });
     await api('POST', '/api/auth/password', { current: 'TechPass123', password: 'TechPass456' });
-    assert.equal((await api('POST', '/api/pm/reschedule', { items, target_month: ym(2), day_mode: 'keep', reason: 'busy' })).status, 403);
-    // Moving EARLIER is fine for a technician: ED PMs from month+3 to month+2.
+    // The technician is assigned to ED, so the deferral test must use ED schedules,
+    // not ICU schedules that are outside the technician's scope.
     const earlier = schedules.slice(4, 6).map(s => ({ schedule_id: s.id, from: s.next_due }));
+    assert.equal((await api('POST', '/api/pm/reschedule', { items: earlier, target_month: ym(4), day_mode: 'keep', reason: 'busy' })).status, 403);
+    // Moving EARLIER is fine for a technician: ED PMs from month+3 to month+2.
     const e = await api('POST', '/api/pm/reschedule', { items: earlier, target_month: ym(2), day_mode: 'keep' });
     assert.equal(e.status, 200, JSON.stringify(e.data));
     assert.equal(e.data.moved, 2);
