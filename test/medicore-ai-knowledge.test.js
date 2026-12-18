@@ -66,6 +66,9 @@ test('a submitter cannot approve their own source; a separate supervisor can app
   });
   assert.throws(() => knowledge.review(submitter, source.id, { action: 'start_review' }), { status: 403 });
   assert.equal(knowledge.review(supervisor, source.id, { action: 'start_review' }).status, 'under_review');
+  assert.throws(() => knowledge.ingestChunks(supervisor, source.id, { chunks: [{
+    content: 'This different reviewer must not replace or add the source submitter technical evidence.',
+  }] }), { status: 403 }, 'the reviewer cannot modify the submitted source text');
   assert.throws(() => knowledge.review(supervisor, source.id, { action: 'approve' }), { status: 409 }, 'a source without extracted text cannot become approved');
   knowledge.ingestChunks(submitter, source.id, { chunks: [{
     heading: 'Source review text',
