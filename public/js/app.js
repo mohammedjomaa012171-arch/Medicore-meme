@@ -3138,7 +3138,7 @@ async function viewMediCoreAiAssistant(el) {
     const question = h('textarea', { rows: 4, maxlength: 1500, placeholder: 'Example: Based on these findings, what inspection checks should a biomedical engineer perform first?' });
     const output = h('div', { class: 'stack' });
     const consent = h('input', { type: 'checkbox', class: 'check' });
-    const askButton = h('button', { class: 'btn primary', disabled: !status.enabled || !items.length, onclick: async () => {
+    const askButton = h('button', { class: 'btn primary', disabled: !status.enabled || !items.length || !consent.checked, onclick: async () => {
       if (!consent.checked) { toast('Confirm external AI data sharing before sending.', true); return; }
       if (!asset.value) { toast('Select equipment first.', true); return; }
       if (question.value.trim().length < 8) { toast('Enter a specific engineering question.', true); return; }
