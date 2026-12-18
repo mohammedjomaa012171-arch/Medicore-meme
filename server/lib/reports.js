@@ -5,13 +5,25 @@
 // { title, columns: [{key, label, type}], rows } and can be exported to CSV.
 const { today } = require('./crud');
 const { addMonths, addDays } = require('./logic');
+const dataScope = require('./data-scope');
+const { entities } = require('../schema');
 
 const DONE = "('Completed','Closed')";
 const OPEN = "('Completed','Closed','Cancelled')";
 const PM_TYPES = "('Preventive','Inspection','Calibration','Safety Inspection')";
 
-function assetFilter(q, alias = 'a') {
+function entityScope(user, entity, alias) {
+  if (!user) return { sql: '1 = 1', params: [] };
+  const scoped = dataScope.scopeSql(user, entities[entity]);
+  return scoped
+    ? { sql: `${alias}.id IN (SELECT id FROM "${entity}" WHERE ${scoped.sql})`, params: scoped.params }
+    : { sql: '1 = 1', params: [] };
+}
+
+function assetFilter(q, alias = 'a', user = null) {
   const w = []; const p = [];
+  const scoped = entityScope(user, 'assets', alias);
+  if (scoped.sql !== '1 = 1') { w.push(scoped.sql); p.push(...scoped.params); }
   if (q.facility_id) { w.push(`${alias}.facility_id = ?`); p.push(Number(q.facility_id)); }
   if (q.department_id) { w.push(`${alias}.department_id = ?`); p.push(Number(q.department_id)); }
   if (q.model_id) { w.push(`${alias}.model_id = ?`); p.push(Number(q.model_id)); }
@@ -93,7 +105,7 @@ function dashboard(db, user) {
 const REPORTS = {
   unable_to_locate: {
     title: 'Unable To Locate (UTL) Assets', filters: ['facility_id', 'department_id', 'utl_status', 'source', 'from', 'to'],
-    run(db, q) {
+    run(db, q, user) {
       const w = []; const p = [];
       if (q.from) { w.push('substr(u.reported_at,1,10) >= ?'); p.push(q.from); }
       if (q.to) { w.push('substr(u.reported_at,1,10) <= ?'); p.push(q.to); }
@@ -165,7 +177,7 @@ const REPORTS = {
   asset_inventory: {
     title: 'Asset Inventory', filters: ['facility_id', 'department_id', 'category', 'manufacturer', 'status'],
     run(db, q) {
-      const { w, p } = assetFilter(q);
+      const { w, p } = assetFilter(q, 'a', user);
       if (q.status) { w.push('a.status = ?'); p.push(q.status); }
       const rows = db.prepare(`SELECT a.asset_tag, a.control_number, m.manufacturer, m.model, m.category, a.serial_number, a.status, a.criticality,
           f.name facility, d.name department, a.room, a.install_date, a.purchase_price, a.warranty_expires, a.replacement_date
@@ -361,7 +373,7 @@ const REPORTS = {
   },
   recall_compliance: {
     title: 'Recall & Alert Compliance', filters: [],
-    run(db) {
+    run(db, q, user) {
       const rows = db.prepare(`SELECT r.recall_number, r.title, r.source, r.classification, r.issued_date, r.due_date, r.status,
           COUNT(ra.id) affected, SUM(CASE WHEN ra.status IN ('Action Complete','Not Affected','Removed from Service') THEN 1 ELSE 0 END) resolved
         FROM recalls r LEFT JOIN recall_assets ra ON ra.recall_id = r.id GROUP BY r.id ORDER BY r.issued_date DESC`).all();
