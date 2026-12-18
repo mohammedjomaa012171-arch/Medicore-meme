@@ -25,6 +25,15 @@ const r2 = x => (x == null ? null : Math.round(x * 100) / 100);
 function dashboard(db, user) {
   const t = today();
   const one = (sql, ...p) => db.prepare(sql).get(...p);
+  const departmentScoped = !!user && ['technician', 'viewer', 'requester'].includes(user.role);
+  const departmentId = departmentScoped ? (Number(user.department_id) || -1) : null;
+  const woScope = departmentScoped
+    ? " AND COALESCE(work_orders.department_id, (SELECT department_id FROM assets WHERE id = work_orders.asset_id)) = ?"
+    : '';
+  const assetScope = departmentScoped ? ' AND department_id = ?' : '';
+  const pmScope = departmentScoped ? ' AND asset_id IN (SELECT id FROM assets WHERE department_id = ?)' : '';
+  const deptParams = departmentScoped ? [departmentId] : [];
+
   const monthStart = t.slice(0, 8) + '01';
   const series = [];
   for (let i = 5; i >= 0; i--) {
@@ -32,43 +41,54 @@ function dashboard(db, user) {
     // The current month counts only PMs due so far; PMs due later this month are not late yet.
     const end = i === 0 ? addDays(t, 1) : addMonths(start, 1);
     const r = one(`SELECT COUNT(*) total, SUM(CASE WHEN status IN ${DONE} THEN 1 ELSE 0 END) done,
-      SUM(CASE WHEN status IN ${DONE} AND substr(completed_at,1,10) <= date(due_date, '+' || COALESCE((SELECT grace_days FROM pm_schedules s WHERE s.id = pm_schedule_id), 30) || ' days') THEN 1 ELSE 0 END) ontime
-      FROM work_orders WHERE pm_schedule_id IS NOT NULL AND status <> 'Cancelled' AND due_date >= ? AND due_date < ?`, start, end);
+      SUM(CASE WHEN status IN ${DONE} AND substr(completed_at,1,10) <= date(due_date, '+' || COALESCE((SELECT grace_days FROM pm_schedules s WHERE s.id = work_orders.pm_schedule_id), 30) || ' days') THEN 1 ELSE 0 END) ontime
+      FROM work_orders WHERE pm_schedule_id IS NOT NULL AND status <> 'Cancelled' AND due_date >= ? AND due_date < ?${woScope}`,
+      start, end, ...deptParams);
     series.push({ month: start.slice(0, 7), total: r.total, done: r.done || 0, ontime: r.ontime || 0, pct: r.total ? r2(100 * (r.done || 0) / r.total) : null });
   }
   const mttr = one(`SELECT AVG((julianday(completed_at) - julianday(COALESCE(started_at, requested_at))) * 24) h, COUNT(*) n
-    FROM work_orders WHERE type = 'Corrective' AND status IN ${DONE} AND completed_at >= ?`, addDays(t, -90) + 'T');
-  const byPriority = db.prepare(`SELECT priority, COUNT(*) n FROM work_orders WHERE status NOT IN ${OPEN} GROUP BY priority`).all();
-  const byType = db.prepare(`SELECT type, COUNT(*) n FROM work_orders WHERE status NOT IN ${OPEN} GROUP BY type ORDER BY n DESC`).all();
+    FROM work_orders WHERE type = 'Corrective' AND status IN ${DONE} AND completed_at >= ?${woScope}`,
+    addDays(t, -90) + 'T', ...deptParams);
+  const byPriority = db.prepare(`SELECT priority, COUNT(*) n FROM work_orders WHERE status NOT IN ${OPEN}${woScope} GROUP BY priority`).all(...deptParams);
+  const byType = db.prepare(`SELECT type, COUNT(*) n FROM work_orders WHERE status NOT IN ${OPEN}${woScope} GROUP BY type ORDER BY n DESC`).all(...deptParams);
+
   const kpi = {
-    active_assets: one("SELECT COUNT(*) n FROM assets WHERE status NOT IN ('Retired','Disposed')").n,
-    down_assets: one("SELECT COUNT(*) n FROM assets WHERE status IN ('Out of Service','Awaiting Parts')").n,
-    open_wos: one(`SELECT COUNT(*) n FROM work_orders WHERE status NOT IN ${OPEN}`).n,
-    overdue_wos: one(`SELECT COUNT(*) n FROM work_orders WHERE status NOT IN ${OPEN} AND due_date < ?`, t).n,
-    unassigned_wos: one(`SELECT COUNT(*) n FROM work_orders WHERE status NOT IN ${OPEN} AND assigned_to IS NULL`).n,
+    active_assets: one("SELECT COUNT(*) n FROM assets WHERE status NOT IN ('Retired','Disposed')" + assetScope, ...deptParams).n,
+    down_assets: one("SELECT COUNT(*) n FROM assets WHERE status IN ('Out of Service','Awaiting Parts')" + assetScope, ...deptParams).n,
+    open_wos: one(`SELECT COUNT(*) n FROM work_orders WHERE status NOT IN ${OPEN}${woScope}`, ...deptParams).n,
+    overdue_wos: one(`SELECT COUNT(*) n FROM work_orders WHERE status NOT IN ${OPEN} AND due_date < ?${woScope}`, t, ...deptParams).n,
+    unassigned_wos: one(`SELECT COUNT(*) n FROM work_orders WHERE status NOT IN ${OPEN} AND assigned_to IS NULL${woScope}`, ...deptParams).n,
     pm_completion_pct: series[series.length - 1].pct,
     pm_completion_prev_pct: series[series.length - 2].pct,
-    overdue_pms: one('SELECT COUNT(*) n FROM pm_schedules WHERE active = 1 AND next_due < ? AND (deferred_until IS NULL OR deferred_until < ?)', t, t).n,
+    overdue_pms: one("SELECT COUNT(*) n FROM pm_schedules WHERE active = 1 AND next_due < ? AND (deferred_until IS NULL OR deferred_until < ?)" + pmScope, t, t, ...deptParams).n,
     mttr_hours: r2(mttr.h), mttr_count: mttr.n,
-    new_requests: one("SELECT COUNT(*) n FROM service_requests WHERE status IN ('New','Triaged')").n,
-    low_stock: one('SELECT COUNT(*) n FROM parts WHERE min_qty IS NOT NULL AND quantity_on_hand <= min_qty').n,
+    new_requests: one("SELECT COUNT(*) n FROM service_requests WHERE status IN ('New','Triaged')" + (departmentScoped ? ' AND department_id = ?' : ''), ...deptParams).n,
+    // Parts are managed as a shared central storeroom in this version. Do not
+    // expose its hospital-wide stock valuation/shortage count in a department dashboard.
+    low_stock: departmentScoped ? null : one('SELECT COUNT(*) n FROM parts WHERE min_qty IS NOT NULL AND quantity_on_hand <= min_qty').n,
     open_recalls: one("SELECT COUNT(*) n FROM recalls WHERE status IN ('Open','In Progress')").n,
-    recall_assets_open: one("SELECT COUNT(*) n FROM recall_assets ra JOIN recalls r ON r.id = ra.recall_id WHERE ra.status = 'Affected' AND r.status IN ('Open','In Progress')").n,
-    contracts_expiring: one("SELECT COUNT(*) n FROM contracts WHERE end_date BETWEEN ? AND date(?, '+90 days')", t, t).n,
-    cal_due: one("SELECT COUNT(*) n FROM assets WHERE is_test_equipment = 1 AND cal_due_date <= date(?, '+30 days')", t).n,
-    certs_expiring: one("SELECT COUNT(*) n FROM certifications WHERE expires_date <= date(?, '+60 days')", t).n,
-    awaiting_signoff: one("SELECT COUNT(*) n FROM work_orders WHERE status = 'Completed' AND supervisor_signature IS NULL").n,
-    utl_assets: one("SELECT COUNT(*) n FROM assets WHERE utl_since IS NOT NULL AND status NOT IN ('Retired','Disposed')").n,
-    inventories_open: one("SELECT COUNT(*) n FROM inventories WHERE status = 'In Progress'").n,
-    failed_tests_30d: one("SELECT COUNT(*) n FROM test_runs WHERE result = 'Fail' AND completed_at >= ?", addDays(t, -30)).n,
+    recall_assets_open: one("SELECT COUNT(*) n FROM recall_assets ra JOIN recalls r ON r.id = ra.recall_id WHERE ra.status = 'Affected' AND r.status IN ('Open','In Progress')" + (departmentScoped ? ' AND ra.asset_id IN (SELECT id FROM assets WHERE department_id = ?)' : ''), ...deptParams).n,
+    contracts_expiring: departmentScoped
+      ? one("SELECT COUNT(*) n FROM contracts c WHERE c.end_date BETWEEN ? AND date(?, '+90 days') AND EXISTS (SELECT 1 FROM assets a WHERE a.contract_id = c.id AND a.department_id = ?)", t, t, departmentId).n
+      : one("SELECT COUNT(*) n FROM contracts WHERE end_date BETWEEN ? AND date(?, '+90 days')", t, t).n,
+    cal_due: one("SELECT COUNT(*) n FROM assets WHERE is_test_equipment = 1 AND cal_due_date <= date(?, '+30 days')" + assetScope, t, ...deptParams).n,
+    certs_expiring: departmentScoped
+      ? one("SELECT COUNT(*) n FROM certifications c JOIN users u ON u.id = c.user_id WHERE c.expires_date <= date(?, '+60 days') AND u.department_id = ?", t, departmentId).n
+      : one("SELECT COUNT(*) n FROM certifications WHERE expires_date <= date(?, '+60 days')", t).n,
+    awaiting_signoff: one(`SELECT COUNT(*) n FROM work_orders WHERE status = 'Completed' AND supervisor_signature IS NULL${woScope}`, ...deptParams).n,
+    utl_assets: one("SELECT COUNT(*) n FROM assets WHERE utl_since IS NOT NULL AND status NOT IN ('Retired','Disposed')" + assetScope, ...deptParams).n,
+    inventories_open: one("SELECT COUNT(*) n FROM inventories WHERE status = 'In Progress'" + (departmentScoped ? ' AND department_id = ?' : ''), ...deptParams).n,
+    failed_tests_30d: departmentScoped
+      ? one("SELECT COUNT(*) n FROM test_runs t JOIN assets a ON a.id = t.asset_id WHERE t.result = 'Fail' AND t.completed_at >= ? AND a.department_id = ?", addDays(t, -30), departmentId).n
+      : one("SELECT COUNT(*) n FROM test_runs WHERE result = 'Fail' AND completed_at >= ?", addDays(t, -30)).n,
   };
   // My work = assigned to me, plus unassigned work in my teams' queues.
   const mine = db.prepare(`SELECT id, wo_number, type, priority, status, due_date, asset_id, assigned_to,
-      (SELECT asset_tag || ' ' || COALESCE(description,'') FROM assets WHERE id = asset_id) asset,
+      (SELECT asset_tag || ' ' || COALESCE(description,'') FROM assets WHERE id = work_orders.asset_id) asset,
       (SELECT name FROM teams WHERE id = team_id) team
     FROM work_orders WHERE status NOT IN ${OPEN}
-      AND (assigned_to = ? OR (assigned_to IS NULL AND team_id IN (SELECT team_id FROM team_members WHERE user_id = ?)))
-    ORDER BY CASE priority WHEN 'Emergency' THEN 0 WHEN 'Urgent' THEN 1 WHEN 'High' THEN 2 WHEN 'Normal' THEN 3 ELSE 4 END, due_date LIMIT 25`).all(user.id, user.id);
+      AND (assigned_to = ? OR (assigned_to IS NULL AND team_id IN (SELECT team_id FROM team_members WHERE user_id = ?)))${woScope}
+    ORDER BY CASE priority WHEN 'Emergency' THEN 0 WHEN 'Urgent' THEN 1 WHEN 'High' THEN 2 WHEN 'Normal' THEN 3 ELSE 4 END, due_date LIMIT 25`).all(user.id, user.id, ...deptParams);
   return { kpi, pm_series: series, by_priority: byPriority, by_type: byType, my_work: mine };
 }
 
