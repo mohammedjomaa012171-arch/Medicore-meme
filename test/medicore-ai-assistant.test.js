@@ -58,7 +58,8 @@ test('AI context includes technical evidence and excludes serial numbers and pat
   assert.match(serialized, /REPEATED_RECORDED_FAILURE_CODE/);
   assert.match(serialized, /"recent_90_day_count":3/);
   assert.match(serialized, /not a predictive model/);
-  assert.doesNotMatch(serialized, /SERIAL-SECRET|Battery alarm observed|Patient monitor|Patient Jane Doe|12345678|battery alarm/i);
+  assert.match(serialized, /\"category\":\"Patient Monitor\"/);
+  assert.doesNotMatch(serialized, /SERIAL-SECRET|Battery alarm observed|Patient Jane Doe|12345678|battery alarm/i);
   assert.doesNotMatch(serialized, /work_order_number|work_order_id|requested_by|problem/);
   assert.doesNotMatch(serialized, /asset_tag|equipment_description|latest_inspection_findings/);
   assert.doesNotMatch(serialized, /patient_name|medical_record_number|clinical_notes/i);
