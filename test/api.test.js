@@ -47,6 +47,53 @@ test('Libre end-to-end', async (t) => {
   });
 
 
+  await t.test('MediCore AI domain and quarantined knowledge APIs', async () => {
+    const domainResponse = await api('GET', '/api/medicore/ai/domains');
+    assert.equal(domainResponse.status, 200);
+    assert.equal(domainResponse.data.total_domains, 18);
+    assert.equal(domainResponse.data.operational_specialist_agents, 0);
+
+    const me = await api('GET', '/api/auth/me');
+    const facilityId = me.data.user.facility_id;
+    assert.ok(facilityId > 0);
+
+    const created = await api('POST', '/api/medicore/ai/knowledge-sources', {
+      facility_id: facilityId,
+      domain_id: 'KD-04',
+      title: 'API test preventive maintenance procedure',
+      source_type: 'hospital_procedure',
+      publisher: 'Test Hospital Biomedical Engineering',
+      document_ref: 'API-KNOW-001',
+      licence_status: 'internal_authorized',
+      permitted_use: 'Internal automated API test only',
+      language: 'en',
+    });
+    assert.equal(created.status, 200, JSON.stringify(created.data));
+    assert.equal(created.data.status, 'quarantined');
+
+    const staged = await api('POST', '/api/medicore/ai/knowledge-sources/' + created.data.id + '/chunks', {
+      chunks: [{
+        heading: 'Ventilator preventive maintenance',
+        content: 'Preventive maintenance for a ventilator includes recording inspection findings and following the current approved manufacturer procedure.',
+        page_ref: 'Page 7',
+        section_ref: 'Section 2.1',
+      }],
+    });
+    assert.equal(staged.status, 200, JSON.stringify(staged.data));
+    assert.equal(staged.data.content_ingested, true);
+    assert.equal(staged.data.retrieval_ready, false);
+
+    const search = await api('POST', '/api/medicore/ai/knowledge-search', {
+      question: 'How do I perform preventive maintenance on a ventilator?',
+    });
+    assert.equal(search.status, 200, JSON.stringify(search.data));
+    assert.equal(search.data.results.length, 0, 'quarantined text must not be exposed through the search API');
+
+    const listed = await api('GET', '/api/medicore/ai/knowledge-sources?domain_id=KD-04');
+    assert.equal(listed.status, 200);
+    assert.ok(listed.data.rows.some(row => row.id === created.data.id && row.chunk_count === 1));
+  });
+
   await t.test('QR label print request records requester and hospital print-station lifecycle', async () => {
     const asset = (await api('GET', '/api/e/assets?q=RGH-00001')).data.rows[0];
     assert.ok(asset?.id, 'sample asset exists');
