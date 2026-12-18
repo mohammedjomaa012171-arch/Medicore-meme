@@ -24,7 +24,9 @@ function load(db, admin) {
     for (const departmentId of [dept.ICU, dept.Emergency, dept['Med-Surg 3W']]) {
       c('user_departments', { user_id: tech1.id, department_id: departmentId, active: 1 });
     }
-    c('user_departments', { user_id: tech2.id, department_id: dept.ICU, active: 1 });
+    for (const departmentId of [dept.ICU, dept['Med-Surg 3W']]) {
+      c('user_departments', { user_id: tech2.id, department_id: departmentId, active: 1 });
+    }
     const teamInf = c('teams', { name: 'Infusion & Monitoring', lead_id: tech1.id, facility_id: fac.id, specialty: 'Infusion pumps, patient monitors, defibrillators', active: 1 });
     const teamCC = c('teams', { name: 'Critical Care Equipment', lead_id: tech2.id, facility_id: fac.id, specialty: 'Ventilators, anesthesia', active: 1 });
     c('team_members', { team_id: teamInf.id, user_id: tech1.id });
