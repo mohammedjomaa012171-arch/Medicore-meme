@@ -328,7 +328,17 @@ async function ask(ctx, body = {}, reviewModule, provider = askProvider) {
   const retrievedKnowledge = (Number(ctx.user.facility_id) > 0 || (ctx.user.role === 'admin' && Number(ctx.user.facility_scope_all) === 1))
     ? knowledge.retrieve(ctx, question, { domainRouting })
     : { results: [], citations: [], search_mode: 'approved-chunk lexical retrieval' };
-  context.knowledge_evidence = retrievedKnowledge.results;
+  // Keep internal URLs, document references and integrity hashes inside MediCore.
+  // The model receives only the excerpt and human-readable citation anchors it needs.
+  context.knowledge_evidence = retrievedKnowledge.results.map(item => ({
+    domain_id: item.domain_id,
+    source_title: item.source_title,
+    source_revision: item.source_revision,
+    page_ref: item.page_ref,
+    section_ref: item.section_ref,
+    heading: item.heading,
+    excerpt: item.excerpt,
+  }));
 
   // External inference is used only when a provider key exists AND the user
   // explicitly opts in for this single request. Otherwise stay on this server.
