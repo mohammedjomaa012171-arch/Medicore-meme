@@ -787,7 +787,7 @@ async function route() {
     if (parts[0] === 'medicore-reports') return await viewMemeReports(content);
     if (parts[0] === 'medicore-engineering-review') return await viewEngineeringReview(content);
     if (parts[0] === 'medicore-decisions') return await viewEngineeringDecisionLog(content);
-    if (parts[0] === 'medicore-ai') return await viewMediCoreAiAssistant(content);
+    if (parts[0] === 'medicore-ai') return await viewMediCoreAiAssistant(content, params);
     if (parts[0] === 'run') return await viewRun(content, Number(parts[1]));
     if (parts[0] === 'labels') return await viewLabels(content, params);
     if (parts[0] === 'about') return viewAbout(content);
@@ -852,7 +852,10 @@ async function viewBiomedicalRound(el, id) {
         h('div', { class: 'grid g2' }, h('div', {}, h('label', {}, 'Inspection result'), status),
           h('div', {}, h('label', {}, 'Findings'), findings)),
         h('label', { class: 'check' }, action, ' Action / follow-up required'),
-        h('div', { class: 'toolbar' }, save, item.reviewed_by ? h('span', { class: 'muted small' }, 'Reviewed by ' + item.reviewed_by) : null));
+        h('div', { class: 'toolbar' },
+          save,
+          h('a', { class: 'btn small', href: '#/medicore-ai?asset_id=' + item.asset_id + '&source=daily-round' }, 'Ask MediCore AI'),
+          item.reviewed_by ? h('span', { class: 'muted small' }, 'Reviewed by ' + item.reviewed_by) : null));
     });
     el.replaceChildren(h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Biomedical Round #' + r.id),
       h('div', { class: 'muted' }, [r.facility, r.department, r.round_date].filter(Boolean).join(' · '))),
@@ -3045,6 +3048,7 @@ async function viewEngineeringReview(el) {
               workLink,
               h('button', { class: 'btn', onclick: () => openDecisionDialog(item) }, 'Record engineering decision'),
               h('a', { class: 'btn', href: '#/medicore-decisions' }, 'Decision history'),
+              h('a', { class: 'btn primary', href: '#/medicore-ai?asset_id=' + item.asset_id + '&source=engineering-review' }, 'Ask MediCore AI'),
               item.latest_round_date ? h('span', { class: 'muted small' }, 'Latest round: ' + item.latest_round_date) : null)
           );
         });
@@ -3123,7 +3127,7 @@ async function viewEngineeringDecisionLog(el) {
 
 
  
-async function viewMediCoreAiAssistant(el) {
+async function viewMediCoreAiAssistant(el, params = {}) {
   el.replaceChildren(h('div', { class: 'boot' }, 'Loading MediCore AI assistant…'));
   try {
     const [status, review] = await Promise.all([
@@ -3135,7 +3139,10 @@ async function viewMediCoreAiAssistant(el) {
       h('option', { value: '' }, 'Select equipment'),
       ...items.map(item => h('option', { value: item.asset_id },
         [item.asset_tag, item.manufacturer, item.model, item.asset_description].filter(Boolean).join(' · '))));
+    if (items.some(item => String(item.asset_id) === String(params.asset_id || ''))) asset.value = String(params.asset_id);
     const question = h('textarea', { rows: 4, maxlength: 1500, placeholder: 'Example: Based on these findings, what inspection checks should a biomedical engineer perform first?' });
+    if (params.source === 'daily-round') question.value = 'Review the latest daily biomedical round evidence for this equipment. What engineering checks and follow-up should be considered?';
+    else if (params.source === 'engineering-review') question.value = 'Explain the engineering review evidence and suggest a prioritized checklist for qualified biomedical staff to verify.';
     const output = h('div', { class: 'stack' });
     const consent = h('input', { type: 'checkbox', class: 'check' });
     const askButton = h('button', { class: 'btn primary', disabled: !status.enabled || !items.length || !consent.checked, onclick: async () => {
