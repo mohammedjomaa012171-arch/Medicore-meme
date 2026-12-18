@@ -157,10 +157,9 @@ function scan(ctx, id, body) {
     flag_level: levelOf(flags), flag_text: flags.filter(f => f.level !== 'info').map(f => f.text).join('\n') || null,
     flags_json: JSON.stringify(flags), scanned_by: ctx.user.full_name, created_at: nowIso(), created_by: ctx.user.username,
   });
-  const otherDepartment = !!a && a.department_id !== inv.department_id;
   return {
     scan: { ...getRaw(db, 'inventory_scans', scanId), flags },
-    asset: !a ? null : otherDepartment
+    asset: !a ? null : restrictForeign
       ? { id: a.id, asset_tag: a.asset_tag, description: 'Asset assigned to another department', department_mismatch: true }
       : assetBrief(db, a),
     notFound: !a,
