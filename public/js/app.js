@@ -574,6 +574,7 @@ async function startApp() {
     S.user.role !== 'requester' ? h('a', { href: '#/scan' }, 'Scan / Find Asset') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/inventory' }, 'Inventory Mode') : null,
     ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-rounds' }, 'Daily Biomedical Rounds') : null,
+    ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-overview' }, 'MediCore MEME Overview') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/lookup' }, 'Device Lookup') : null,
     ...order.filter(g => groups[g]).flatMap(g => [h('div', { class: 'grp' }, g), ...groups[g].flatMap(e => [h('a', { href: `#/list/${e.name}` }, e.plural),
       e.name === 'pm_schedules' && S.user.role !== 'requester' ? h('a', { href: '#/pm-planner' }, 'PM Planner') : null])]),
@@ -699,6 +700,7 @@ async function route() {
     if (parts[0] === 'pm-planner') return await viewPmPlanner(content, params);
     if (parts[0] === 'inventory') return parts[1] ? await viewInventory(content, Number(parts[1])) : await viewInventoryStart(content);
     if (parts[0] === 'medicore-rounds') return parts[1] ? await viewBiomedicalRound(content, Number(parts[1])) : await viewBiomedicalRounds(content);
+    if (parts[0] === 'medicore-overview') return await viewMemeOverview(content);
     if (parts[0] === 'run') return await viewRun(content, Number(parts[1]));
     if (parts[0] === 'labels') return await viewLabels(content, params);
     if (parts[0] === 'about') return viewAbout(content);
@@ -2837,6 +2839,67 @@ function viewAbout(el) {
     h('p', {}, 'MediCore provides a clear, branded workspace for healthcare technology management and medical equipment service.'),
     h('p', {}, 'This edition is based on Libre CMMS. Copyright © 2026 CreativeMed LLC. Licensed under the GNU Affero General Public License v3.0 or later. This program comes with ABSOLUTELY NO WARRANTY. The source code is available to all users of this server under the terms of the AGPL.'),
     h('p', { class: 'muted small' }, 'The underlying platform supports regulatory documentation but does not by itself establish compliance with any standard. Results, signatures and automated recommendations must be reviewed by qualified personnel.')));
+}
+
+
+ 
+// MediCore MEME Overview: combines native Libre KPIs with biomedical round history.
+async function viewMemeOverview(el) {
+  el.replaceChildren(h('div', { class: 'boot' }, 'Loading MediCore MEME overview…'));
+  try {
+    const [dashboard, rounds] = await Promise.all([
+      api('GET', '/api/dashboard'),
+      api('GET', '/api/medicore/rounds'),
+    ]);
+    const k = dashboard.kpi || {};
+    const recent = (Array.isArray(rounds) ? rounds : []).slice(0, 6);
+    const details = await Promise.all(recent.map(r => api('GET', '/api/medicore/rounds/' + r.id).catch(() => null)));
+    const inspected = details.flatMap(d => d?.items || []);
+    const count = status => inspected.filter(i => i.status === status).length;
+    const tile = (value, label, href, cls = '') =>
+      h('a', { class: 'kpi ' + cls, href }, h('div', { class: 'v' }, value ?? '–'), h('div', { class: 'l' }, label));
+    const rows = recent.length ? recent.map(r => h('tr', {},
+      h('td', {}, h('a', { href: '#/medicore-rounds/' + r.id }, 'Round #' + r.id)),
+      h('td', {}, r.facility || '—'), h('td', {}, r.department || '—'),
+      h('td', {}, r.round_date || '—'), h('td', {}, pill(r.status)),
+      h('td', {}, (r.reviewed_items ?? 0) + ' / ' + (r.total_items ?? 0)))) :
+      [h('tr', {}, h('td', { colspan: '6', class: 'muted' }, 'No biomedical rounds recorded yet.'))];
+    el.replaceChildren(
+      h('div', { class: 'page-head' },
+        h('div', {}, h('h1', {}, 'MediCore MEME Overview'),
+          h('div', { class: 'muted' }, 'Biomedical equipment management · ' + new Date().toLocaleDateString())),
+        h('div', { class: 'actions' },
+          h('a', { class: 'btn primary', href: '#/medicore-rounds' }, 'Start / View Rounds'),
+          h('a', { class: 'btn', href: '#/dashboard' }, 'Full CMMS Dashboard'))),
+      h('div', { class: 'kpis' },
+        tile(Number(k.active_assets || 0).toLocaleString(), 'Active medical assets', '#/list/assets?view=active'),
+        tile(k.open_wos ?? 0, 'Open maintenance work orders', '#/list/work_orders?view=open'),
+        tile(k.overdue_wos ?? 0, 'Overdue work orders', '#/list/work_orders?view=overdue', k.overdue_wos ? 'bad' : 'ok'),
+        tile(k.down_assets ?? 0, 'Equipment out of service', '#/list/assets?view=down', k.down_assets ? 'warn' : 'ok'),
+        tile(rounds.length, 'Biomedical rounds recorded', '#/medicore-rounds'),
+        tile(count('Needs Attention'), 'Needs attention · recent rounds', '#/medicore-rounds', count('Needs Attention') ? 'warn' : 'ok'),
+        tile(count('Out of Service'), 'Out of service · recent rounds', '#/medicore-rounds', count('Out of Service') ? 'bad' : 'ok'),
+        tile(count('Pending'), 'Pending checks · recent rounds', '#/medicore-rounds', count('Pending') ? 'warn' : 'ok')),
+      h('div', { class: 'card' },
+        h('div', { class: 'page-head' }, h('h2', {}, 'Recent Biomedical Rounds'),
+          h('a', { class: 'btn', href: '#/medicore-rounds' }, 'Round history')),
+        h('div', { class: 'table-wrap' }, h('table', {},
+          h('thead', {}, h('tr', {}, ['Round', 'Facility', 'Department', 'Date', 'Status', 'Inspected'].map(x => h('th', {}, x)))),
+          h('tbody', {}, rows)))),
+      h('div', { class: 'grid g2' },
+        h('div', { class: 'card' }, h('h2', {}, 'Maintenance control'),
+          h('p', {}, 'Use existing Libre CMMS work orders, preventive maintenance schedules, recalls and asset records as the operational source of truth.'),
+          h('a', { class: 'btn', href: '#/list/work_orders?view=open' }, 'Open work orders')),
+        h('div', { class: 'card' }, h('h2', {}, 'Biomedical inspection'),
+          h('p', {}, 'Rounds record observed equipment condition. Findings do not automatically alter asset service status or close maintenance work.'),
+          h('a', { class: 'btn primary', href: '#/medicore-rounds' }, 'Open Daily Biomedical Rounds')))
+    );
+  } catch (e) {
+    el.replaceChildren(h('div', { class: 'card' }, h('h1', {}, 'MediCore MEME Overview'),
+      h('p', { class: 'muted' }, 'The overview could not load all CMMS data.'),
+      h('p', { class: 'banner warn' }, e.message || 'Unexpected error'),
+      h('button', { class: 'btn primary', onclick: () => viewMemeOverview(el) }, 'Retry')));
+  }
 }
 
 // A reset link pasted into a tab that is showing the sign-in page.
