@@ -355,6 +355,17 @@ route('GET', '/api/label-requests', (ctx) => {
     return { ...r, asset_ids, asset_tags: tags };
   }) };
 });
+route('GET', '/api/label-requests/:id/preview', (ctx, p) => {
+  need(['admin', 'supervisor'].includes(ctx.user.role), 'Only an administrator or supervisor can open the hospital print preview');
+  const id = Number(p.id);
+  if (!Number.isSafeInteger(id) || id < 1) throw new HttpError(400, 'Invalid print request ID');
+  const row = db.prepare('SELECT * FROM label_print_requests WHERE id = ?').get(id);
+  if (!row) throw new HttpError(404, 'Print request not found');
+  if (!['Printing', 'Printed'].includes(row.status)) {
+    throw new HttpError(409, 'The request must be approved and started at the hospital print station before previewing labels.');
+  }
+  return { id, asset_ids: JSON.parse(row.asset_ids_json), quantity: row.quantity, station_name: row.station_name };
+});
 route('POST', '/api/label-requests', async (ctx) => {
   need(['admin', 'supervisor', 'technician'].includes(ctx.user.role), 'Only clinical engineering staff can request equipment labels');
   const b = await jsonBody(ctx.req);
@@ -394,7 +405,7 @@ route('POST', '/api/label-requests/:id/action', async (ctx, p) => {
   } else if (action === 'start' && row.status === 'Approved') {
     db.prepare("UPDATE label_print_requests SET status='Printing', station_name=?, updated_at=? WHERE id=?")
       .run(String(b.station_name || 'MediCore Hospital Print Station').slice(0, 120), now, id);
-  } else if (action === 'printed' && ['Approved', 'Printing', 'Printed'].includes(row.status)) {
+  } else if (action === 'printed' && ['Printing', 'Printed'].includes(row.status)) {
     db.prepare("UPDATE label_print_requests SET status='Printed', printed_by_id=?, printed_by_name=?, printed_at=?, reprint_count=reprint_count+?, updated_at=? WHERE id=?")
       .run(ctx.user.id, ctx.user.full_name || ctx.user.username, now, row.status === 'Printed' ? 1 : 0, now, id);
   } else {
