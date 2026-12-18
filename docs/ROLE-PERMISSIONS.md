@@ -1,31 +1,38 @@
 # MediCore CMMS AI — Role and permission matrix
 
-This matrix describes the entity-level permissions declared in `server/schema.js`. It is a code-level reference, not a substitute for endpoint-level acceptance testing.
+This matrix describes entity-level permissions declared in `server/schema.js`. Facility and department row-level enforcement is implemented separately in `server/lib/data-scope.js`.
 
-| Role | Read access | Create / update | Delete / administration |
+| Role | Facility scope | Department scope | Account administration |
 |---|---|---|---|
-| Administrator | All entities granted to the role | All permitted entities, including users | Full entity delete permissions and user administration |
-| Supervisor | Staff operational entities | Maintenance and operational records | Manager-level entity deletion; cannot administer user accounts |
-| Technician | Staff operational entities | Operational records where the entity permits technician writes | No manager-only deletion; cannot administer user accounts |
-| Requester | Limited request-facing records: departments and service requests | No direct entity writes | No entity deletion |
-| Viewer | Staff operational entities | Read-only | No entity deletion |
+| Global administrator | All facilities only when `facility_scope_all=1` | All departments | User and access administration |
+| Facility administrator | Home facility | All departments in home facility | User administration within assigned facility |
+| Supervisor | Home facility | All departments in home facility | Operational and department membership management; no user-account administration |
+| Technician | Home facility | Only active memberships in `user_departments`; multiple departments supported | No user-account administration |
+| Requester | Home facility | Request-facing records and own service requests | No operational record writes |
+| Viewer | Home facility | All departments in home facility | Read-only |
 
-## Important boundaries
+## Enforcement rules
 
-- `requester` is intentionally excluded from the `STAFF` role group. It receives read access only to the limited entities explicitly listing it, such as departments and service requests.
-- `viewer` is a read-only role.
-- Technicians may write assets and work orders where allowed by entity permissions, but cannot delete manager-controlled records or administer accounts.
-- Supervisors can manage operational records but user-account creation and deletion remain administrator-only.
-- Unauthenticated users receive no entity permissions. Public portal endpoints are separate and must be assessed independently.
-- These are entity-level permissions, not department-, facility-, or assignment-based row-level restrictions. A technician or viewer with read access may see records across the whole configured instance unless a separate filter or endpoint rule applies. Do not assume department isolation from role names alone.
-- Special workflow endpoints may apply additional checks beyond entity-level permissions. Verify each workflow in the deployed application before pilot use.
+- The first account created through first-run setup is explicitly initialized as the global system administrator.
+- Only an existing global administrator can grant global facility access to another admin. A facility-local administrator cannot grant the flag to themselves.
+- A technician with no active department membership receives no access to department-scoped assets, work orders, PM schedules, rounds or related records.
+- The user's home facility must match every department membership. Cross-facility memberships are rejected.
+- Generic CRUD list/detail/create/update/delete operations enforce scope on the server. A write that would move a row outside scope is rejected.
+- MediCore biomedical rounds, alerts, round reports and Engineering Review queries also apply facility/department scope.
+- Public portal endpoints and other specialized routes are separate attack surfaces and require independent tests.
+
+## Remaining boundaries
+
+The current feature branch does not complete row scoping for every direct-SQL route. Dashboard KPI queries, the generic report library, the audit trail, and specialized inventory/PM/procurement workflows still need endpoint-specific review. Reference catalogs and some parts/procurement data remain shared at instance level unless linked to scoped work orders. Do not treat this work as production security certification or as proof of multi-facility readiness.
+
+See [FACILITY-DEPARTMENT-ACCESS.md](FACILITY-DEPARTMENT-ACCESS.md) for account assignment, migration and test requirements.
 
 ## Regression tests
 
-Run the permission regression suite with:
+Run all automated tests with:
 
 ```powershell
-node --test test/role-permissions.test.js
+node --test
 ```
 
-The tests exercise the shared authorization helper against the actual role and entity definitions. They do not prove row-level isolation, every special route, or the security of a production deployment.
+The role-permission suite tests entity grants. The facility-scope suite uses temporary SQLite databases to test row-level scope, department memberships, cross-scope writes and explicit global administrator access.
