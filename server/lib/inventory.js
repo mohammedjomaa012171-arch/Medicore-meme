@@ -99,8 +99,13 @@ function session(ctx, id) {
     if (s.asset_id) {
       const owner = getRaw(db, 'assets', s.asset_id);
       if (owner && owner.department_id !== inv.department_id) {
-        // Cross-department scans are useful for inventory reconciliation, but
-        // must not disclose the other department's serial number or description.
+        // Expose only the cross-department marker and any hospital-wide recall
+        // notice; never leak another department's repair/PM/EOL/UTL details.
+        s.flags = s.flags.filter(flag => ['other_dept', 'recall'].includes(flag.code));
+        s.flags = s.flags.map(flag => flag.code === 'other_dept'
+          ? { ...flag, text: 'Asset is owned by another department' }
+          : flag);
+        s.flag_text = s.flags.map(flag => flag.text).join('\\n') || null;
         s.description = 'Asset assigned to another department';
         s.serial_number = null;
       }
@@ -126,9 +131,10 @@ function scan(ctx, id, body) {
     if (dup) {
       if (room && room !== dup.room) db.prepare('UPDATE inventory_scans SET room = ? WHERE id = ?').run(room, dup.id);
       const otherDepartment = a.department_id !== inv.department_id;
+      const duplicateFlags = JSON.parse(dup.flags_json || '[]').filter(flag => !otherDepartment || ['other_dept', 'recall'].includes(flag.code));
       return {
         duplicate: true,
-        scan: { ...dup, room: room || dup.room, flags: JSON.parse(dup.flags_json || '[]') },
+        scan: { ...dup, room: room || dup.room, flags: duplicateFlags.map(flag => flag.code === 'other_dept' ? { ...flag, text: 'Asset is owned by another department' } : flag) },
         asset: otherDepartment ? { id: a.id, asset_tag: a.asset_tag, description: 'Asset assigned to another department', department_mismatch: true } : assetBrief(db, a),
       };
     }
@@ -136,7 +142,12 @@ function scan(ctx, id, body) {
     const dup = db.prepare("SELECT * FROM inventory_scans WHERE inventory_id = ? AND asset_id IS NULL AND scanned_code = ? COLLATE NOCASE").get(id, code);
     if (dup) return { duplicate: true, notFound: true, scan: { ...dup, flags: JSON.parse(dup.flags_json || '[]') } };
   }
-  const flags = a ? assetFlags(db, a, inv.department_id) : [{ level: 'red', code: 'not_found', text: `"${code}" is not in the equipment inventory` }];
+  const otherDepartment = !!a && a.department_id !== inv.department_id;
+  const rawFlags = a ? assetFlags(db, a, inv.department_id) : [{ level: 'red', code: 'not_found', text: `"${code}" is not in the equipment inventory` }];
+  const flags = otherDepartment
+    ? rawFlags.filter(flag => ['other_dept', 'recall'].includes(flag.code)).map(flag =>
+        flag.code === 'other_dept' ? { ...flag, text: 'Asset is owned by another department' } : flag)
+    : rawFlags;
   const result = !a ? 'Not In Inventory' : a.department_id === inv.department_id || a.current_department_id === inv.department_id ? 'Found' : 'Found - Other Department';
   const scanId = crud.insertRow(db, 'inventory_scans', {
     inventory_id: id, scanned_at: nowIso(), scanned_code: code, asset_id: a ? a.id : null, room, result,
