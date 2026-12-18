@@ -112,6 +112,8 @@ function open(dataDir) {
 // upgrading Libre is: replace the program files, restart.
 function migrate(db) {
   db.exec(SYSTEM_TABLES);
+  const usersTableBefore = new Set(db.prepare('PRAGMA table_info("users")').all().map(r => r.name));
+  const needsGlobalAdminBackfill = !usersTableBefore.has('facility_scope_all');
   const AUDIT_COLS = ['created_at', 'updated_at', 'created_by', 'updated_by'];
   for (const e of Object.values(entities)) {
     const cols = e.columns.filter(f => !AUDIT_COLS.includes(f.name)).map(f => `"${f.name}" ${sqlType(f)}`);
@@ -128,6 +130,14 @@ function migrate(db) {
     }
   }
   for (const sql of INDEXES) db.exec(sql);
+
+  // On upgrade from a schema that predates facility scopes, retain the oldest
+  // administrator as the global system administrator. New installs use the
+  // explicit first-run setup path instead.
+  if (needsGlobalAdminBackfill) {
+    const firstAdmin = db.prepare("SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1").get();
+    if (firstAdmin) db.prepare('UPDATE users SET facility_scope_all = 1 WHERE id = ?').run(firstAdmin.id);
+  }
 
   const count = db.prepare('SELECT COUNT(*) AS n FROM lookups').get().n;
   if (!count) {
