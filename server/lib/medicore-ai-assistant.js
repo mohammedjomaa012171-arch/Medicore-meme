@@ -28,6 +28,7 @@ function status(ctx) {
     external_provider_configured: externalConfigured,
     knowledge_version: aiKnowledge.VERSION,
     curated_device_types: aiKnowledge.KNOWLEDGE.length,
+    reference_device_types: aiKnowledge.REFERENCE_TYPE_COUNT,
     learning_policy: 'External knowledge is staged for review; automatic publication is disabled.',
     external_consent_required: true,
     privacy: externalConfigured
