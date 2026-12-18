@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const ai = require('../server/lib/medicore-ai-assistant');
+const knowledge = require('../server/lib/medicore-ai-knowledge');
 const { analyzeMaintenanceTrend, summarizeFailurePatterns } = require('../server/lib/medicore-engineering-review');
 
 test('MediCore AI question validation rejects empty and oversized prompts', () => {
@@ -172,6 +173,43 @@ test('AI assistant uses the external provider only after explicit per-request co
     assert.equal(result.mode, 'external');
     assert.equal(result.external_data_shared, true);
   } finally {
+    if (previousMedicoreKey === undefined) delete process.env.MEDICORE_AI_API_KEY;
+    else process.env.MEDICORE_AI_API_KEY = previousMedicoreKey;
+    if (previousOpenAiKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = previousOpenAiKey;
+  }
+});
+
+test('AI assistant blocks external sharing when retrieved knowledge contains patient identifiers', async () => {
+  const previousMedicoreKey = process.env.MEDICORE_AI_API_KEY;
+  const previousOpenAiKey = process.env.OPENAI_API_KEY;
+  const originalRetrieve = knowledge.retrieve;
+  process.env.MEDICORE_AI_API_KEY = 'test-key-not-used';
+  delete process.env.OPENAI_API_KEY;
+  let providerCalled = false;
+  knowledge.retrieve = () => ({
+    results: [{
+      source_title: 'Imported engineering note',
+      excerpt: 'Patient MRN: 12345678 was included in this extracted text.',
+    }],
+    citations: [],
+  });
+  const ctx = {
+    user: { id: 9010, username: 'biomed', role: 'technician', facility_id: 1, facility_scope_all: 0 },
+    db: { prepare() { return { run() {} }; } },
+  };
+  const item = { asset_id: 95, manufacturer: 'Example Medical', model: 'Monitor Z',
+    device_category: 'Patient Monitor', evidence: [], recommendations: [] };
+  try {
+    await assert.rejects(ai.ask(ctx, {
+      asset_id: 95, question: 'What should I inspect first?', external_ai_consent: true,
+    }, { list: () => ({ items: [item] }) }, async () => {
+      providerCalled = true;
+      return { answer: 'Must not be sent', model: 'test-model' };
+    }), { status: 400 });
+    assert.equal(providerCalled, false, 'retrieved knowledge with patient identifiers must not be sent externally');
+  } finally {
+    knowledge.retrieve = originalRetrieve;
     if (previousMedicoreKey === undefined) delete process.env.MEDICORE_AI_API_KEY;
     else process.env.MEDICORE_AI_API_KEY = previousMedicoreKey;
     if (previousOpenAiKey === undefined) delete process.env.OPENAI_API_KEY;
