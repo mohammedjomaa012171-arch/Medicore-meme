@@ -58,12 +58,15 @@ function coerce(f, v) {
 }
 
 // ---------- reference labels ----------
-function rowLabel(db, e, row, depth = 0) {
+function rowLabel(db, e, row, depth = 0, user = null) {
   const parts = [].concat(e.display || 'id').map(fname => {
     const f = e.columns.find(c => c.name === fname);
     const v = row[fname];
     if (v == null || v === '') return null;
-    if (f && f.type === 'ref' && depth < 1) return labelsFor(db, f.ref, [v], depth + 1)[v];
+    if (f && f.type === 'ref' && depth < 1) {
+      const labels = labelsFor(db, f.ref, [v], depth + 1, user);
+      return labels[v] || 'Restricted record';
+    }
     if (fname === 'version') return `v${v}`;
     if (fname === 'interval_months') return `every ${v} mo`;
     return v;
@@ -71,27 +74,29 @@ function rowLabel(db, e, row, depth = 0) {
   return parts.join(' - ') || `#${row.id}`;
 }
 
-function labelsFor(db, ename, ids, depth = 0) {
+function labelsFor(db, ename, ids, depth = 0, user = null) {
   const e = entities[ename];
   const uniq = [...new Set(ids.filter(x => x != null))];
   const out = {};
   if (!uniq.length) return out;
+  const sc = user ? scope(user, e) : null;
   for (let i = 0; i < uniq.length; i += 500) {
     const chunk = uniq.slice(i, i + 500);
-    const rows = db.prepare(`SELECT * FROM "${ename}" WHERE id IN (${chunk.map(() => '?').join(',')})`).all(...chunk);
-    for (const r of rows) out[r.id] = rowLabel(db, e, r, depth);
+    const where = `id IN (${chunk.map(() => '?').join(',')})${sc ? ' AND (' + sc.sql + ')' : ''}`;
+    const rows = db.prepare(`SELECT * FROM "${ename}" WHERE ${where}`).all(...chunk, ...(sc?.params || []));
+    for (const r of rows) out[r.id] = rowLabel(db, e, r, depth, user);
   }
   return out;
 }
 
-function attachLabels(db, e, rows) {
+function attachLabels(db, e, rows, user = null) {
   for (const f of e.columns.filter(c => c.type === 'ref')) {
-    const map = labelsFor(db, f.ref, rows.map(r => r[f.name]));
+    const map = labelsFor(db, f.ref, rows.map(r => r[f.name]), 0, user);
     for (const r of rows) {
-      if (r[f.name] != null) (r._labels = r._labels || {})[f.name] = map[r[f.name]] || `#${r[f.name]}`;
+      if (r[f.name] != null) (r._labels = r._labels || {})[f.name] = map[r[f.name]] || 'Restricted record';
     }
   }
-  for (const r of rows) r._label = rowLabel(db, e, r);
+  for (const r of rows) r._label = rowLabel(db, e, r, 0, user);
   return rows;
 }
 
@@ -321,7 +326,7 @@ function list(ctx, ename, q = {}) {
   const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const total = ctx.db.prepare(`SELECT COUNT(*) AS n FROM "${ename}" ${w}`).get(...params).n;
   const rows = ctx.db.prepare(`SELECT * FROM "${ename}" ${w} ORDER BY ${order} LIMIT ? OFFSET ?`).all(...params, limit, offset);
-  return { total, rows: attachLabels(ctx.db, e, rows.map(clean(e))) };
+  return { total, rows: attachLabels(ctx.db, e, rows.map(clean(e)), ctx.user) };
 }
 
 const clean = e => r => {
@@ -343,7 +348,7 @@ function get(ctx, ename, id) {
   if (!row) throw new HttpError(404, `${e.label} not found`);
   const sc = scope(ctx.user, e);
   if (sc && !ctx.db.prepare(`SELECT 1 FROM "${ename}" WHERE id = ? AND ${sc.sql}`).get(id, ...sc.params)) throw new HttpError(404, 'Not found');
-  return attachLabels(ctx.db, e, [clean(e)(row)])[0];
+  return attachLabels(ctx.db, e, [clean(e)(row)], ctx.user)[0];
 }
 
 function audit(ctx, action, ename, id, summary, changes) {
