@@ -168,6 +168,37 @@ test('scheduled SLA and overdue notifications do not cross facility boundaries',
   assert.equal(globalManagerNotes, 2, 'the explicit global administrator retains oversight');
 });
 
+test('legacy single-facility migration preserves historical technician department assignments', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'medicore-legacy-scope-'));
+  const legacy = new (require('node:sqlite').DatabaseSync)(path.join(dir, 'libre.db'));
+  legacy.exec(`
+    CREATE TABLE facilities (id INTEGER PRIMARY KEY, name TEXT);
+    CREATE TABLE departments (id INTEGER PRIMARY KEY, name TEXT, facility_id INTEGER);
+    CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT, full_name TEXT, role TEXT, email TEXT, facility_id INTEGER, active INTEGER);
+    CREATE TABLE assets (id INTEGER PRIMARY KEY, asset_tag TEXT, facility_id INTEGER, department_id INTEGER, status TEXT);
+    CREATE TABLE work_orders (id INTEGER PRIMARY KEY, type TEXT, status TEXT, asset_id INTEGER, assigned_to INTEGER, department_id INTEGER, requested_at TEXT, due_date TEXT);
+    CREATE TABLE pm_schedules (id INTEGER PRIMARY KEY, asset_id INTEGER, assigned_to INTEGER, active INTEGER, next_due TEXT);
+    INSERT INTO facilities VALUES (1, 'Legacy Hospital');
+    INSERT INTO departments VALUES (10, 'Imaging', 1), (20, 'ICU', 1), (30, 'Emergency', 1);
+    INSERT INTO users VALUES (1, 'legacy-admin', 'Legacy Admin', 'admin', 'admin@example.test', NULL, 1);
+    INSERT INTO users VALUES (2, 'legacy-tech', 'Legacy Technician', 'technician', 'tech@example.test', NULL, 1);
+    INSERT INTO users VALUES (3, 'unassigned-tech', 'Unassigned Technician', 'technician', 'other@example.test', NULL, 1);
+    INSERT INTO assets VALUES (100, 'LEG-100', 1, 10, 'Active'), (200, 'LEG-200', 1, 20, 'Active'), (300, 'LEG-300', 1, 30, 'Active');
+    INSERT INTO work_orders VALUES (1, 'Corrective', 'Completed', 100, 2, 10, '2026-01-01', '2026-01-02');
+    INSERT INTO pm_schedules VALUES (1, 200, 2, 1, '2027-01-01');
+  `);
+  legacy.close();
+
+  const migrated = dbm.open(dir);
+  t.after(() => { migrated.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  assert.equal(migrated.prepare('SELECT facility_scope_all FROM users WHERE id=1').get().facility_scope_all, 1);
+  assert.equal(migrated.prepare('SELECT facility_id FROM users WHERE id=1').get().facility_id, 1);
+  assert.equal(migrated.prepare('SELECT facility_id FROM users WHERE id=2').get().facility_id, 1);
+  const migratedMemberships = migrated.prepare('SELECT department_id FROM user_departments WHERE user_id=2 ORDER BY department_id').all().map(row => row.department_id);
+  assert.deepEqual(migratedMemberships, [10, 20], 'historical work order and PM schedule memberships are retained only');
+  assert.equal(migrated.prepare('SELECT COUNT(*) n FROM user_departments WHERE user_id=3').get().n, 0);
+});
+
 test('facility notifications are routed only to local managers and explicit global administrators', async t => {
   const f = fixture();
   t.after(() => { f.db.close(); fs.rmSync(f.dir, { recursive: true, force: true }); });
