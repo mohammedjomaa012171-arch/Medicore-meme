@@ -12,8 +12,10 @@ const http = require('node:http');
 const aiEnvironment = Object.fromEntries([
   'MEDICORE_AI_PROVIDER', 'MEDICORE_AI_ENABLED', 'MEDICORE_AI_MODEL',
   'GEMINI_API_KEY', 'MEDICORE_AI_API_KEY', 'OPENAI_API_KEY',
+  'MEDICORE_FOUNDER_CLAIM_TOKEN',
 ].map(name => [name, process.env[name]]));
 for (const name of Object.keys(aiEnvironment)) delete process.env[name];
+process.env.MEDICORE_FOUNDER_CLAIM_TOKEN = 'founder-test-token-must-be-at-least-32-characters';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'libre-test-'));
 process.env.LIBRE_DATA_DIR = dir;
 process.env.LIBRE_CONFIG = path.join(dir, 'none.json');
@@ -57,6 +59,41 @@ test('Libre end-to-end', async (t) => {
     assert.equal((await api('POST', '/api/auth/login', { username: 'ADMIN', password: 'Password123' })).status, 200);
     const me = await api('GET', '/api/auth/me');
     assert.equal(me.data.user.role, 'admin');
+    const governance = await api('GET', '/api/medicore/governance/status');
+    assert.equal(governance.status, 200);
+    assert.equal(governance.data.owner_claim_required, true);
+    assert.equal(governance.data.founder, false);
+    assert.equal(governance.data.mode, 'assistant');
+
+    const wrongClaim = await api('POST', '/api/medicore/governance/owner/claim', {
+      claim_token: 'wrong', password: 'Password123',
+    });
+    assert.equal(wrongClaim.status, 401);
+    const claimed = await api('POST', '/api/medicore/governance/owner/claim', {
+      claim_token: 'founder-test-token-must-be-at-least-32-characters', password: 'Password123',
+    });
+    assert.equal(claimed.status, 200, JSON.stringify(claimed.data));
+    assert.equal(claimed.data.founder_claimed, true);
+    const claimedStatus = await api('GET', '/api/medicore/governance/status');
+    assert.equal(claimedStatus.data.owner_claim_required, false);
+    assert.equal(claimedStatus.data.founder, true);
+
+    const away = await api('POST', '/api/medicore/governance/control', {
+      action: 'founder_away',
+      permission_profile: { allowed_autonomous_actions: ['monitor', 'draft', 'test', 'document', 'report'] },
+    });
+    assert.equal(away.status, 200, JSON.stringify(away.data));
+    assert.equal(away.data.founder_away, true);
+    const autonomous = await api('POST', '/api/medicore/governance/control', {
+      action: 'set_mode', mode: 'founder_autonomous',
+    });
+    assert.equal(autonomous.status, 200, JSON.stringify(autonomous.data));
+    assert.equal(autonomous.data.mode, 'founder_autonomous');
+    const returned = await api('POST', '/api/medicore/governance/control', { action: 'take_back_control' });
+    assert.equal(returned.status, 200, JSON.stringify(returned.data));
+    assert.equal(returned.data.founder_away, false);
+    assert.equal(returned.data.mode, 'assistant');
+    assert.equal(returned.data.paused, true);
   });
 
 

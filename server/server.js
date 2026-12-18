@@ -21,6 +21,7 @@ const medicoreAlerts = require('./lib/medicore-alerts');
 const medicoreReports = require('./lib/medicore-reports');
 const medicoreEngineeringReview = require('./lib/medicore-engineering-review');
 const medicoreAiAssistant = require('./lib/medicore-ai-assistant');
+const medicoreAiGovernance = require('./lib/medicore-ai-governance');
 const localAiClient = require('./lib/local-ai-client');
 const deviceLookup = require('./lib/device-lookup');
 const pmPlanner = require('./lib/pm-planner');
@@ -562,6 +563,20 @@ route('POST', '/api/medicore/ai/test', async (ctx) =>
 route('POST', '/api/medicore/ai/settings', async (ctx) => {
   const body = await jsonBody(ctx.req);
   return dbm.tx(db, () => medicoreAiAssistant.updateSettings(ctx, body));
+});
+route('GET', '/api/medicore/governance/status', (ctx) =>
+  medicoreAiGovernance.status(db, ctx.user));
+route('POST', '/api/medicore/governance/owner/claim', async (ctx) => {
+  const body = await jsonBody(ctx.req);
+  return dbm.tx(db, () => medicoreAiGovernance.claimFounder(db, ctx, body));
+});
+route('POST', '/api/medicore/governance/reauthenticate', async (ctx) => {
+  const body = await jsonBody(ctx.req);
+  return dbm.tx(db, () => medicoreAiGovernance.reauthenticate(db, ctx, body));
+});
+route('POST', '/api/medicore/governance/control', async (ctx) => {
+  const body = await jsonBody(ctx.req);
+  return dbm.tx(db, () => medicoreAiGovernance.control(db, ctx, body));
 });
 route('GET', '/api/medicore/engineering-review/decisions', (ctx) => medicoreEngineeringReview.listDecisions(ctx, ctx.query));
 route('POST', '/api/medicore/engineering-review/decisions', async (ctx) =>
