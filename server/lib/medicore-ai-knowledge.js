@@ -200,8 +200,8 @@ function submit(ctx, input = {}) {
 
 function containsPatientIdentifiers(value) {
   const source = String(value || '');
-  const explicit = /\\b(?:patient\\s+(?:name|mrn|id|phone|address|record(?:\\s+number)?|dob|date\\s+of\\s+birth)|medical\\s+record(?:\\s+number)?|mrn)\\s*[:#=]\\s*\\S+/i;
-  const arabic = /(?:رقم\\s*(?:الملف\\s*)?الطبي|رقم\\s*المريض|اسم\\s*المريض|هاتف\\s*المريض|تاريخ\\s*الميلاد)\\s*[:：=]\\s*\\S+/i;
+  const explicit = /\b(?:patient\s+(?:name|mrn|id|phone|address|record(?:\s+number)?|dob|date\s+of\s+birth)|medical\s+record(?:\s+number)?|mrn)\s*[:#=]\s*\S+/i;
+  const arabic = /(?:رقم\s*(?:الملف\s*)?الطبي|رقم\s*المريض|اسم\s*المريض|هاتف\s*المريض|تاريخ\s*الميلاد)\s*[:：=]\s*\S+/i;
   return explicit.test(source) || arabic.test(source);
 }
 
