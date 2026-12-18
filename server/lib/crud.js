@@ -111,12 +111,18 @@ function scope(user, e) {
     return { sql: 'created_by = ?', params: [user.username] };
   }
 
-  const departmentId = Number(user.department_id) || 0;
-  if (!departmentId) return { sql: '1 = 0', params: [] };
+  // Shared catalogue and central-storeroom reference data do not belong to one
+  // department. Allow reading these for all staff, including newly provisioned
+  // technicians whose department has not yet been assigned.
+  const sharedEntities = new Set(['models', 'procedures', 'procedure_steps', 'vendors', 'parts',
+    'failure_codes', 'cause_codes', 'action_codes', 'manufacturers', 'device_types']);
+  if (sharedEntities.has(e.name)) return null;
 
-  if (e.name === 'departments') return { sql: 'id = ?', params: [departmentId] };
-  if (e.name === 'facilities') {
-    return { sql: 'id = (SELECT facility_id FROM departments WHERE id = ?)', params: [departmentId] };
+  if (e.name === 'purchase_orders') {
+    return { sql: 'created_by = ?', params: [user.username] };
+  }
+  if (e.name === 'po_lines') {
+    return { sql: 'po_id IN (SELECT id FROM purchase_orders WHERE created_by = ?)', params: [user.username] };
   }
   if (e.name === 'teams') {
     return { sql: 'id IN (SELECT team_id FROM team_members WHERE user_id = ?)', params: [user.id] };
@@ -125,20 +131,20 @@ function scope(user, e) {
     return { sql: 'user_id = ?', params: [user.id] };
   }
 
+  const departmentId = Number(user.department_id) || 0;
+  if (!departmentId) return { sql: '1 = 0', params: [] };
+
+  if (e.name === 'departments') return { sql: 'id = ?', params: [departmentId] };
+  if (e.name === 'facilities') {
+    return { sql: 'id = (SELECT facility_id FROM departments WHERE id = ?)', params: [departmentId] };
+  }
+
   const columns = new Set(e.columns.map(f => f.name));
   if (e.name === 'work_orders') {
     return {
       sql: 'COALESCE(work_orders.department_id, (SELECT department_id FROM assets WHERE id = work_orders.asset_id)) = ?',
       params: [departmentId],
     };
-  }
-  // Purchase orders are shared procurement records; technicians may see only
-  // the orders they created, while supervisors/admins retain hospital-wide access.
-  if (e.name === 'purchase_orders') {
-    return { sql: 'created_by = ?', params: [user.username] };
-  }
-  if (e.name === 'po_lines') {
-    return { sql: 'po_id IN (SELECT id FROM purchase_orders WHERE created_by = ?)', params: [user.username] };
   }
   if (e.name === 'service_requests') {
     return {
