@@ -96,6 +96,7 @@ const UI_TEXT = {
     'Service Request':'طلب خدمة','Service Requests':'طلبات الخدمة','Recall':'استدعاء','Recalls':'الاستدعاءات',
     'Report':'تقرير','Reports':'التقارير','Documents':'المستندات','Document':'مستند',
     'Scan Asset':'مسح جهاز','Print labels':'طباعة الملصقات','Generate due PMs':'إنشاء الصيانة المستحقة',
+    'QR label print requests':'طلبات طباعة ملصقات QR','Hospital print station':'محطة الطباعة داخل المستشفى','Request hospital printing':'طلب الطباعة من محطة المستشفى','Copies per asset':'عدد النسخ لكل جهاز','Submit print request':'إرسال طلب الطباعة','Print station queue':'قائمة انتظار الطباعة','Requested by':'مقدم الطلب','Assets':'الأجهزة','Quantity':'الكمية','Requested':'تاريخ الطلب','Print preview':'معاينة الطباعة','Confirm printed':'تأكيد الطباعة','Approve':'اعتماد','Reject':'رفض','Start printing':'بدء الطباعة','Printed':'تمت الطباعة','Pending':'بانتظار الاعتماد','Approved':'معتمد للطباعة','Printing':'جارٍ الطباعة','Label material':'مادة الملصق','Printer station name':'اسم محطة الطباعة','PET/polyester label stock':'ملصق PET/Polyester صناعي','Permanent acrylic adhesive':'لاصق أكريليك دائم','Resin thermal-transfer ribbon':'شريط طباعة Resin حراري','Validate with hospital disinfectants':'اختبر مقاومة الملصق لمطهرات المستشفى قبل الشراء.','Print from the Windows workstation connected to the hospital label printer.':'اطبع من محطة Windows داخل المستشفى والمتصلة بطابعة الملصقات.','The requester name is taken from the signed-in account.':'يُسجل اسم مقدم الطلب تلقائياً من حسابه.','No print requests yet.':'لا توجد طلبات طباعة حتى الآن.','Copies':'نسخ','Urgent':'عاجل','Normal':'عادي','High':'مرتفع',
     'Choose a facility…':'اختر المنشأة…','Choose a department…':'اختر القسم…','Choose a department':'اختر القسم',
     'New ':'جديد ','Edit ':'تعديل ','Add ':'إضافة ','Select':'اختيار',
     'WO #':'رقم أمر العمل','Type':'النوع','Asset':'الجهاز','Priority':'الأولوية','Status':'الحالة','Due':'تاريخ الاستحقاق',
@@ -699,6 +700,8 @@ async function route() {
     if (parts[0] === 'inventory') return parts[1] ? await viewInventory(content, Number(parts[1])) : await viewInventoryStart(content);
     if (parts[0] === 'run') return await viewRun(content, Number(parts[1]));
     if (parts[0] === 'labels') return await viewLabels(content, params);
+    if (parts[0] === 'label-requests') return await viewLabelRequests(content);
+    if (parts[0] === 'label-requests') return await viewLabelRequests(content);
     if (parts[0] === 'about') return viewAbout(content);
     if (parts[0] && ent(parts[0])) {
       if (parts[1] === 'new') return viewForm(content, parts[0], null, params);
@@ -1970,6 +1973,8 @@ async function viewSettings(el) {
     label_code: h('select', {}, h('option', { value: 'qr' }, 'QR code'), h('option', { value: 'barcode' }, 'Barcode (Code 128)'), h('option', { value: 'both' }, 'QR code + barcode')),
     label_qr_content: h('select', {}, h('option', { value: 'url' }, 'Service request link (any phone camera)'), h('option', { value: 'tag' }, 'Asset tag only')),
     label_size: h('select', {}, Object.entries(LABEL_SIZES).map(([k, v]) => h('option', { value: k }, v.label))),
+    label_printer_station: h('input', { type: 'text', value: s.settings.label_printer_station || 'MediCore Hospital Print Station' }),
+    label_material_spec: h('textarea', { rows: 2 }, s.settings.label_material_spec || 'Industrial PET/polyester + permanent acrylic adhesive + resin thermal-transfer ribbon'),
   };
   inp.portal_enabled.value = s.settings.portal_enabled === '0' ? '0' : '1';
   inp.label_code.value = s.settings.label_code || 'qr';
@@ -1991,7 +1996,9 @@ async function viewSettings(el) {
       field('Escalate Emergency WOs after (hours)', inp.sla_emergency_hours), field('Escalate Urgent WOs after (hours)', inp.sla_urgent_hours), field('Escalate High WOs after (hours)', inp.sla_high_hours),
       h('div', { class: 'section-title' }, 'Asset labels (defaults; can be changed when printing)'),
       field('Code type', inp.label_code), field('QR code contains', inp.label_qr_content, 'The service request link lets anyone scan with a phone camera to report a problem with that device. Requires Public URL.'),
-      field('Label size', inp.label_size)),
+      field('Label size', inp.label_size),
+      field('Printer station name', inp.label_printer_station, 'Name of the shared Windows workstation inside the hospital that is connected to the label printer.'),
+      field('Label material', inp.label_material_spec, 'Recommended baseline only: validate adhesive, ribbon and face stock against the actual disinfectants, moisture and device surfaces before procurement.')),
     h('button', { class: 'btn primary', style: 'margin-top:1rem', onclick: () => api('PUT', '/api/settings', Object.fromEntries(Object.entries(inp).map(([k, i]) => [k, i.value])))
       .then(async () => { S.meta = await api('GET', '/api/meta'); localStorage.removeItem('libre.labels'); toast('Settings saved'); }).catch(fail) }, 'Save settings')),
     emailSettingsCard(s),
@@ -2743,21 +2750,69 @@ async function viewLabels(el, params) {
     const sz = LABEL_SIZES[opt.size];
     sheet.className = 'label-sheet' + (opt.perPage ? ' per-page' : '') + (sz.sheet ? ' avery' : '');
     pageStyle.textContent = opt.perPage ? `@media print { @page { size: ${sz.w}in ${sz.h}in; margin: 0; } }` : '';
-    sheet.replaceChildren(...r.rows.map(label));
+    const copies = Math.max(1, Math.min(100, Number(params.copies) || 1));
+    sheet.replaceChildren(...r.rows.flatMap(asset => Array.from({ length: copies }, () => label(asset))));
     const host = (S.meta.labels.public_url || location.origin);
     warn.replaceChildren(opt.code !== 'barcode' && opt.qr_content === 'url' && /\/\/(localhost|127\.|\[::1\])/.test(host)
       ? h('div', { class: 'banner warn' }, `QR codes will point to ${host}, which phones cannot reach. An administrator should set Settings → Public URL to the address staff use (e.g. https://cmms.hospital.org).`) : '');
   }
   el.replaceChildren(
-    h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Asset Labels'), h('div', { class: 'muted small' }, `${r.rows.length} label(s)`)),
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: () => window.print() }, 'Print'))),
+    h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Asset Labels'), h('div', { class: 'muted small' }, `${r.rows.length} asset(s) · ${Math.max(1, Math.min(100, Number(params.copies) || 1))} copy/copies each`)),
+      h('div', { class: 'actions' }, h('a', { class: 'btn', href: '#/label-requests' }, 'Print station queue'),
+        params.request ? h('button', { class: 'btn primary', onclick: async () => { await api('POST', `/api/label-requests/${Number(params.request)}/action`, { action: 'printed' }); toast('Print completion recorded'); } }, 'Confirm printed') : null,
+        h('button', { class: 'btn primary', onclick: () => window.print() }, 'Print'))),
     h('div', { class: 'card toolbar no-print', style: 'align-items:flex-end' },
       h('div', {}, h('label', { class: 'small muted' }, 'Code type'), sel('code', { qr: 'QR code', barcode: 'Barcode (Code 128)', both: 'QR code + barcode' })),
       h('div', {}, h('label', { class: 'small muted' }, 'QR code contains'), sel('qr_content', { url: 'Service request link (any phone camera)', tag: 'Asset tag only' })),
       h('div', {}, h('label', { class: 'small muted' }, 'Label size'), sel('size', Object.fromEntries(Object.entries(LABEL_SIZES).map(([k, v]) => [k, v.label])))),
       h('label', { class: 'check', style: 'padding-bottom:.5rem' }, perPage, 'One label per page (thermal label printer)')),
-    h('div', { class: 'no-print' }, warn), pageStyle, sheet);
+    h('div', { class: 'no-print' }, warn,
+      h('div', { class: 'banner info' }, `${S.meta.labels.printer_station || 'MediCore Hospital Print Station'} · ${S.meta.labels.material_spec || 'Industrial PET/polyester + permanent acrylic adhesive + resin thermal-transfer ribbon'}. Validate the chosen stock against hospital disinfectants before procurement.`)), pageStyle, sheet);
   render();
+}
+
+
+async function viewLabelRequests(el) {
+  const result = await api('GET', '/api/label-requests');
+  const rows = result.rows || [];
+  const manager = ['admin', 'supervisor'].includes(S.user.role);
+  const station = h('input', { type: 'text', value: S.meta.labels.printer_station || 'MediCore Hospital Print Station' });
+  const statusClass = s => ({ Pending: 'warn', Approved: 'ok', Printing: 'info', Printed: 'ok', Rejected: 'bad' }[s] || '');
+  const cards = rows.map(row => {
+    const assetIds = row.asset_ids || JSON.parse(row.asset_ids_json || '[]');
+    const preview = ['Approved', 'Printing', 'Printed'].includes(row.status)
+      ? h('button', { class: 'btn small primary', onclick: () => {
+        const query = new URLSearchParams({ ids: assetIds.join(','), copies: String(row.quantity), request: String(row.id) });
+        window.open('/#/labels?' + query.toString(), '_blank', 'noopener');
+      } }, 'Print preview') : null;
+    const actions = [];
+    if (manager && row.status === 'Pending') {
+      actions.push(h('button', { class: 'btn small primary', onclick: async () => { await api('POST', `/api/label-requests/${row.id}/action`, { action: 'approve' }); toast('Request approved'); route(); } }, 'Approve'));
+      actions.push(h('button', { class: 'btn small danger', onclick: async () => { await api('POST', `/api/label-requests/${row.id}/action`, { action: 'reject' }); toast('Request rejected'); route(); } }, 'Reject'));
+    }
+    if (manager && row.status === 'Approved') actions.push(h('button', { class: 'btn small', onclick: async () => { await api('POST', `/api/label-requests/${row.id}/action`, { action: 'start', station_name: station.value }); toast('Print job started'); route(); } }, 'Start printing'));
+    if (manager && ['Approved', 'Printing', 'Printed'].includes(row.status)) actions.push(h('button', { class: 'btn small', onclick: async () => { await api('POST', `/api/label-requests/${row.id}/action`, { action: 'printed' }); toast('Print completion recorded'); route(); } }, 'Confirm printed'));
+    return h('div', { class: 'card label-request-card' },
+      h('div', { class: 'section-title' }, `Request #${row.id}`, pill(row.status)),
+      h('div', { class: 'fields' },
+        h('div', {}, h('div', { class: 'k' }, 'Requested by'), h('strong', {}, row.requested_by_name), h('div', { class: 'small muted' }, '@' + row.requested_by_username)),
+        h('div', {}, h('div', { class: 'k' }, 'Assets'), h('strong', {}, row.asset_count)),
+        h('div', {}, h('div', { class: 'k' }, 'Copies per asset'), h('strong', {}, row.quantity)),
+        h('div', {}, h('div', { class: 'k' }, 'Priority'), pill(row.priority)),
+        h('div', {}, h('div', { class: 'k' }, 'Department(s)'), row.department_summary || '—'),
+        h('div', {}, h('div', { class: 'k' }, 'Submitted'), dt(row.created_at)),
+        h('div', {}, h('div', { class: 'k' }, 'Print station'), row.station_name)),
+      row.approved_by_name ? h('div', { class: 'small muted' }, 'Approved by ' + row.approved_by_name) : null,
+      row.printed_by_name ? h('div', { class: 'small muted' }, 'Printed by ' + row.printed_by_name + ' · ' + dt(row.printed_at) + ' · Reprints: ' + row.reprint_count) : null,
+      h('div', { class: 'actions' }, preview, ...actions));
+  });
+  el.replaceChildren(
+    h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'QR label print requests'), h('div', { class: 'muted' }, 'Requests from staff are reviewed and printed at the shared workstation inside the hospital.')),
+      h('div', { class: 'actions' }, h('a', { class: 'btn', href: '#/list/assets' }, 'Equipment'), h('a', { class: 'btn', href: '#/labels?view=active' }, 'Create labels'))),
+    manager ? h('div', { class: 'card form' }, h('h2', {}, 'Hospital print station'), h('label', {}, 'Printer station name', station),
+      h('p', { class: 'muted small' }, 'Use this page on the Windows workstation physically connected to the hospital thermal-transfer label printer. The browser print dialog sends the approved label sheet to the printer selected by the operator.')) : null,
+    h('div', { class: 'banner info' }, 'Recommended label stock: industrial PET/polyester face stock, permanent acrylic adhesive and resin thermal-transfer ribbon. Confirm resistance to the hospital’s actual disinfectants, moisture, heat and abrasion using sample labels before bulk purchase.'),
+    cards.length ? cards : h('div', { class: 'card muted' }, 'No print requests yet.'));
 }
 
 function viewAbout(el) {
