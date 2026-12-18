@@ -26,7 +26,7 @@ Default settings:
 | `ai.port` | `8091` | Private MediCore AI service port; loopback only |
 | `ai.ollamaUrl` | `http://127.0.0.1:11434` | Local Ollama endpoint; remote hosts are rejected |
 | `ai.model` | `qwen2.5:7b` | Local chat model |
-| `ai.embeddingModel` | `nomic-embed-text` | Local embeddings model and readiness indicator |
+| `ai.embeddingModel` | `nomic-embed-text` | Optional model availability probe; not currently used by document retrieval |
 
 `OLLAMA_BASE_URL` (or legacy `MEDICORE_OLLAMA_URL`), `MEDICORE_OLLAMA_MODEL` and `MEDICORE_OLLAMA_EMBED_MODEL` can override these settings for the Windows service process. `MEDICORE_AI_MODEL` can also select the local model. No npm dependency or paid AI account is required for local inference.
 
@@ -62,16 +62,12 @@ For local equipment assistance, MediCore sends to the local AI service:
 - Structured preventive-maintenance, recall, inspection status, calibration and cybersecurity evidence.
 - A privacy-minimized work-order history summary: total and completed counts, plus the type and completion date of the latest completed work order. Work-order numbers, identifiers, requester details and free-text problem/repair notes are excluded.
 - Descriptive maintenance-trend indicators derived from completed corrective work orders: counts in two consecutive 90-day periods, and the most repeated recorded failure code over 365 days. No free-text repair notes or work-order identifiers are sent. These indicators describe recorded history; they do not calculate failure probability or predict a failure date.
-- Up to five authorized local knowledge excerpts. Retrieval uses the current user's document permissions, the selected equipment/model, and a local BM25-style lexical ranker. It reads `Documents & Knowledge` article text and `.txt` / `.md` attachments; PDF and office-document text extraction is not yet implemented.
+- Up to five authorized local knowledge excerpts. Retrieval uses the current user's document permissions, the selected equipment/model, and a local BM25-style lexical ranker. It reads `Documents & Knowledge` article text and `.txt` / `.md` attachments; PDF and office-document text extraction is not yet implemented. The installed embedding model is currently checked for availability only; vector embeddings are not yet used for retrieval.
 - The staff member's engineering question.
 
 The assistant context omits asset tags, serial numbers, free-text equipment descriptions, free-text inspection findings, facility and department names, user identity, work-order identifiers, free-text work-order problem/repair notes and patient records. The staff-entered question and the retrieved local documents remain on the computer in local mode. If Ollama is unavailable, deterministic built-in rules summarize authorized structured evidence; this fallback does not call an AI provider.
 
 Gemini/OpenAI send the staff question, prior conversation turns and the structured equipment/maintenance context only after per-request consent; they do not receive local RAG excerpts. The server rejects common explicit identifiers such as labeled patient names/MRNs, email addresses, telephone numbers and long numeric identifiers. This input check is not a complete de-identification system: staff must not enter patient information, and external AI must not be used for patient data. Review the organization's privacy, security and procurement requirements before configuring external credentials. Local mode does not require an external provider or paid account.
-
-The staff-entered question is transmitted as entered only in external mode. The server blocks common obvious identifiers (for example MRN/medical-record labels, patient-name fields, email addresses and long numeric identifiers), but pattern checks cannot identify every person's name or sensitive detail. **Staff must never enter patient names, medical record numbers, clinical notes, contact information or other patient-identifiable information.** Review the hospital's privacy, security and procurement requirements before enabling the external provider.
-
-API keys remain server-side. The question and generated answer are not written to the audit log; the audit event stores the asset reference, model/mode and evidence codes only.
 
 ## Safety and implementation boundaries
 
