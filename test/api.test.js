@@ -408,4 +408,80 @@ test('Libre end-to-end', async (t) => {
     assert.equal(b.status, 200);
     assert.ok(fs.existsSync(path.join(dir, 'backups', b.data.file)));
   });
+
+  await t.test('facility-scoped API denies cross-facility records and global administration', async () => {
+    const adminCookie = cookie;
+    const foreignFacility = await api('POST', '/api/e/facilities', { name: 'Facility B' });
+    assert.equal(foreignFacility.status, 200, JSON.stringify(foreignFacility.data));
+    const foreignDepartment = await api('POST', '/api/e/departments', {
+      name: 'Emergency B', facility_id: foreignFacility.data.row.id,
+    });
+    assert.equal(foreignDepartment.status, 200, JSON.stringify(foreignDepartment.data));
+    const foreignAsset = await api('POST', '/api/e/assets', {
+      asset_tag: 'FAC-B-001', description: 'Facility B monitor',
+      facility_id: foreignFacility.data.row.id,
+      department_id: foreignDepartment.data.row.id,
+      status: 'Active',
+    });
+    assert.equal(foreignAsset.status, 200, JSON.stringify(foreignAsset.data));
+    const foreignWorkOrder = await api('POST', '/api/e/work_orders', {
+      type: 'Corrective', asset_id: foreignAsset.data.row.id,
+      department_id: foreignDepartment.data.row.id, problem: 'Facility B test work order',
+    });
+    assert.equal(foreignWorkOrder.status, 200, JSON.stringify(foreignWorkOrder.data));
+
+    const localAdmin = await api('POST', '/api/e/users', {
+      username: 'facility-b-admin', full_name: 'Facility B Admin',
+      role: 'admin', email: 'facility-b-admin@example.org',
+      facility_id: foreignFacility.data.row.id,
+    });
+    assert.equal(localAdmin.status, 200, JSON.stringify(localAdmin.data));
+    assert.equal((await api('POST', `/api/users/${localAdmin.data.row.id}/password`, {
+      password: 'FacilityPass123',
+    })).status, 200);
+
+    cookie = '';
+    assert.equal((await api('POST', '/api/auth/login', {
+      username: 'facility-b-admin', password: 'FacilityPass123',
+    })).status, 200);
+    assert.equal((await api('POST', '/api/auth/password', {
+      current: 'FacilityPass123', password: 'FacilityPass456',
+    })).status, 200);
+
+    const visibleAssets = await api('GET', '/api/e/assets');
+    assert.equal(visibleAssets.status, 200, JSON.stringify(visibleAssets.data));
+    assert.deepEqual(visibleAssets.data.rows.map(row => row.asset_tag), ['FAC-B-001']);
+    assert.equal((await api('GET', `/api/e/assets/${foreignAsset.data.row.id}`)).status, 200);
+    const originalAsset = (await api('GET', '/api/e/assets?q=RGH-00001')).data;
+    assert.equal(originalAsset.total, 0, 'assets from Facility A are not visible');
+    const originalWorkOrders = await api('GET', '/api/e/work_orders');
+    assert.equal(originalWorkOrders.data.rows.some(row => row.id === woId), false);
+    assert.equal((await api('GET', `/api/e/work_orders/${woId}`)).status, 404);
+    assert.equal((await api('PUT', `/api/e/assets/${(await api('GET', '/api/e/assets?q=FAC-B-001')).data.rows[0].id}`, {
+      description: 'Updated within Facility B',
+    })).status, 200);
+
+    const dashboard = await api('GET', '/api/dashboard');
+    assert.equal(dashboard.status, 200, JSON.stringify(dashboard.data));
+    assert.equal(dashboard.data.kpi.active_assets, 1);
+    assert.equal(dashboard.data.kpi.open_wos, 1);
+    const report = await api('GET', '/api/reports/asset_inventory');
+    assert.equal(report.status, 200, JSON.stringify(report.data));
+    assert.deepEqual(report.data.rows.map(row => row.asset_tag), ['FAC-B-001']);
+
+    assert.equal((await api('GET', '/api/audit')).status, 403);
+    assert.equal((await api('GET', '/api/settings')).status, 403);
+    assert.equal((await api('GET', '/api/backups')).status, 403);
+    assert.equal((await api('POST', '/api/backups')).status, 403);
+    assert.equal((await api('GET', '/api/files?entity=assets&id=1')).status, 404);
+
+    // A local administrator cannot create a record in a different facility.
+    const rejected = await api('POST', '/api/e/assets', {
+      asset_tag: 'FAC-A-LEAK', description: 'Must be rejected',
+      facility_id: 1, department_id: 1, status: 'Active',
+    });
+    assert.equal(rejected.status, 403);
+    assert.equal((await api('GET', '/api/e/assets?q=FAC-A-LEAK')).data.total, 0);
+    cookie = adminCookie;
+  });
 });
