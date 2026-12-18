@@ -231,6 +231,50 @@ const UI_TEXT = {
   }
 };
 UI_TEXT.ar["My Work"] = "مهامي";
+
+Object.assign(UI_TEXT.ar, {
+  'Engineering Review': 'المراجعة الهندسية',
+  'MediCore Engineering Review': 'المراجعة الهندسية - MediCore',
+  'Evidence-based equipment prioritization from existing CMMS records.': 'ترتيب أولويات مراجعة الأجهزة استناداً إلى السجلات الحالية في النظام.',
+  'All facilities': 'كل المنشآت',
+  'All departments': 'كل الأقسام',
+  'Updating engineering review…': 'جارٍ تحديث المراجعة الهندسية…',
+  'Immediate Review': 'مراجعة فورية',
+  'High Review': 'مراجعة ذات أولوية عالية',
+  'Review': 'مراجعة',
+  'Monitor': 'متابعة',
+  'Routine': 'اعتيادي',
+  'points': 'نقاط',
+  'Current asset register condition': 'الحالة الحالية في سجل الجهاز',
+  'Criticality: ': 'درجة الأهمية: ',
+  'Latest completed round: ': 'آخر جولة مكتملة: ',
+  'Maintenance context': 'بيانات الصيانة',
+  'Overdue PM schedules: ': 'خطط الصيانة المتأخرة: ',
+  'Open recall associations: ': 'ارتباطات الاستدعاء المفتوحة: ',
+  'Registered risk score: ': 'درجة المخاطر المسجلة: ',
+  'No active evidence triggers.': 'لا توجد مؤشرات نشطة تستدعي المراجعة.',
+  'Recorded in CMMS': 'مسجل في نظام إدارة الصيانة',
+  'Evidence used': 'الأدلة المستخدمة',
+  'Suggested engineering actions': 'الإجراءات الهندسية المقترحة',
+  'Prepare work order': 'تجهيز أمر عمل',
+  'No matching assets were found.': 'لم يتم العثور على أجهزة مطابقة.',
+  'Rule-based engineering decision support · version ': 'دعم القرار الهندسي المعتمد على القواعد · الإصدار ',
+  'This is an explainable deterministic rules engine, not a trained predictive AI model.': 'هذه آلية قواعد واضحة وقابلة للتفسير، وليست نموذج ذكاء اصطناعي تنبؤياً مدرّباً.',
+  'Points rank review attention only; they are not a probability, clinical risk certification or device-safety decision. Qualified human reviewers are responsible for every action.': 'تُستخدم النقاط لترتيب أولويات المراجعة فقط، ولا تمثل احتمالاً إحصائياً أو اعتماداً للمخاطر السريرية أو حكماً بسلامة الجهاز. يظل القرار لكل إجراء مسؤولية المختص البشري.',
+  'Asset is currently Out of Service': 'الجهاز مسجل حالياً خارج الخدمة',
+  'Asset is awaiting parts': 'الجهاز بانتظار قطع الغيار',
+  'Latest completed round recorded Out of Service': 'آخر جولة مكتملة سجلت أن الجهاز خارج الخدمة',
+  'Latest completed round recorded Needs Attention': 'آخر جولة مكتملة سجلت أن الجهاز يحتاج إلى متابعة',
+  'Biomedical round requires follow-up': 'جولة الهندسة الطبية تتطلب متابعة',
+  'Open recall / field safety notice applies': 'يوجد استدعاء مفتوح أو إشعار سلامة ميداني ينطبق على الجهاز',
+  'Preventive maintenance is overdue': 'الصيانة الوقائية متأخرة',
+  'Asset criticality is Life Support': 'تصنيف الجهاز هو دعم الحياة',
+  'Asset criticality is High': 'تصنيف أهمية الجهاز مرتفع',
+  'High user-entered asset risk score': 'درجة مخاطر مرتفعة مدخلة في سجل الجهاز',
+  'Test equipment calibration is overdue': 'معايرة جهاز الاختبار متأخرة',
+  'Cybersecurity review flag': 'مؤشر يستدعي مراجعة الأمن السيبراني'
+});
+
 UI_TEXT.ar["My open tasks"] = "مهامي المفتوحة";
 UI_TEXT.ar["Overdue"] = "متأخر";
 UI_TEXT.ar["In progress"] = "قيد التنفيذ";
@@ -2940,7 +2984,9 @@ async function viewEngineeringReview(el) {
         results.replaceChildren(
           summary(data),
           h('div', { class: 'banner info' },
-            'This is an explainable, deterministic prioritization rule set (version ' + data.rule_version + '), not a trained predictive AI model. Points rank review attention only; they are not a probability, clinical risk certification or equipment safety decision. All suggested actions require qualified human review.'),
+            h('strong', {}, 'Rule-based engineering decision support · version ' + data.rule_version),
+            h('p', {}, 'This is an explainable deterministic rules engine, not a trained predictive AI model.'),
+            h('p', {}, 'Points rank review attention only; they are not a probability, clinical risk certification or device-safety decision. Qualified human reviewers are responsible for every action.')),
           ...(cards.length ? cards : [h('div', { class: 'card muted' }, 'No matching assets were found.')])
         );
       } catch (e) {
