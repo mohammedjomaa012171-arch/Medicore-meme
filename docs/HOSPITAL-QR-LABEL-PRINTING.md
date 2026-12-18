@@ -4,7 +4,7 @@
 
 1. A biomedical engineer opens Equipment → Print labels and filters the equipment records to be labelled.
 2. The engineer chooses the QR/barcode format, label size, copies per asset and priority, then submits a print request.
-3. MediCore records the signed-in user's full name and username, selected asset IDs, department summary, requested quantity, priority and timestamp. The requester cannot type or impersonate another requester.
+3. MediCore records the signed-in user's full name and username, selected asset IDs, department summary, requested quantity, priority, timestamp, configured station name and a snapshot of the configured label-material specification. The requester cannot type or impersonate another requester; later Settings changes do not rewrite older requests.
 4. An administrator or supervisor reviews the QR label print requests queue and approves or rejects the request.
 5. On the shared Windows print workstation, an administrator or supervisor starts the approved job. Only then does MediCore authorize its print preview; asset IDs and copy counts are loaded from the approved request, not from editable URL parameters.
 6. The operator prints using the printer selected in the Windows/browser print dialog, then returns to the queue and confirms completion. MediCore records the operator, time, station and reprint count. Reprints are explicitly recorded as separate events.
