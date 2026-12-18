@@ -17,6 +17,7 @@ This matrix describes the entity-level permissions declared in `server/schema.js
 - Technicians may write assets and work orders where allowed by entity permissions, but cannot delete manager-controlled records or administer accounts.
 - Supervisors can manage operational records but user-account creation and deletion remain administrator-only.
 - Unauthenticated users receive no entity permissions. Public portal endpoints are separate and must be assessed independently.
+- These are entity-level permissions, not department-, facility-, or assignment-based row-level restrictions. A technician or viewer with read access may see records across the whole configured instance unless a separate filter or endpoint rule applies. Do not assume department isolation from role names alone.
 - Special workflow endpoints may apply additional checks beyond entity-level permissions. Verify each workflow in the deployed application before pilot use.
 
 ## Regression tests
