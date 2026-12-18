@@ -127,9 +127,9 @@ function forecast(ctx, q = {}) {
 // Schedules with an occurrence in `month` (or all, by next due) for the planner table.
 function list(ctx, q = {}) {
   const db = ctx.db;
-  const hrs = hoursByModel(db);
+  const hrs = hoursByModel(ctx);
   const rows = [];
-  const schedules = loadSchedules(db, q);
+  const schedules = loadSchedules(ctx, q);
   if (q.month && /^\d{4}-\d{2}$/.test(q.month)) {
     const end = logic.addMonths(monthStart(q.month), 1);
     for (const s of schedules) {
