@@ -95,6 +95,68 @@ CREATE TABLE IF NOT EXISTS test_results (
   required INTEGER, only_if_step INTEGER,
   as_found TEXT, value TEXT, error_pct REAL, result TEXT, note TEXT, recorded_at TEXT, recorded_by TEXT);
 CREATE INDEX IF NOT EXISTS ix_results_run ON test_results(run_id);
+CREATE TABLE IF NOT EXISTS medicore_ai_knowledge_sources (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  facility_id INTEGER NOT NULL REFERENCES facilities(id),
+  department_id INTEGER REFERENCES departments(id),
+  domain_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  source_type TEXT NOT NULL CHECK (source_type IN (
+    'oem_manual', 'service_bulletin', 'recall_notice', 'standard',
+    'hospital_procedure', 'calibration_record', 'professional_reference', 'training_material'
+  )),
+  publisher TEXT,
+  source_url TEXT,
+  document_ref TEXT,
+  manufacturer TEXT,
+  device_family TEXT,
+  model TEXT,
+  revision TEXT,
+  jurisdiction TEXT,
+  published_at TEXT,
+  effective_at TEXT,
+  language TEXT NOT NULL DEFAULT 'en' CHECK (language IN ('ar', 'en', 'bilingual', 'other')),
+  licence_status TEXT NOT NULL DEFAULT 'unknown' CHECK (licence_status IN (
+    'unknown', 'public_domain', 'open_license', 'permission_granted', 'internal_authorized', 'restricted'
+  )),
+  permitted_use TEXT,
+  status TEXT NOT NULL DEFAULT 'quarantined' CHECK (status IN (
+    'quarantined', 'under_review', 'approved', 'superseded', 'rejected'
+  )),
+  submitted_by INTEGER NOT NULL REFERENCES users(id),
+  submitted_at TEXT NOT NULL,
+  reviewer_id INTEGER REFERENCES users(id),
+  reviewed_at TEXT,
+  review_note TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_medicore_ai_sources_facility_status
+  ON medicore_ai_knowledge_sources(facility_id, status, created_at);
+CREATE INDEX IF NOT EXISTS ix_medicore_ai_sources_domain_status
+  ON medicore_ai_knowledge_sources(domain_id, status, facility_id);
+CREATE INDEX IF NOT EXISTS ix_medicore_ai_sources_department
+  ON medicore_ai_knowledge_sources(department_id, status);
+CREATE TABLE IF NOT EXISTS medicore_ai_knowledge_chunks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  source_id INTEGER NOT NULL REFERENCES medicore_ai_knowledge_sources(id) ON DELETE CASCADE,
+  facility_id INTEGER NOT NULL REFERENCES facilities(id),
+  department_id INTEGER REFERENCES departments(id),
+  domain_id TEXT NOT NULL,
+  chunk_index INTEGER NOT NULL,
+  heading TEXT,
+  content TEXT NOT NULL,
+  page_ref TEXT,
+  section_ref TEXT,
+  content_sha256 TEXT NOT NULL,
+  created_by INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  UNIQUE(source_id, chunk_index)
+);
+CREATE INDEX IF NOT EXISTS ix_medicore_ai_chunks_scope
+  ON medicore_ai_knowledge_chunks(facility_id, department_id, domain_id);
+CREATE INDEX IF NOT EXISTS ix_medicore_ai_chunks_source
+  ON medicore_ai_knowledge_chunks(source_id, chunk_index);
 `;
 
 // Extra columns on entity tables that are never edited through forms.
