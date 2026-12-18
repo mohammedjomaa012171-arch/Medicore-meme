@@ -9,6 +9,9 @@ const path = require('node:path');
 const dbm = require('../server/db');
 const crud = require('../server/lib/crud');
 const dataScope = require('../server/lib/data-scope');
+const reports = require('../server/lib/reports');
+const pmPlanner = require('../server/lib/pm-planner');
+const logic = require('../server/lib/logic');
 
 function fixture() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'medicore-scope-'));
@@ -146,4 +149,68 @@ test('scope helpers fail closed for users without a home facility', async t => {
   const unassigned = f.context(f.technicianId, 'tech-a', 'technician', null);
   assert.deepEqual(crud.list(unassigned, 'assets').rows, []);
   assert.equal(dataScope.canAccessDepartment(unassigned, f.departmentA1), false);
+});
+
+
+test('dashboard, reports, PM planner and workload contain only authorized records', async t => {
+  const f = fixture();
+  t.after(() => { f.db.close(); fs.rmSync(f.dir, { recursive: true, force: true }); });
+  const supervisor = f.context(f.supervisorId, 'supervisor-a', 'supervisor', f.facilityA);
+  crud.create(supervisor, 'pm_schedules', {
+    asset_id: f.assetA1, interval_months: 6, next_due: '2027-01-15', active: 1,
+  });
+  crud.create(supervisor, 'pm_schedules', {
+    asset_id: f.assetA2, interval_months: 6, next_due: '2027-01-15', active: 1,
+  });
+  const tech = f.context(f.technicianId, 'tech-a', 'technician', f.facilityA);
+
+  const dashboard = reports.dashboard(f.db, tech.user);
+  assert.equal(dashboard.kpi.active_assets, 1);
+  assert.equal(dashboard.kpi.open_wos, 1);
+  assert.equal(dashboard.kpi.down_assets, 0);
+
+  const assetReport = reports.runReport(f.db, 'asset_inventory', {}, tech.user);
+  assert.deepEqual(assetReport.rows.map(row => row.asset_tag), ['A-001']);
+
+  const pmRows = pmPlanner.list(tech, {});
+  assert.equal(pmRows.total, 1);
+  assert.equal(pmRows.rows[0].asset_id, f.assetA1);
+
+  const workload = logic.workload(tech);
+  assert.equal(workload.techs.some(row => row.id === f.technicianId), true);
+  assert.equal(workload.teams.some(row => row.name === 'Other Facility Team'), false);
+});
+
+test('rejects inconsistent facility relationships and unauthorized technician assignment', async t => {
+  const f = fixture();
+  t.after(() => { f.db.close(); fs.rmSync(f.dir, { recursive: true, force: true }); });
+  const supervisor = f.context(f.supervisorId, 'supervisor-a', 'supervisor', f.facilityA);
+
+  assert.throws(() => crud.create(supervisor, 'assets', {
+    asset_tag: 'BAD-001', description: 'Mismatched facility', facility_id: f.facilityB,
+    department_id: f.departmentA1, status: 'Active',
+  }), { status: 400 });
+
+  assert.throws(() => crud.create(supervisor, 'work_orders', {
+    type: 'Corrective', asset_id: f.assetA2, department_id: f.departmentA2,
+    assigned_to: f.technicianId, status: 'Open',
+  }), { status: 400 });
+
+  assert.throws(() => crud.create(supervisor, 'user_departments', {
+    user_id: f.technicianId, department_id: f.departmentB1, active: 1,
+  }), { status: 400 });
+
+  const teamId = f.insert('INSERT INTO teams (name, facility_id, active) VALUES (?, ?, 1)', 'Other Facility Team', f.facilityB);
+  assert.throws(() => crud.create(supervisor, 'team_members', {
+    team_id: teamId, user_id: f.technicianId,
+  }), { status: 400 });
+});
+
+test('local administrators cannot grant themselves global facility access', async t => {
+  const f = fixture();
+  t.after(() => { f.db.close(); fs.rmSync(f.dir, { recursive: true, force: true }); });
+  const localAdmin = f.context(f.localAdminId, 'admin-a', 'admin', f.facilityA, 0);
+  assert.throws(() => crud.update(localAdmin, 'users', f.localAdminId, {
+    facility_scope_all: 1,
+  }), { status: 403 });
 });
