@@ -14,6 +14,7 @@ This matrix describes entity-level permissions declared in `server/schema.js`. F
 ## Enforcement rules
 
 - The first account created through first-run setup is explicitly initialized as the global system administrator.
+- Every new non-global account must have a home facility. Existing accounts without a facility remain blocked until an administrator reviews and assigns one; a single-facility legacy upgrade has a limited backfill described in the access policy.
 - Only an existing global administrator can grant global facility access to another admin. A facility-local administrator cannot grant the flag to themselves.
 - A technician with no active department membership receives no access to department-scoped assets, work orders, PM schedules, rounds or related records.
 - The user's home facility must match every department membership. Cross-facility memberships are rejected.
