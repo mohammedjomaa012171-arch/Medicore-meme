@@ -198,7 +198,12 @@ function list(ctx, query = {}) {
   const departmentId = positiveId(query.department_id, 'department');
   const today = new Date().toISOString().slice(0, 10);
   const where = ["a.status NOT IN ('Retired','Disposed')"];
-  const params = [today, today];
+  const scopedWorkOrders = dataScope.scopeSql(ctx.user, entities.work_orders);
+  const workOrderScopeClause = alias => scopedWorkOrders
+    ? ` AND ${alias}.id IN (SELECT id FROM visible_work_orders)`
+    : '';
+  // The CTE is placed before the SELECT, so its parameters must come first.
+  const params = [...(scopedWorkOrders ? scopedWorkOrders.params : []), today, today];
   const scopedAssets = dataScope.scopeSql(ctx.user, entities.assets);
   if (scopedAssets) { where.push(`a.id IN (SELECT id FROM assets WHERE ${scopedAssets.sql})`); params.push(...scopedAssets.params); }
   if (facilityId != null) {
@@ -211,6 +216,7 @@ function list(ctx, query = {}) {
   }
 
   const rows = ctx.db.prepare(`
+    ${scopedWorkOrders ? `WITH visible_work_orders AS (SELECT id FROM work_orders WHERE ${scopedWorkOrders.sql})` : ''}
     SELECT
       a.id AS asset_id, a.asset_tag, a.description AS asset_description,
       a.serial_number, a.status AS asset_status,
@@ -268,7 +274,7 @@ function list(ctx, query = {}) {
       ) AS open_recall_count,
       (
         SELECT w.id FROM work_orders w
-        WHERE w.asset_id = a.id AND ${ACTIVE_WO}
+        WHERE w.asset_id = a.id${workOrderScopeClause('w')} AND ${ACTIVE_WO}
         ORDER BY CASE w.priority
           WHEN 'Emergency' THEN 1 WHEN 'Urgent' THEN 2
           WHEN 'High' THEN 3 WHEN 'Normal' THEN 4 ELSE 5 END,
@@ -276,7 +282,7 @@ function list(ctx, query = {}) {
       ) AS open_work_order_id,
       (
         SELECT w.wo_number FROM work_orders w
-        WHERE w.asset_id = a.id AND ${ACTIVE_WO}
+        WHERE w.asset_id = a.id${workOrderScopeClause('w')} AND ${ACTIVE_WO}
         ORDER BY CASE w.priority
           WHEN 'Emergency' THEN 1 WHEN 'Urgent' THEN 2
           WHEN 'High' THEN 3 WHEN 'Normal' THEN 4 ELSE 5 END,
@@ -284,7 +290,7 @@ function list(ctx, query = {}) {
       ) AS open_work_order_number,
       (
         SELECT w.status FROM work_orders w
-        WHERE w.asset_id = a.id AND ${ACTIVE_WO}
+        WHERE w.asset_id = a.id${workOrderScopeClause('w')} AND ${ACTIVE_WO}
         ORDER BY CASE w.priority
           WHEN 'Emergency' THEN 1 WHEN 'Urgent' THEN 2
           WHEN 'High' THEN 3 WHEN 'Normal' THEN 4 ELSE 5 END,
@@ -292,7 +298,7 @@ function list(ctx, query = {}) {
       ) AS open_work_order_status,
       (
         SELECT w.priority FROM work_orders w
-        WHERE w.asset_id = a.id AND ${ACTIVE_WO}
+        WHERE w.asset_id = a.id${workOrderScopeClause('w')} AND ${ACTIVE_WO}
         ORDER BY CASE w.priority
           WHEN 'Emergency' THEN 1 WHEN 'Urgent' THEN 2
           WHEN 'High' THEN 3 WHEN 'Normal' THEN 4 ELSE 5 END,
@@ -300,46 +306,46 @@ function list(ctx, query = {}) {
       ) AS open_work_order_priority,
       (
         SELECT COUNT(*) FROM work_orders w
-        WHERE w.asset_id = a.id
+        WHERE w.asset_id = a.id${workOrderScopeClause('w')}
       ) AS work_order_history_count,
       (
         SELECT COUNT(*) FROM work_orders w
-        WHERE w.asset_id = a.id AND w.status IN ('Completed','Closed')
+        WHERE w.asset_id = a.id${workOrderScopeClause('w')} AND w.status IN ('Completed','Closed')
       ) AS completed_work_order_count,
       (
         SELECT w.type FROM work_orders w
-        WHERE w.asset_id = a.id AND w.status IN ('Completed','Closed')
+        WHERE w.asset_id = a.id${workOrderScopeClause('w')} AND w.status IN ('Completed','Closed')
         ORDER BY COALESCE(w.completed_at, w.updated_at, w.created_at) DESC, w.id DESC
         LIMIT 1
       ) AS latest_completed_work_order_type,
       (
         SELECT w.completed_at FROM work_orders w
-        WHERE w.asset_id = a.id AND w.status IN ('Completed','Closed')
+        WHERE w.asset_id = a.id${workOrderScopeClause('w')} AND w.status IN ('Completed','Closed')
         ORDER BY COALESCE(w.completed_at, w.updated_at, w.created_at) DESC, w.id DESC
         LIMIT 1
       ) AS latest_completed_work_order_at,
       (
         SELECT COUNT(*) FROM work_orders w
-        WHERE w.asset_id = a.id AND w.type = 'Corrective'
+        WHERE w.asset_id = a.id${workOrderScopeClause('w')} AND w.type = 'Corrective'
           AND w.status IN ('Completed','Closed')
           AND julianday(COALESCE(w.completed_at, w.updated_at, w.created_at)) >= julianday('now', '-90 days')
       ) AS corrective_wo_last_90_days,
       (
         SELECT COUNT(*) FROM work_orders w
-        WHERE w.asset_id = a.id AND w.type = 'Corrective'
+        WHERE w.asset_id = a.id${workOrderScopeClause('w')} AND w.type = 'Corrective'
           AND w.status IN ('Completed','Closed')
           AND julianday(COALESCE(w.completed_at, w.updated_at, w.created_at)) < julianday('now', '-90 days')
           AND julianday(COALESCE(w.completed_at, w.updated_at, w.created_at)) >= julianday('now', '-180 days')
       ) AS corrective_wo_previous_90_days,
       (
         SELECT COUNT(*) FROM work_orders w
-        WHERE w.asset_id = a.id AND w.type = 'Corrective'
+        WHERE w.asset_id = a.id${workOrderScopeClause('w')} AND w.type = 'Corrective'
           AND w.status IN ('Completed','Closed')
           AND julianday(COALESCE(w.completed_at, w.updated_at, w.created_at)) >= julianday('now', '-180 days')
       ) AS completed_corrective_wo_180_days,
       (
         SELECT w.failure_code FROM work_orders w
-        WHERE w.asset_id = a.id AND w.type = 'Corrective'
+        WHERE w.asset_id = a.id${workOrderScopeClause('w')} AND w.type = 'Corrective'
           AND w.status IN ('Completed','Closed')
           AND NULLIF(TRIM(w.failure_code), '') IS NOT NULL
           AND julianday(COALESCE(w.completed_at, w.updated_at, w.created_at)) >= julianday('now', '-365 days')
@@ -349,11 +355,11 @@ function list(ctx, query = {}) {
       ) AS top_failure_code_365_days,
       (
         SELECT COUNT(*) FROM work_orders w
-        WHERE w.asset_id = a.id AND w.type = 'Corrective'
+        WHERE w.asset_id = a.id${workOrderScopeClause('w')} AND w.type = 'Corrective'
           AND w.status IN ('Completed','Closed')
           AND NULLIF(TRIM(w.failure_code), '') = (
             SELECT w2.failure_code FROM work_orders w2
-            WHERE w2.asset_id = a.id AND w2.type = 'Corrective'
+            WHERE w2.asset_id = a.id${workOrderScopeClause('w2')} AND w2.type = 'Corrective'
               AND w2.status IN ('Completed','Closed')
               AND NULLIF(TRIM(w2.failure_code), '') IS NOT NULL
               AND julianday(COALESCE(w2.completed_at, w2.updated_at, w2.created_at)) >= julianday('now', '-365 days')
@@ -386,10 +392,9 @@ function list(ctx, query = {}) {
     patternWhere.push(`a.id IN (SELECT id FROM assets WHERE ${scopedPatternAssets.sql})`);
     patternParams.push(...scopedPatternAssets.params);
   }
-  const scopedPatternWorkOrders = dataScope.scopeSql(ctx.user, entities.work_orders);
-  if (scopedPatternWorkOrders) {
-    patternWhere.push(`w.id IN (SELECT id FROM work_orders WHERE ${scopedPatternWorkOrders.sql})`);
-    patternParams.push(...scopedPatternWorkOrders.params);
+  if (scopedWorkOrders) {
+    patternWhere.push(`w.id IN (SELECT id FROM work_orders WHERE ${scopedWorkOrders.sql})`);
+    patternParams.push(...scopedWorkOrders.params);
   }
   if (facilityId != null) { patternWhere.push('a.facility_id = ?'); patternParams.push(facilityId); }
   if (departmentId != null) { patternWhere.push('a.department_id = ?'); patternParams.push(departmentId); }
