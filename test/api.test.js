@@ -351,8 +351,31 @@ test('Libre end-to-end', async (t) => {
     assert.ok(item.evidence.some(x => x.code === 'OPEN_RECALL'));
     assert.ok(item.evidence.some(x => x.code === 'OVERDUE_PM'));
     assert.ok(item.recommendations.some(x => x.includes('manufacturer')));
+
+    const decision = await api('POST', '/api/medicore/engineering-review/decisions', {
+      asset_id: asset.id,
+      decision: 'Deferred',
+      notes: 'Deferred pending engineering confirmation of the affected parts and maintenance plan.',
+      work_order_id: item.open_work_order_id || woId,
+    });
+    assert.equal(decision.status, 200, JSON.stringify(decision.data));
+    assert.equal(decision.data.decision, 'Deferred');
+    assert.equal(decision.data.asset_id, asset.id);
+    assert.equal(decision.data.decided_by, 'admin');
+    assert.ok(decision.data.evidence_snapshot.evidence.some(x => x.code === 'OPEN_RECALL'));
+    const history = await api('GET', '/api/medicore/engineering-review/decisions?' + new URLSearchParams({ asset_id: String(asset.id) }));
+    assert.equal(history.status, 200, JSON.stringify(history.data));
+    assert.ok(history.data.some(x => x.id === decision.data.id));
+    assert.equal((await api('POST', '/api/medicore/engineering-review/decisions', {
+      asset_id: asset.id, decision: 'Unknown', notes: 'Some rationale that should fail.',
+    })).status, 400);
+    assert.equal((await api('POST', '/api/medicore/engineering-review/decisions', {
+      asset_id: asset.id, decision: 'Escalated', notes: 'no',
+    })).status, 400);
+    assert.equal((await api('GET', '/api/medicore/engineering-review/decisions?limit=501')).status, 400);
+
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM work_orders').get().n, beforeWorkOrders,
-      'review endpoint does not create work orders');
+      'review and decision capture do not create work orders');
     assert.equal((await api('GET', '/api/e/assets/' + asset.id)).data.row.status, asset.status,
       'review endpoint does not change asset status');
     assert.equal((await api('GET', '/api/medicore/engineering-review?facility_id=not-a-number')).status, 400);

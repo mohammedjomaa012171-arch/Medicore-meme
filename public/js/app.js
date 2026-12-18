@@ -270,7 +270,30 @@ Object.assign(UI_TEXT.ar, {
   'Asset criticality is High': 'تصنيف أهمية الجهاز مرتفع',
   'High user-entered asset risk score': 'درجة مخاطر مرتفعة مدخلة في سجل الجهاز',
   'Test equipment calibration is overdue': 'معايرة جهاز الاختبار متأخرة',
-  'Cybersecurity review flag': 'مؤشر يستدعي مراجعة الأمن السيبراني'
+  'Cybersecurity review flag': 'مؤشر يستدعي مراجعة الأمن السيبراني',
+  'Engineering Decision Log': 'سجل القرارات الهندسية',
+  'Human-reviewed decisions captured against the evidence available at the time of review.': 'القرارات التي وثقها المهندسون بناءً على الأدلة المتاحة وقت المراجعة.',
+  'Record engineering decision': 'تسجيل القرار الهندسي',
+  'Record the engineering rationale and next review or follow-up.': 'سجّل المبررات الهندسية وموعد المراجعة أو المتابعة التالية.',
+  'Decision': 'القرار',
+  'Engineering rationale (required)': 'المبررات الهندسية (مطلوبة)',
+  'This records the human decision only. It does not change the asset, work order or inventory.': 'هذا يسجل القرار البشري فقط ولا يغيّر الجهاز أو أمر العمل أو المخزون.',
+  'Action Planned': 'تم التخطيط للإجراء',
+  'Deferred': 'مؤجل',
+  'Not Applicable': 'لا ينطبق',
+  'Escalated': 'تم التصعيد',
+  'More Information Required': 'تتطلب معلومات إضافية',
+  'Save decision': 'حفظ القرار',
+  'Engineering decision saved': 'تم حفظ القرار الهندسي',
+  'Enter at least five characters of engineering rationale.': 'أدخل خمسة أحرف على الأقل لتوضيح المبررات الهندسية.',
+  'Decision history': 'سجل القرارات',
+  'Date': 'التاريخ',
+  'Reviewer': 'المراجع',
+  'Work order': 'أمر العمل',
+  'Rationale': 'المبررات',
+  'Evidence snapshot': 'ملخص الأدلة',
+  'No engineering decisions have been recorded.': 'لم يتم تسجيل قرارات هندسية بعد.',
+  'Decision history records the human reviewer’s rationale and a snapshot of the rule evidence. It is not an automatic authorization to repair, release or return equipment to clinical use.': 'يسجل سجل القرارات مبررات المراجع البشري وملخص الأدلة المستخدمة. ولا يمثل تصريحاً تلقائياً بالإصلاح أو الإطلاق أو إعادة الجهاز للاستخدام السريري.'
 });
 
 UI_TEXT.ar["My open tasks"] = "مهامي المفتوحة";
@@ -620,6 +643,7 @@ async function startApp() {
     ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-alerts' }, 'Biomedical Alerts') : null,
     ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-reports' }, 'MEME Reports') : null,
     ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-engineering-review' }, 'Engineering Review') : null,
+    ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-decisions' }, 'Engineering Decision Log') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/lookup' }, 'Device Lookup') : null,
     ...order.filter(g => groups[g]).flatMap(g => [h('div', { class: 'grp' }, g), ...groups[g].flatMap(e => [h('a', { href: `#/list/${e.name}` }, e.plural),
       e.name === 'pm_schedules' && S.user.role !== 'requester' ? h('a', { href: '#/pm-planner' }, 'PM Planner') : null])]),
@@ -749,6 +773,7 @@ async function route() {
     if (parts[0] === 'medicore-alerts') return await viewBiomedicalAlerts(content);
     if (parts[0] === 'medicore-reports') return await viewMemeReports(content);
     if (parts[0] === 'medicore-engineering-review') return await viewEngineeringReview(content);
+    if (parts[0] === 'medicore-decisions') return await viewEngineeringDecisionLog(content);
     if (parts[0] === 'run') return await viewRun(content, Number(parts[1]));
     if (parts[0] === 'labels') return await viewLabels(content, params);
     if (parts[0] === 'about') return viewAbout(content);
@@ -2927,6 +2952,34 @@ async function viewEngineeringReview(el) {
         h('div', { class: 'kpi' }, h('div', { class: 'v' }, s.routine || 0), h('div', { class: 'l' }, 'Routine'))
       );
     };
+    async function openDecisionDialog(item) {
+      const decision = h('select', {},
+        ...['Action Planned', 'Deferred', 'Not Applicable', 'Escalated', 'More Information Required']
+          .map(value => h('option', { value }, value)));
+      const notes = h('textarea', { rows: 5, placeholder: 'Record the engineering rationale and next review or follow-up.' });
+      const saved = await modal('Record engineering decision',
+        h('div', {},
+          h('p', {}, (item.asset_tag || 'Asset #' + item.asset_id) + ' · ' + item.review_priority),
+          h('label', {}, 'Decision'), decision,
+          h('label', {}, 'Engineering rationale (required)'), notes,
+          h('p', { class: 'muted small' }, 'This records the human decision only. It does not change the asset, work order or inventory.')),
+        [
+          { label: 'Cancel', value: null },
+          { label: 'Save decision', cls: 'primary', value: 'saved', action: async () => {
+            if (notes.value.trim().length < 5) { toast('Enter at least five characters of engineering rationale.', true); return false; }
+            await api('POST', '/api/medicore/engineering-review/decisions', {
+              asset_id: item.asset_id,
+              decision: decision.value,
+              notes: notes.value.trim(),
+              work_order_id: ['Action Planned', 'Escalated'].includes(decision.value) ? (item.open_work_order_id || undefined) : undefined,
+            });
+            toast('Engineering decision saved');
+            return true;
+          } },
+        ], { wide: true });
+      if (saved === true) await load();
+    }
+
     async function load() {
       results.replaceChildren(h('div', { class: 'boot' }, 'Updating engineering review…'));
       try {
@@ -2976,6 +3029,8 @@ async function viewEngineeringReview(el) {
             h('div', { class: 'toolbar' },
               h('a', { class: 'btn', href: '#/assets/' + item.asset_id }, 'Open asset'),
               workLink,
+              h('button', { class: 'btn', onclick: () => openDecisionDialog(item) }, 'Record engineering decision'),
+              h('a', { class: 'btn', href: '#/medicore-decisions' }, 'Decision history'),
               item.latest_round_date ? h('span', { class: 'muted small' }, 'Latest round: ' + item.latest_round_date) : null)
           );
         });
@@ -2995,7 +3050,9 @@ async function viewEngineeringReview(el) {
       h('div', { class: 'page-head' },
         h('div', {}, h('h1', {}, 'MediCore Engineering Review'),
           h('div', { class: 'muted' }, 'Evidence-based equipment prioritization from existing CMMS records.')),
-        h('a', { class: 'btn', href: '#/medicore-overview' }, 'MEME Overview')),
+        h('div', { class: 'actions' },
+          h('a', { class: 'btn', href: '#/medicore-decisions' }, 'Decision history'),
+          h('a', { class: 'btn', href: '#/medicore-overview' }, 'MEME Overview'))),
       h('div', { class: 'card toolbar' },
         h('div', {}, h('label', {}, 'Facility'), facility),
         h('div', {}, h('label', {}, 'Department'), department),
@@ -3007,6 +3064,46 @@ async function viewEngineeringReview(el) {
   } catch (e) {
     el.replaceChildren(h('div', { class: 'card' }, h('h1', {}, 'MediCore Engineering Review'),
       h('div', { class: 'banner warn' }, e.message || 'Unable to load review filters.')));
+  }
+}
+
+
+ 
+async function viewEngineeringDecisionLog(el) {
+  el.replaceChildren(h('div', { class: 'boot' }, 'Loading engineering decision history…'));
+  try {
+    const data = await api('GET', '/api/medicore/engineering-review/decisions?limit=200');
+    const rows = data.map(item => h('tr', {},
+      h('td', {}, item.decided_at ? new Date(item.decided_at).toLocaleString() : '—'),
+      h('td', {}, h('a', { href: '#/assets/' + item.asset_id }, item.asset_tag || ('Asset #' + item.asset_id))),
+      h('td', {}, item.facility || '—'),
+      h('td', {}, item.department || '—'),
+      h('td', {}, item.decision),
+      h('td', {}, item.review_priority + ' · ' + item.priority_points),
+      h('td', {}, item.decided_by || '—'),
+      h('td', {}, item.wo_number ? h('a', { href: '#/work_orders/' + item.work_order_id }, item.wo_number) : '—'),
+      h('td', {}, item.notes || '—'),
+      h('td', {}, h('details', {},
+        h('summary', {}, 'Evidence snapshot'),
+        h('ul', {}, ...(item.evidence_snapshot?.evidence || []).map(ev =>
+          h('li', {}, ev.label + ' · +' + ev.points + (ev.detail ? ' — ' + ev.detail : ''))))))
+    ));
+    el.replaceChildren(
+      h('div', { class: 'page-head' },
+        h('div', {}, h('h1', {}, 'Engineering Decision Log'),
+          h('div', { class: 'muted' }, 'Human-reviewed decisions captured against the evidence available at the time of review.')),
+        h('div', { class: 'actions' },
+          h('button', { class: 'btn', onclick: () => viewEngineeringDecisionLog(el) }, 'Refresh'),
+          h('a', { class: 'btn primary', href: '#/medicore-engineering-review' }, 'Engineering Review'))),
+      h('div', { class: 'card' },
+        h('div', { class: 'table-wrap' }, h('table', {},
+          h('thead', {}, h('tr', {}, ['Date', 'Asset', 'Facility', 'Department', 'Decision', 'Priority at decision', 'Reviewer', 'Work order', 'Rationale', 'Evidence'].map(x => h('th', {}, x)))),
+          h('tbody', {}, rows.length ? rows : [h('tr', {}, h('td', { colspan: '10', class: 'muted' }, 'No engineering decisions have been recorded.'))])))),
+      h('p', { class: 'muted small' }, 'Decision history records the human reviewer’s rationale and a snapshot of the rule evidence. It is not an automatic authorization to repair, release or return equipment to clinical use.')
+    );
+  } catch (e) {
+    el.replaceChildren(h('div', { class: 'card' }, h('h1', {}, 'Engineering Decision Log'),
+      h('div', { class: 'banner warn' }, e.message || 'Unable to load decision history.')));
   }
 }
 

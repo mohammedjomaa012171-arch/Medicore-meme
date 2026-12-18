@@ -47,6 +47,22 @@ CREATE TABLE IF NOT EXISTS biomedical_round_items (
   findings TEXT, action_required INTEGER NOT NULL DEFAULT 0, reviewed_by TEXT, reviewed_at TEXT,
   UNIQUE(round_id, asset_id));
 CREATE INDEX IF NOT EXISTS ix_biomed_round_items_round ON biomedical_round_items(round_id, status);
+CREATE TABLE IF NOT EXISTS medicore_review_decisions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  asset_id INTEGER NOT NULL REFERENCES assets(id),
+  round_item_id INTEGER REFERENCES biomedical_round_items(id),
+  work_order_id INTEGER REFERENCES work_orders(id),
+  decision TEXT NOT NULL CHECK (decision IN ('Action Planned', 'Deferred', 'Not Applicable', 'Escalated', 'More Information Required')),
+  notes TEXT NOT NULL,
+  rule_version TEXT NOT NULL,
+  priority_points INTEGER NOT NULL DEFAULT 0,
+  review_priority TEXT NOT NULL,
+  evidence_json TEXT NOT NULL,
+  decided_by TEXT NOT NULL,
+  decided_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_medicore_review_asset ON medicore_review_decisions(asset_id, decided_at DESC);
+CREATE INDEX IF NOT EXISTS ix_medicore_review_decision ON medicore_review_decisions(decision, decided_at DESC);
 CREATE TABLE IF NOT EXISTS test_results (
   id INTEGER PRIMARY KEY AUTOINCREMENT, run_id INTEGER NOT NULL, step_id INTEGER, seq INTEGER,
   step_type TEXT, prompt TEXT, unit TEXT, nominal REAL, lower_limit REAL, upper_limit REAL,
