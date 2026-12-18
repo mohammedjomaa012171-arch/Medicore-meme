@@ -31,7 +31,7 @@ Existing users are not automatically assigned to every department. This is inten
 
 ## Boundaries still requiring implementation and acceptance testing
 
-This change is not a production security certification. Device models, procedure libraries, vendors, recalls and the parts catalogue are shared reference data. The parts stock ledger is still instance-wide: the current data model has no store/warehouse-to-facility allocation, so stock-on-hand and stock transactions are not isolated by facility. Plan a separate store/location model before operating independent pharmacies or biomedical stores in one shared instance.
+This change is not a production security certification. Device models, procedure libraries, vendors, recalls and the parts catalogue are shared reference data. Purchase orders have facility ownership and existing orders are backfilled from linked work orders or the creator's home facility. The parts stock ledger is still instance-wide: the current data model has no store/warehouse-to-facility allocation, so stock-on-hand and stock transactions are not isolated by facility. Plan a separate store/location model before operating independent pharmacies or biomedical stores in one shared instance.
 
 Public QR asset lookup and token-based service-request status/feedback remain intentionally public and require their own exposure review. Dashboard and report SQL, attachments, CSV import/export, inventory, PM planning, procurement, and AI-context behavior must still pass endpoint-level acceptance tests against representative multi-facility data. Some less-used routes have not yet been exhaustively exercised in a live Windows server.
 
