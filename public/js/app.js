@@ -293,7 +293,19 @@ Object.assign(UI_TEXT.ar, {
   'Rationale': 'المبررات',
   'Evidence snapshot': 'ملخص الأدلة',
   'No engineering decisions have been recorded.': 'لم يتم تسجيل قرارات هندسية بعد.',
-  'Decision history records the human reviewer’s rationale and a snapshot of the rule evidence. It is not an automatic authorization to repair, release or return equipment to clinical use.': 'يسجل سجل القرارات مبررات المراجع البشري وملخص الأدلة المستخدمة. ولا يمثل تصريحاً تلقائياً بالإصلاح أو الإطلاق أو إعادة الجهاز للاستخدام السريري.'
+  'Decision history records the human reviewer’s rationale and a snapshot of the rule evidence. It is not an automatic authorization to repair, release or return equipment to clinical use.': 'يسجل سجل القرارات مبررات المراجع البشري وملخص الأدلة المستخدمة. ولا يمثل تصريحاً تلقائياً بالإصلاح أو الإطلاق أو إعادة الجهاز للاستخدام السريري.',
+  'MediCore AI Assistant': 'مساعد MediCore للذكاء الاصطناعي',
+  'Loading MediCore AI assistant…': 'جارٍ تحميل مساعد MediCore للذكاء الاصطناعي…',
+  'Select equipment': 'اختر الجهاز',
+  'Engineering question': 'السؤال الهندسي',
+  'Ask MediCore AI': 'اسأل MediCore AI',
+  'Consulting AI…': 'جارٍ استشارة الذكاء الاصطناعي…',
+  'AI provider is configured. Each request sends only the selected equipment and maintenance evidence plus your question.': 'تم إعداد مزود الذكاء الاصطناعي. يرسل كل طلب بيانات الجهاز والصيانة المختارة وسؤالك فقط.',
+  'AI assistance is not configured. An administrator must set MEDICORE_AI_API_KEY on the Windows server. No external AI request will be made until configured.': 'لم يتم إعداد مساعد الذكاء الاصطناعي. يجب على المسؤول ضبط MEDICORE_AI_API_KEY على خادم Windows. لن يتم إرسال أي طلب خارجي قبل الإعداد.',
+  'Do not enter patient names, medical record numbers, clinical notes or other patient-identifiable information. AI advice is not a safety certification or authorization to return equipment to clinical use.': 'لا تدخل أسماء المرضى أو أرقام ملفاتهم أو الملاحظات السريرية أو أي بيانات تكشف هويتهم. توصيات الذكاء الاصطناعي ليست شهادة سلامة ولا تصريحاً بإعادة الجهاز للاستخدام السريري.',
+  'Evidence codes: ': 'رموز الأدلة: ',
+  'Confirm external AI data sharing before sending.': 'يجب الموافقة على مشاركة البيانات مع مزود الذكاء الاصطناعي الخارجي قبل الإرسال.',
+  'I approve sending this equipment and maintenance context and my question to the configured external AI provider. I confirm that my question contains no patient-identifiable information.': 'أوافق على إرسال بيانات الجهاز والصيانة وسؤالي إلى مزود الذكاء الاصطناعي الخارجي المُعدّ. وأؤكد أن سؤالي لا يحتوي على معلومات تكشف هوية أي مريض.'
 });
 
 UI_TEXT.ar["My open tasks"] = "مهامي المفتوحة";
@@ -644,6 +656,7 @@ async function startApp() {
     ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-reports' }, 'MEME Reports') : null,
     ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-engineering-review' }, 'Engineering Review') : null,
     ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-decisions' }, 'Engineering Decision Log') : null,
+    ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-ai' }, 'MediCore AI Assistant') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/lookup' }, 'Device Lookup') : null,
     ...order.filter(g => groups[g]).flatMap(g => [h('div', { class: 'grp' }, g), ...groups[g].flatMap(e => [h('a', { href: `#/list/${e.name}` }, e.plural),
       e.name === 'pm_schedules' && S.user.role !== 'requester' ? h('a', { href: '#/pm-planner' }, 'PM Planner') : null])]),
@@ -774,6 +787,7 @@ async function route() {
     if (parts[0] === 'medicore-reports') return await viewMemeReports(content);
     if (parts[0] === 'medicore-engineering-review') return await viewEngineeringReview(content);
     if (parts[0] === 'medicore-decisions') return await viewEngineeringDecisionLog(content);
+    if (parts[0] === 'medicore-ai') return await viewMediCoreAiAssistant(content);
     if (parts[0] === 'run') return await viewRun(content, Number(parts[1]));
     if (parts[0] === 'labels') return await viewLabels(content, params);
     if (parts[0] === 'about') return viewAbout(content);
@@ -3104,6 +3118,72 @@ async function viewEngineeringDecisionLog(el) {
   } catch (e) {
     el.replaceChildren(h('div', { class: 'card' }, h('h1', {}, 'Engineering Decision Log'),
       h('div', { class: 'banner warn' }, e.message || 'Unable to load decision history.')));
+  }
+}
+
+
+ 
+async function viewMediCoreAiAssistant(el) {
+  el.replaceChildren(h('div', { class: 'boot' }, 'Loading MediCore AI assistant…'));
+  try {
+    const [status, review] = await Promise.all([
+      api('GET', '/api/medicore/ai/status'),
+      api('GET', '/api/medicore/engineering-review'),
+    ]);
+    const items = review.items || [];
+    const asset = h('select', { class: 'input' },
+      h('option', { value: '' }, 'Select equipment'),
+      ...items.map(item => h('option', { value: item.asset_id },
+        [item.asset_tag, item.manufacturer, item.model, item.asset_description].filter(Boolean).join(' · '))));
+    const question = h('textarea', { rows: 4, maxlength: 1500, placeholder: 'Example: Based on these findings, what inspection checks should a biomedical engineer perform first?' });
+    const output = h('div', { class: 'stack' });
+    const consent = h('input', { type: 'checkbox', class: 'check' });
+    const askButton = h('button', { class: 'btn primary', disabled: !status.enabled || !items.length || !consent.checked, onclick: async () => {
+      if (!consent.checked) { toast('Confirm external AI data sharing before sending.', true); return; }
+      if (!asset.value) { toast('Select equipment first.', true); return; }
+      if (question.value.trim().length < 8) { toast('Enter a specific engineering question.', true); return; }
+      askButton.disabled = true;
+      askButton.textContent = 'Consulting AI…';
+      output.replaceChildren(h('div', { class: 'muted' }, 'Preparing an advisory response from the selected equipment evidence…'));
+      try {
+        const result = await api('POST', '/api/medicore/ai/ask', { asset_id: Number(asset.value), question: question.value.trim(), external_ai_consent: true });
+        output.replaceChildren(
+          h('div', { class: 'card' },
+            h('div', { class: 'toolbar' }, pill('AI advisory'), h('span', { class: 'muted small' }, result.model || 'Configured model')),
+            h('div', { class: 'pre' }, result.answer),
+            h('div', { class: 'muted small' }, 'Evidence codes: ' + (result.evidence_codes || []).join(', '))),
+          h('div', { class: 'banner warn' }, result.disclaimer || 'AI-generated guidance requires qualified engineering verification.'));
+      } catch (e) {
+        output.replaceChildren(h('div', { class: 'banner bad' }, e.message || 'AI request failed.'));
+      } finally {
+        consent.checked = false;
+        askButton.disabled = true;
+        askButton.textContent = 'Ask MediCore AI';
+      }
+    } }, 'Ask MediCore AI');
+    consent.addEventListener('change', () => { askButton.disabled = !status.enabled || !items.length || !consent.checked; });
+    const configuration = status.enabled
+      ? h('div', { class: 'banner ok' }, 'AI provider is configured. Each request sends only the selected equipment and maintenance evidence plus your question.')
+      : h('div', { class: 'banner warn' }, 'AI assistance is not configured. An administrator must set MEDICORE_AI_API_KEY on the Windows server. No external AI request will be made until configured.');
+    el.replaceChildren(
+      h('div', { class: 'page-head' },
+        h('div', {}, h('h1', {}, 'MediCore AI Assistant'),
+          h('div', { class: 'muted' }, 'Engineering decision support based on the selected equipment record.')),
+        h('a', { class: 'btn', href: '#/medicore-engineering-review' }, 'Engineering Review')),
+      configuration,
+      h('div', { class: 'card stack' },
+        h('div', { class: 'banner warn' }, 'Do not enter patient names, medical record numbers, clinical notes or other patient-identifiable information. AI advice is not a safety certification or authorization to return equipment to clinical use.'),
+        h('label', {}, 'Equipment'),
+        asset,
+        h('label', {}, 'Engineering question'),
+        question,
+        h('label', { class: 'check-row' }, consent, 'I approve sending this equipment and maintenance context and my question to the configured external AI provider. I confirm that my question contains no patient-identifiable information.'),
+        askButton,
+        output)
+    );
+  } catch (e) {
+    el.replaceChildren(h('div', { class: 'card' }, h('h1', {}, 'MediCore AI Assistant'),
+      h('div', { class: 'banner bad' }, e.message || 'Unable to load the AI assistant.')));
   }
 }
 

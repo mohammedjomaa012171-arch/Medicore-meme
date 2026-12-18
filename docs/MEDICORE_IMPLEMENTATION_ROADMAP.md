@@ -12,15 +12,18 @@ This roadmap tracks delivery of MediCore on the existing Libre CMMS foundation. 
 
 ## Current implementation status — December 18, 2026
 
-The following work is available in open, draft pull requests and has not yet been merged into `main`:
+The following incremental work is available in open pull requests and has not yet been merged into `main`:
 
+- **Windows-only deployment cleanup (PR #9):** removes Linux and Docker deployment paths and documents Windows installation.
 - **Daily Biomedical Rounds (PR #10):** department-based condition checks using the existing asset register, with progress, history and audit logging.
 - **MEME Overview (PR #11):** consolidated CMMS and biomedical-round indicators.
 - **Biomedical Alerts (PR #12):** derived alerts and advisory engineering guidance from round findings.
 - **MEME Reports (PR #13):** date-range, department and daily inspection summaries.
-- **Engineering Review (PR #14):** explainable prioritization from existing asset, PM, recall, calibration, cybersecurity and inspection evidence, plus in-app supervisor notifications for actionable findings.
+- **Engineering Review (PR #14):** explainable prioritization from existing asset, PM, recall, calibration, cybersecurity and inspection evidence, plus deduplicated in-app supervisor notifications.
+- **Engineering Decision Log (PR #15):** human decisions, required rationale, reviewer attribution and evidence snapshots.
+- **Optional MediCore AI Assistant (PR #16):** server-side, opt-in generative assistance using structured equipment evidence, with data minimization, role checks, rate limits and advisory-only safeguards.
 
-Windows CI passed for PR #10, PR #12 and PR #13, and for earlier revisions of PR #14. The latest PR #14 revision is awaiting its current Windows CI result. PR #9 contains the Windows-only deployment cleanup and remains open. No pull request in this sequence is merged into `main`.
+Windows CI passed for the engineering review and decision-history revisions (PR #14 and PR #15). The AI Assistant (PR #16) passed Windows CI run #102 with 69 tests and 0 failures, including per-request consent and metadata-only audit coverage. The feature pull requests are chained incrementally and remain open; none of PR #9–#16 is merged into `main`. Review and merge the chain in dependency order only after the corresponding checks and code review pass.
 
 ## Delivery rules
 
