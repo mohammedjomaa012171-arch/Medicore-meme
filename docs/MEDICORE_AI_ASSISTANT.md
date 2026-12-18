@@ -39,6 +39,7 @@ Review the organization's privacy, security and procurement requirements before 
 - Each request is limited to 1,500 question characters, 10 requests per user per 15 minutes, a 30-second provider timeout and a 1 MiB provider response.
 - Only administrator, supervisor and technician roles can access the assistant.
 - Provider credentials remain server-side and are never returned by the status endpoint.
+- AI usage writes a metadata-only event to the existing audit log (asset reference, model and evidence codes). The submitted question and generated answer are not written to the audit log.
 
 ## API
 
