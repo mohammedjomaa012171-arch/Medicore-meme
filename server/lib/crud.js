@@ -270,7 +270,7 @@ function validate(ctx, e, merged) {
     if (left && right && Number(left) !== Number(right)) throw new HttpError(400, `${label} must belong to the same facility.`);
   };
   const assertTechnicianMembership = (userId, departmentId) => {
-    if (userId == null || departmentId == null) return;
+    if (ctx.internal || userId == null || departmentId == null) return;
     const assigned = staffUser(userId);
     const dept = department(departmentId);
     if (!assigned || !dept) throw new HttpError(400, 'Assigned user or department does not exist.');
