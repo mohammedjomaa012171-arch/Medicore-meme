@@ -23,7 +23,7 @@ The following incremental work is available in open pull requests and has not ye
 - **Engineering Decision Log (PR #15):** human decisions, required rationale, reviewer attribution and evidence snapshots.
 - **Optional MediCore AI Assistant (PR #16):** server-side, opt-in generative assistance using structured equipment evidence, with data minimization, role checks, rate limits and advisory-only safeguards.
 
-Windows CI passed for the engineering review and decision-history revisions (PR #14 and PR #15). The AI Assistant (PR #16) passed Windows CI run #98 with 68 tests and 0 failures. The feature pull requests are chained incrementally and remain open; none of PR #9–#16 is merged into `main`. Review and merge the chain in dependency order only after the corresponding checks and code review pass.
+Windows CI passed for the engineering review and decision-history revisions (PR #14 and PR #15). The AI Assistant (PR #16) passed Windows CI run #102 with 69 tests and 0 failures, including per-request consent and metadata-only audit coverage. The feature pull requests are chained incrementally and remain open; none of PR #9–#16 is merged into `main`. Review and merge the chain in dependency order only after the corresponding checks and code review pass.
 
 ## Delivery rules
 
