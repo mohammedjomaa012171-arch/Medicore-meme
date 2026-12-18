@@ -3380,18 +3380,23 @@ async function viewBiomedicalAlerts(el) {
 
 // MediCore MEME Overview: combines native Libre KPIs with biomedical round history.
 async function viewMemeOverview(el) {
-  el.replaceChildren(h('div', { class: 'boot' }, 'Loading MediCore MEME overview…'));
+  el.replaceChildren(h('div', { class: 'boot' }, 'Loading MediCore engineering dashboard…'));
   try {
-    const [dashboard, rounds, alerts] = await Promise.all([
+    const [dashboard, rounds, alerts, engineering] = await Promise.all([
       api('GET', '/api/dashboard'),
       api('GET', '/api/medicore/rounds'),
       api('GET', '/api/medicore/alerts'),
+      api('GET', '/api/medicore/engineering-review'),
     ]);
     const k = dashboard.kpi || {};
     const recent = (Array.isArray(rounds) ? rounds : []).slice(0, 6);
     const details = await Promise.all(recent.map(r => api('GET', '/api/medicore/rounds/' + r.id).catch(() => null)));
     const inspected = details.flatMap(d => d?.items || []);
     const count = status => inspected.filter(i => i.status === status).length;
+    const reviewSummary = engineering.summary || {};
+    const highAttention = (reviewSummary.immediate_review || 0) + (reviewSummary.high_review || 0);
+    const failurePatterns = Array.isArray(engineering.failure_patterns) ? engineering.failure_patterns.slice(0, 6) : [];
+    const pmPct = k.pm_completion_pct;
     const tile = (value, label, href, cls = '') =>
       h('a', { class: 'kpi ' + cls, href }, h('div', { class: 'v' }, value ?? '–'), h('div', { class: 'l' }, label));
     const rows = recent.length ? recent.map(r => h('tr', {},
@@ -3400,42 +3405,80 @@ async function viewMemeOverview(el) {
       h('td', {}, r.round_date || '—'), h('td', {}, pill(r.status)),
       h('td', {}, (r.reviewed_items ?? 0) + ' / ' + (r.total_items ?? 0)))) :
       [h('tr', {}, h('td', { colspan: '6', class: 'muted' }, 'No biomedical rounds recorded yet.'))];
+    const failureRows = failurePatterns.length ? failurePatterns.map(group =>
+      h('tr', {},
+        h('td', {}, group.category || 'Unclassified'),
+        h('td', {}, [group.manufacturer, group.model].filter(Boolean).join(' · ') || 'Unspecified model'),
+        h('td', {}, (group.failure_codes || []).slice(0, 2).map(x =>
+          h('div', {}, h('strong', {}, x.failure_code), ' · ', x.completed_corrective_work_orders, ' WOs / ', x.affected_assets, ' assets')))))
+      : [h('tr', {}, h('td', { colspan: '3', class: 'muted' }, 'No coded corrective failure history in the last 365 days.'))];
+    const priorityRows = (engineering.items || []).filter(x => x.review_priority === 'Immediate Review' || x.review_priority === 'High Review').slice(0, 6);
+    const priorityTable = priorityRows.length ? priorityRows.map(x => h('tr', {},
+      h('td', {}, h('a', { href: '#/list/assets/' + x.asset_id }, x.asset_tag || ('Asset #' + x.asset_id))),
+      h('td', {}, x.asset_description || '—'),
+      h('td', {}, pill(x.review_priority)),
+      h('td', {}, (x.evidence || []).slice(0, 2).map(e => h('div', { class: 'small' }, e.label)))))
+      : [h('tr', {}, h('td', { colspan: '4', class: 'muted' }, 'No assets currently meet the immediate or high review rules.'))];
     el.replaceChildren(
       h('div', { class: 'page-head' },
-        h('div', {}, h('h1', {}, 'MediCore MEME Overview'),
-          h('div', { class: 'muted' }, 'Biomedical equipment management · ' + new Date().toLocaleDateString())),
+        h('div', {}, h('h1', {}, 'MediCore Biomedical Engineering Dashboard'),
+          h('div', { class: 'muted' }, 'Equipment status, maintenance delivery, rounds and explainable review indicators · ' + new Date().toLocaleDateString())),
         h('div', { class: 'actions' },
           h('a', { class: 'btn primary', href: '#/medicore-rounds' }, 'Start / View Rounds'),
-          h('a', { class: 'btn', href: '#/medicore-reports' }, 'MEME Reports'),
+          h('a', { class: 'btn', href: '#/list/work_orders/new' }, 'Create Work Order'),
           h('a', { class: 'btn', href: '#/medicore-engineering-review' }, 'Engineering Review'),
-          h('a', { class: 'btn', href: '#/dashboard' }, 'Full CMMS Dashboard'))),
+          h('a', { class: 'btn', href: '#/medicore-reports' }, 'MEME Reports'))),
       h('div', { class: 'kpis' },
         tile(Number(k.active_assets || 0).toLocaleString(), 'Active medical assets', '#/list/assets?view=active'),
         tile(k.open_wos ?? 0, 'Open maintenance work orders', '#/list/work_orders?view=open'),
         tile(k.overdue_wos ?? 0, 'Overdue work orders', '#/list/work_orders?view=overdue', k.overdue_wos ? 'bad' : 'ok'),
-        tile(k.down_assets ?? 0, 'Equipment out of service', '#/list/assets?view=down', k.down_assets ? 'warn' : 'ok'),
+        tile(k.overdue_pms ?? 0, 'Overdue PM schedules', '#/list/pm_schedules?view=overdue', k.overdue_pms ? 'bad' : 'ok'),
+        tile(k.down_assets ?? 0, 'Equipment out of service / awaiting parts', '#/list/assets?view=down', k.down_assets ? 'bad' : 'ok'),
+        tile(pmPct == null ? '–' : Math.round(pmPct) + '%', 'PM completion · due this month', '#/reports/pm_compliance', pmPct == null ? '' : pmPct >= 95 ? 'ok' : pmPct >= 85 ? 'warn' : 'bad'),
+        tile(highAttention, 'Assets needing high-priority review', '#/medicore-engineering-review', highAttention ? 'warn' : 'ok'),
+        tile(alerts.length, 'Active biomedical alerts', '#/medicore-alerts', alerts.length ? 'warn' : 'ok'),
         tile(rounds.length, 'Biomedical rounds recorded', '#/medicore-rounds'),
-        tile(alerts.length, 'Active biomedical alerts', '#/medicore-alerts', alerts.some(x => x.alert_type === 'Out of Service') ? 'bad' : alerts.length ? 'warn' : 'ok'),
-        tile(count('Needs Attention'), 'Needs attention · recent rounds', '#/medicore-rounds', count('Needs Attention') ? 'warn' : 'ok'),
-        tile(count('Out of Service'), 'Out of service · recent rounds', '#/medicore-rounds', count('Out of Service') ? 'bad' : 'ok'),
-        tile(count('Pending'), 'Pending checks · recent rounds', '#/medicore-rounds', count('Pending') ? 'warn' : 'ok')),
+        tile(k.unassigned_wos ?? 0, 'Unassigned maintenance work', '#/list/work_orders?view=unassigned', k.unassigned_wos ? 'warn' : 'ok')),
+      h('div', { class: 'grid g2' },
+        h('div', { class: 'card' },
+          h('div', { class: 'page-head' }, h('h2', {}, 'Assets requiring engineering review'),
+            h('a', { class: 'btn', href: '#/medicore-engineering-review' }, 'Open full review')),
+          h('p', { class: 'small muted' }, 'Rule-based review queue using recorded asset condition, PM, recall and inspection evidence. Human review remains mandatory.'),
+          h('div', { class: 'table-wrap' }, h('table', {},
+            h('thead', {}, h('tr', {}, ['Asset', 'Description', 'Review priority', 'Evidence'].map(x => h('th', {}, x)))),
+            h('tbody', {}, priorityTable)))),
+        h('div', { class: 'card' },
+          h('div', { class: 'page-head' }, h('h2', {}, 'Maintenance delivery'),
+            h('a', { class: 'btn', href: '#/pm-planner' }, 'PM Planner')),
+          h('div', { class: 'kpis' },
+            tile(k.overdue_pms ?? 0, 'Overdue PM schedules', '#/list/pm_schedules?view=overdue', k.overdue_pms ? 'bad' : 'ok'),
+            tile(k.awaiting_signoff ?? 0, 'Awaiting supervisor sign-off', '#/list/work_orders?view=awaiting_signoff'),
+            tile(k.mttr_hours == null ? '–' : k.mttr_hours + ' h', 'Mean time to repair · 90 days', '#/reports/reliability')))),
+      h('div', { class: 'card' },
+        h('div', { class: 'page-head' }, h('h2', {}, 'Failure patterns by device model'),
+          h('span', { class: 'pill' }, 'Historical · 365 days')),
+        h('p', { class: 'small muted' }, 'Counts of completed corrective work orders with structured failure codes. These are not normalized failure rates or predictions.'),
+        h('div', { class: 'table-wrap' }, h('table', {},
+          h('thead', {}, h('tr', {}, ['Device category', 'Manufacturer / model', 'Most recorded failure codes'].map(x => h('th', {}, x)))),
+          h('tbody', {}, failureRows)))),
       h('div', { class: 'card' },
         h('div', { class: 'page-head' }, h('h2', {}, 'Recent Biomedical Rounds'),
           h('a', { class: 'btn', href: '#/medicore-rounds' }, 'Round history')),
+        h('div', { class: 'small muted' }, 'Recent inspection outcomes: ' + count('Needs Attention') + ' needs attention · ' + count('Out of Service') + ' out of service · ' + count('Pending') + ' pending checks.'),
         h('div', { class: 'table-wrap' }, h('table', {},
           h('thead', {}, h('tr', {}, ['Round', 'Facility', 'Department', 'Date', 'Status', 'Inspected'].map(x => h('th', {}, x)))),
           h('tbody', {}, rows)))),
       h('div', { class: 'grid g2' },
         h('div', { class: 'card' }, h('h2', {}, 'Maintenance control'),
-          h('p', {}, 'Use existing Libre CMMS work orders, preventive maintenance schedules, recalls and asset records as the operational source of truth.'),
-          h('a', { class: 'btn', href: '#/list/work_orders?view=open' }, 'Open work orders')),
+          h('p', {}, 'Libre CMMS remains the source of truth for assets, work orders, preventive maintenance, parts and service history.'),
+          h('a', { class: 'btn', href: '#/list/work_orders?view=open' }, 'Open maintenance queue')),
         h('div', { class: 'card' }, h('h2', {}, 'Biomedical inspection'),
-          h('p', {}, 'Rounds record observed equipment condition. Findings do not automatically alter asset service status or close maintenance work.'),
+          h('p', {}, 'Rounds capture observed condition. Inspection findings do not automatically change asset status or close maintenance work.'),
           h('a', { class: 'btn primary', href: '#/medicore-rounds' }, 'Open Daily Biomedical Rounds')))
     );
   } catch (e) {
-    el.replaceChildren(h('div', { class: 'card' }, h('h1', {}, 'MediCore MEME Overview'),
-      h('p', { class: 'muted' }, 'The overview could not load all CMMS data.'),
+    el.replaceChildren(h('div', { class: 'card' }, h('h1', {}, 'MediCore Biomedical Engineering Dashboard'),
+      h('p', { class: 'muted' }, 'The dashboard could not load all CMMS data.'),
       h('p', { class: 'banner warn' }, e.message || 'Unexpected error'),
       h('button', { class: 'btn primary', onclick: () => viewMemeOverview(el) }, 'Retry')));
   }
