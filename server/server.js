@@ -415,6 +415,9 @@ route('POST', '/api/device-lookup/recall', async (ctx) => deviceLookup.importRec
 // MediCore CMMS AI - Daily Biomedical Rounds (distinct from physical inventory).
 route('GET', '/api/medicore/alerts', (ctx) => medicoreAlerts.list(ctx));
 route('GET', '/api/medicore/reports/rounds', (ctx) => medicoreReports.list(ctx, ctx.query));
+route('GET', '/api/medicore/engineering-review/decisions', (ctx) => medicoreEngineeringReview.listDecisions(ctx, ctx.query));
+route('POST', '/api/medicore/engineering-review/decisions', async (ctx) =>
+  medicoreEngineeringReview.recordDecision(ctx, await jsonBody(ctx.req)));
 route('GET', '/api/medicore/engineering-review', (ctx) => medicoreEngineeringReview.list(ctx, ctx.query));
 route('GET', '/api/medicore/rounds', (ctx) => biomedicalRounds.list(ctx));
 route('POST', '/api/medicore/rounds', async (ctx) => biomedicalRounds.start(ctx, await jsonBody(ctx.req)));
