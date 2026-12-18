@@ -276,6 +276,9 @@ function validate(ctx, e, merged) {
     if (!assigned || !dept) throw new HttpError(400, 'Assigned user or department does not exist.');
     sameFacility(assigned.facility_id, dept.facility_id, 'Assigned technician and department');
     if (assigned.role === 'technician') {
+      if (!assigned.facility_id || Number(assigned.facility_id) !== Number(dept.facility_id)) {
+        throw new HttpError(400, 'The assigned technician must have a home facility matching the department.');
+      }
       const membership = ctx.db.prepare('SELECT 1 FROM user_departments WHERE user_id = ? AND department_id = ? AND active = 1').get(assigned.id, dept.id);
       if (!membership) throw new HttpError(400, 'The assigned technician is not authorized for this department.');
     }
