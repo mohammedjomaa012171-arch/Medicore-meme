@@ -339,6 +339,19 @@ function validate(ctx, e, merged) {
     sameFacility(assignedTeam.facility_id, assigned.facility_id, 'Team member and team');
   }
 
+  if (e.name === 'purchase_orders') {
+    const linkedWorkOrder = merged.work_order_id == null ? null : getRaw(ctx.db, 'work_orders', Number(merged.work_order_id));
+    const linkedAsset = linkedWorkOrder?.asset_id == null ? null : asset(linkedWorkOrder.asset_id);
+    const linkedDepartment = linkedWorkOrder?.department_id == null ? null : department(linkedWorkOrder.department_id);
+    const derivedFacility = linkedAsset?.facility_id ?? linkedDepartment?.facility_id ?? null;
+    if (merged.facility_id == null && derivedFacility != null) merged.facility_id = derivedFacility;
+    if (merged.facility_id == null && ctx.user && !ctx.internal) merged.facility_id = ctx.user.facility_id || null;
+    if (linkedWorkOrder && merged.facility_id != null) {
+      const woFacility = linkedAsset?.facility_id ?? linkedDepartment?.facility_id ?? null;
+      sameFacility(merged.facility_id, woFacility, 'Purchase order and work order');
+    }
+  }
+
   if (e.name === 'users' && merged.facility_id != null) {
     const otherFacilityMembership = ctx.db.prepare(`SELECT 1 FROM user_departments ud
       JOIN departments d ON d.id = ud.department_id WHERE ud.user_id = ? AND d.facility_id <> ? LIMIT 1`)
