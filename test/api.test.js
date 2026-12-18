@@ -64,6 +64,8 @@ test('Libre end-to-end', async (t) => {
     assert.equal(governance.data.owner_claim_required, true);
     assert.equal(governance.data.founder, false);
     assert.equal(governance.data.mode, 'assistant');
+    const preClaimOverview = await api('GET', '/api/medicore/founder/overview');
+    assert.equal(preClaimOverview.status, 403, 'unclaimed administrator must not access Founder Command Center');
 
     const wrongClaim = await api('POST', '/api/medicore/governance/owner/claim', {
       claim_token: 'wrong', password: 'Password123',
@@ -77,6 +79,14 @@ test('Libre end-to-end', async (t) => {
     const claimedStatus = await api('GET', '/api/medicore/governance/status');
     assert.equal(claimedStatus.data.owner_claim_required, false);
     assert.equal(claimedStatus.data.founder, true);
+    const founderOverview = await api('GET', '/api/medicore/founder/overview');
+    assert.equal(founderOverview.status, 200, JSON.stringify(founderOverview.data));
+    assert.ok(founderOverview.data.totals.facilities >= 1);
+    assert.ok(founderOverview.data.totals.assets >= 1);
+    assert.equal(founderOverview.data.sharing.enabled, false);
+    const serializedFounderData = JSON.stringify(founderOverview.data);
+    assert.doesNotMatch(serializedFounderData, /patient_name|medical_record_number|serial_number|staff_email|username/i);
+    assert.ok(Array.isArray(founderOverview.data.facilities));
     const founderUserId = db.prepare('SELECT user_id FROM medicore_owner_identity WHERE id = 1').get().user_id;
     const adminPasswordReset = await api('POST', `/api/users/${founderUserId}/password`, { password: 'UnexpectedReset123' });
     assert.equal(adminPasswordReset.status, 403, 'ordinary admin password-reset route must not override Founder credentials');
