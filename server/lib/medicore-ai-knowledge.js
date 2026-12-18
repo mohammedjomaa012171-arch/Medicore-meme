@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('node:crypto');
 const crud = require('./crud');
 const dataScope = require('./data-scope');
 const domainRegistry = require('./medicore-ai-domains');
@@ -16,6 +17,15 @@ const LICENCE_STATES = new Set([
 const LANGUAGES = new Set(['ar', 'en', 'bilingual', 'other']);
 const APPROVABLE_LICENCES = new Set([
   'public_domain', 'open_license', 'permission_granted', 'internal_authorized',
+]);
+const MAX_CHUNKS = 100;
+const MAX_CHUNK_CHARS = 20000;
+const MAX_TOTAL_CHARS = 500000;
+const SEARCH_STOP_WORDS = new Set([
+  'the', 'and', 'for', 'with', 'from', 'this', 'that', 'what', 'how', 'when', 'where',
+  'are', 'was', 'were', 'into', 'onto', 'your', 'you', 'our', 'their', 'have', 'has',
+  'من', 'في', 'على', 'عن', 'الى', 'إلى', 'ما', 'ماذا', 'كيف', 'متى', 'هل', 'هذا', 'هذه',
+  'ذلك', 'تلك', 'مع', 'بعد', 'قبل', 'ثم', 'او', 'أو', 'وهو', 'وهي', 'بين',
 ]);
 
 function fail(status, message) {
@@ -98,7 +108,12 @@ function sourceVisible(ctx, row) {
   return row.department_id == null || dataScope.canAccessDepartment(ctx, row.department_id);
 }
 
-function safeRow(row) {
+function chunkCount(ctx, sourceId) {
+  return Number(ctx.db.prepare('SELECT COUNT(*) AS n FROM medicore_ai_knowledge_chunks WHERE source_id = ?')
+    .get(Number(sourceId)).n || 0);
+}
+
+function safeRow(row, chunks = 0) {
   if (!row) return null;
   return {
     id: Number(row.id), facility_id: Number(row.facility_id),
@@ -111,7 +126,8 @@ function safeRow(row) {
     permitted_use: row.permitted_use, status: row.status, submitted_by: Number(row.submitted_by),
     submitted_at: row.submitted_at, reviewer_id: row.reviewer_id == null ? null : Number(row.reviewer_id),
     reviewed_at: row.reviewed_at, review_note: row.review_note, created_at: row.created_at,
-    updated_at: row.updated_at, content_ingested: false, retrieval_ready: false,
+    updated_at: row.updated_at, chunk_count: chunks, content_ingested: chunks > 0,
+    retrieval_ready: row.status === 'approved' && chunks > 0,
   };
 }
 
@@ -141,11 +157,13 @@ function list(ctx, query = {}) {
   const where = filters.length ? 'WHERE ' + filters.join(' AND ') : '';
   const rows = ctx.db.prepare(
     'SELECT * FROM medicore_ai_knowledge_sources ' + where + ' ORDER BY created_at DESC, id DESC LIMIT ?'
-  ).all(...params, limit).filter(row => sourceVisible(ctx, row)).map(safeRow);
+  ).all(...params, limit).filter(row => sourceVisible(ctx, row))
+    .map(row => safeRow(row, chunkCount(ctx, row.id)));
   return {
     rows, count: rows.length, approved_count: rows.filter(row => row.status === 'approved').length,
-    catalogue_only: true,
-    note: 'This is a metadata catalogue. No source document has been uploaded, parsed, indexed or made available for RAG retrieval by this endpoint.',
+    retrieval_ready_count: rows.filter(row => row.retrieval_ready).length,
+    catalogue_only: false,
+    search_mode: 'approved-chunk lexical retrieval; no embeddings or model training',
   };
 }
 
@@ -165,7 +183,7 @@ function submit(ctx, input = {}) {
     'facility_id, department_id, domain_id, title, source_type, publisher, source_url, document_ref, ' +
     'manufacturer, device_family, model, revision, jurisdiction, published_at, effective_at, ' +
     'language, licence_status, permitted_use, status, submitted_by, submitted_at, created_at, updated_at' +
-    ') VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, ?,?,?,?)'
+    ') VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
   ).run(
     record.facility_id, record.department_id, record.domain_id, record.title, record.source_type,
     record.publisher, record.source_url, record.document_ref, record.manufacturer, record.device_family,
@@ -177,7 +195,146 @@ function submit(ctx, input = {}) {
   crud.audit(ctx, 'ai-knowledge-submit', 'medicore_ai_knowledge_sources', id,
     'Knowledge source submitted to quarantine for ' + record.domain_id,
     { domain_id: record.domain_id, status: 'quarantined', licence_status: record.licence_status });
-  return safeRow(getScoped(ctx, id));
+  return safeRow(getScoped(ctx, id), 0);
+}
+
+function ingestChunks(ctx, id, input = {}) {
+  requireStaff(ctx);
+  const source = getScoped(ctx, id);
+  if (['approved', 'superseded', 'rejected'].includes(source.status)) {
+    fail(409, 'Create a new source revision before adding or changing approved knowledge content.');
+  }
+  if (ctx.user.role === 'technician' && Number(source.submitted_by) !== Number(ctx.user.id)) {
+    fail(403, 'Technicians may add extracted text only to their own submitted sources.');
+  }
+  if (chunkCount(ctx, source.id) > 0) fail(409, 'This source already has extracted text. Submit a new revision instead of replacing evidence.');
+  if (!Array.isArray(input.chunks) || input.chunks.length < 1 || input.chunks.length > MAX_CHUNKS) {
+    fail(400, 'Provide between 1 and ' + MAX_CHUNKS + ' text chunks.');
+  }
+  let total = 0;
+  const chunks = input.chunks.map((item, index) => {
+    const content = cleanText(item && item.content, MAX_CHUNK_CHARS, 'Chunk content', true);
+    if (content.length < 20) fail(400, 'Each knowledge chunk must contain at least 20 characters.');
+    total += content.length;
+    const heading = cleanText(item && item.heading, 240, 'Chunk heading');
+    const pageRef = cleanText(item && item.page_ref, 80, 'Page reference');
+    const sectionRef = cleanText(item && item.section_ref, 160, 'Section reference');
+    return {
+      chunk_index: index + 1, content, heading, page_ref: pageRef, section_ref: sectionRef,
+      content_sha256: crypto.createHash('sha256').update(content, 'utf8').digest('hex'),
+    };
+  });
+  if (total > MAX_TOTAL_CHARS) fail(413, 'Total extracted text exceeds the 500,000 character limit.');
+
+  const now = new Date().toISOString();
+  ctx.db.exec('BEGIN IMMEDIATE');
+  try {
+    const insert = ctx.db.prepare(
+      'INSERT INTO medicore_ai_knowledge_chunks ' +
+      '(source_id, facility_id, department_id, domain_id, chunk_index, heading, content, page_ref, section_ref, content_sha256, created_by, created_at) ' +
+      'VALUES (?,?,?,?,?,?,?,?,?,?,?,?)'
+    );
+    for (const chunk of chunks) {
+      insert.run(
+        Number(source.id), Number(source.facility_id), source.department_id, source.domain_id,
+        chunk.chunk_index, chunk.heading, chunk.content, chunk.page_ref, chunk.section_ref,
+        chunk.content_sha256, Number(ctx.user.id), now,
+      );
+    }
+    ctx.db.exec('COMMIT');
+  } catch (error) {
+    try { ctx.db.exec('ROLLBACK'); } catch {}
+    throw error;
+  }
+
+  crud.audit(ctx, 'ai-knowledge-ingest-text', 'medicore_ai_knowledge_sources', Number(source.id),
+    'Extracted text staged for human review',
+    { domain_id: source.domain_id, chunks: chunks.length, total_characters: total });
+  return safeRow(getScoped(ctx, source.id), chunkCount(ctx, source.id));
+}
+
+function tokenize(value) {
+  return [...new Set((domainRegistry.normalizeText(value).match(/[a-z0-9]+|[\u0600-\u06FF]{2,}/g) || [])
+    .filter(token => token.length > 1 && !SEARCH_STOP_WORDS.has(token)))];
+}
+
+function retrieve(ctx, question, options = {}) {
+  requireStaff(ctx);
+  const normalizedQuestion = cleanText(question, 1500, 'Question', true);
+  if (normalizedQuestion.length < 5) fail(400, 'Enter a more specific knowledge search question.');
+  const routing = options.domainRouting || domainRegistry.routeQuestion(normalizedQuestion);
+  const domainIds = (routing.domains || []).map(item => item.id).filter(id => domainRegistry.getDomain(id));
+  if (!domainIds.length) return {
+    results: [], citations: [], search_mode: 'approved-chunk lexical retrieval',
+    message: 'No specialist domain matched the question. Add more equipment context or select a knowledge domain.',
+  };
+
+  const facilityId = Number(ctx.user.facility_id || 0);
+  const globalAdmin = ctx.user.role === 'admin' && Number(ctx.user.facility_scope_all) === 1;
+  if (!globalAdmin && facilityId <= 0) return { results: [], citations: [], search_mode: 'approved-chunk lexical retrieval' };
+  const placeholders = domainIds.map(() => '?').join(',');
+  let sql = 'SELECT c.*, s.title AS source_title, s.publisher AS source_publisher, s.source_url, ' +
+    's.document_ref, s.revision AS source_revision, s.source_type, s.status AS source_status ' +
+    'FROM medicore_ai_knowledge_chunks c JOIN medicore_ai_knowledge_sources s ON s.id = c.source_id ' +
+    'WHERE s.status = ? AND c.domain_id IN (' + placeholders + ')';
+  const params = ['approved', ...domainIds];
+  if (!globalAdmin) {
+    sql += ' AND c.facility_id = ?';
+    params.push(facilityId);
+  }
+  sql += ' ORDER BY s.updated_at DESC, c.id DESC LIMIT 300';
+  const candidates = ctx.db.prepare(sql).all(...params).filter(row => sourceVisible(ctx, row));
+  const terms = tokenize(normalizedQuestion);
+  if (!terms.length) return { results: [], citations: [], search_mode: 'approved-chunk lexical retrieval' };
+
+  const ranked = candidates.map(row => {
+    const heading = domainRegistry.normalizeText(row.heading || '');
+    const title = domainRegistry.normalizeText(row.source_title || '');
+    const body = domainRegistry.normalizeText(row.content || '');
+    let score = 0;
+    const matched = [];
+    for (const term of terms) {
+      let contribution = 0;
+      if (title.includes(term)) contribution += 3;
+      if (heading.includes(term)) contribution += 2;
+      if (body.includes(term)) contribution += 1;
+      if (contribution) {
+        score += contribution;
+        matched.push(term);
+      }
+    }
+    return { row, score, matched_terms: matched };
+  }).filter(item => item.score > 0)
+    .sort((a, b) => b.score - a.score || Number(b.row.id) - Number(a.row.id))
+    .slice(0, 5);
+
+  const results = ranked.map(item => ({
+    chunk_id: Number(item.row.id),
+    source_id: Number(item.row.source_id),
+    domain_id: item.row.domain_id,
+    source_title: item.row.source_title,
+    publisher: item.row.source_publisher,
+    source_revision: item.row.source_revision,
+    source_type: item.row.source_type,
+    source_url: item.row.source_url,
+    document_ref: item.row.document_ref,
+    page_ref: item.row.page_ref,
+    section_ref: item.row.section_ref,
+    heading: item.row.heading,
+    excerpt: String(item.row.content || '').slice(0, 1800),
+    matched_terms: item.matched_terms,
+    lexical_score: item.score,
+    content_sha256: item.row.content_sha256,
+  }));
+  return {
+    results, citations: results.map(item => ({
+      source_id: item.source_id, title: item.source_title, publisher: item.publisher,
+      revision: item.source_revision, url: item.source_url, document_ref: item.document_ref,
+      page: item.page_ref, section: item.section_ref, chunk_id: item.chunk_id,
+    })),
+    search_mode: 'approved-chunk lexical retrieval',
+    candidate_chunks_reviewed: candidates.length,
+  };
 }
 
 function review(ctx, id, input = {}) {
@@ -199,6 +356,7 @@ function review(ctx, id, input = {}) {
     if (!(row.publisher && (row.source_url || row.document_ref))) {
       fail(409, 'The source cannot be approved without publisher and source-reference metadata.');
     }
+    if (!row.permitted_use) fail(409, 'Record the permitted use before approving this source.');
     nextStatus = 'approved';
   } else if (action === 'reject' && ['quarantined', 'under_review'].includes(row.status)) {
     if (!note) fail(400, 'A rejection reason is required.');
@@ -220,10 +378,10 @@ function review(ctx, id, input = {}) {
   crud.audit(ctx, 'ai-knowledge-review', 'medicore_ai_knowledge_sources', Number(id),
     'Knowledge source status changed to ' + nextStatus,
     { domain_id: row.domain_id, previous_status: row.status, status: nextStatus });
-  return safeRow(getScoped(ctx, id));
+  return safeRow(getScoped(ctx, id), chunkCount(ctx, id));
 }
 
 module.exports = {
-  list, submit, review, validateSourceInput, sourceVisible, safeRow,
+  list, submit, review, ingestChunks, retrieve, validateSourceInput, sourceVisible, safeRow,
   SOURCE_TYPES: [...SOURCE_TYPES], LICENCE_STATES: [...LICENCE_STATES],
 };
