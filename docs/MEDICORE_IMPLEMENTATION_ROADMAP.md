@@ -6,6 +6,8 @@ This roadmap tracks delivery of MediCore on the existing Libre CMMS foundation. 
 
 - **Governance stage 1 audit:** repository architecture, authentication, database migrations, authorization, AI routes and Windows deployment have been mapped for the Founder-authority implementation.
 - **Governance stage 2 foundation:** persistent Founder identity, one-time claim state, recent password re-authentication, three AI operating modes, Founder Away / Take Back Control controls and deny-by-default AI action permissions are under implementation on a dedicated feature branch.
+- **Founder Command Center (draft PR #35):** Founder-only aggregated overview across facilities in one installation, equipment-register completeness indicators, maintenance/biomedical-round KPIs, privacy-minimized JSON snapshot and external sharing disabled by default. Windows CI is pending; this is not yet merged or deployed.
+- **National data foundation:** the first dashboard is installation-scoped, not a federation of independently hosted hospitals. National reporting requires governed terminology, facility metadata, data-sharing agreements, recipient controls, audit/provenance and human-approved AI report publication.
 
 ## Founder authority release gates
 
