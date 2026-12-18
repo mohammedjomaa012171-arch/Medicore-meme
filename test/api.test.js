@@ -253,7 +253,19 @@ test('Libre end-to-end', async (t) => {
         action_required: isTarget,
       });
       assert.equal(saved.status, 200, JSON.stringify(saved.data));
+      if (isTarget) {
+        const duplicate = await api('PUT', '/api/medicore/rounds/' + first.data.id + '/items/' + item.id, {
+          status: 'Out of Service',
+          findings: 'Functional inspection identified a fault requiring technical assessment.',
+          action_required: true,
+        });
+        assert.equal(duplicate.status, 200, JSON.stringify(duplicate.data));
+      }
     }
+    const notifications = await api('GET', '/api/notifications');
+    const biomedicalNotifications = notifications.data.rows.filter(x => x.message.includes('Daily biomedical round #' + first.data.id));
+    assert.equal(biomedicalNotifications.length, 1, 'supervisors receive one deduplicated notification');
+    assert.equal(biomedicalNotifications[0].link, '#/medicore-alerts');
     assert.equal((await api('POST', '/api/medicore/rounds/' + first.data.id + '/complete', {})).status, 200);
 
     let alerts = await api('GET', '/api/medicore/alerts');
@@ -297,6 +309,54 @@ test('Libre end-to-end', async (t) => {
     assert.equal((await api('GET', '/api/medicore/reports/rounds?from=2026-02-30&to=' + today)).status, 400);
     assert.equal((await api('GET', '/api/medicore/reports/rounds?from=2026-12-19&to=2026-12-18')).status, 400);
     assert.equal((await api('GET', '/api/medicore/reports/rounds?facility_id=invalid')).status, 400);
+  });
+
+  await t.test('MediCore engineering review is explainable, filtered and read-only', async () => {
+    const assetResult = await api('GET', '/api/e/assets?q=RGH-00001');
+    assert.equal(assetResult.status, 200);
+    const asset = assetResult.data.rows[0];
+    assert.ok(asset && asset.facility_id && asset.department_id);
+
+    const pm = await api('POST', '/api/e/pm_schedules', {
+      asset_id: asset.id, interval_months: 1, next_due: '2000-01-01', active: 1,
+    });
+    assert.equal(pm.status, 200, JSON.stringify(pm.data));
+
+    const recall = await api('POST', '/api/e/recalls', {
+      title: 'Engineering review test notice',
+      source: 'Internal',
+      classification: 'Safety Notice',
+      status: 'Open',
+      action_required: 'Verify the affected serial number and document engineering review.',
+    });
+    assert.equal(recall.status, 200, JSON.stringify(recall.data));
+    const association = await api('POST', '/api/e/recall_assets', {
+      recall_id: recall.data.row.id,
+      asset_id: asset.id,
+      status: 'Affected',
+      notes: 'Automated test association',
+    });
+    assert.equal(association.status, 200, JSON.stringify(association.data));
+
+    const beforeWorkOrders = db.prepare('SELECT COUNT(*) AS n FROM work_orders').get().n;
+    const review = await api('GET', '/api/medicore/engineering-review?' + new URLSearchParams({
+      facility_id: String(asset.facility_id), department_id: String(asset.department_id),
+    }));
+    assert.equal(review.status, 200, JSON.stringify(review.data));
+    assert.equal(review.data.rule_version, '1.0');
+    assert.match(review.data.method, /deterministic/);
+    const item = review.data.items.find(x => x.asset_id === asset.id);
+    assert.ok(item, 'filtered review includes the selected asset');
+    assert.equal(item.review_priority, 'Immediate Review');
+    assert.ok(item.evidence.some(x => x.code === 'OPEN_RECALL'));
+    assert.ok(item.evidence.some(x => x.code === 'OVERDUE_PM'));
+    assert.ok(item.recommendations.some(x => x.includes('manufacturer')));
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM work_orders').get().n, beforeWorkOrders,
+      'review endpoint does not create work orders');
+    assert.equal((await api('GET', '/api/e/assets/' + asset.id)).data.row.status, asset.status,
+      'review endpoint does not change asset status');
+    assert.equal((await api('GET', '/api/medicore/engineering-review?facility_id=not-a-number')).status, 400);
+    assert.equal((await api('GET', '/api/medicore/engineering-review?department_id=0')).status, 400);
   });
 
   await t.test('roles enforced', async () => {

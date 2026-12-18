@@ -1,0 +1,252 @@
+// MediCore CMMS AI - explainable biomedical engineering review
+// Read-only prioritization from existing CMMS evidence. Not a predictive model.
+'use strict';
+
+const { HttpError } = require('./crud');
+const STAFF = ['admin', 'supervisor', 'technician'];
+const ACTIVE_WO = "status NOT IN ('Completed','Closed','Cancelled')";
+
+function requireStaff(ctx) {
+  if (!ctx.user || !STAFF.includes(ctx.user.role)) {
+    throw new HttpError(403, 'Biomedical staff role required');
+  }
+}
+function positiveId(value, label) {
+  if (value == null || value === '') return null;
+  const id = Number(value);
+  if (!Number.isSafeInteger(id) || id <= 0) throw new HttpError(400, 'Invalid ' + label + ' filter.');
+  return id;
+}
+
+function evaluate(row) {
+  const evidence = [];
+  const recommendations = [];
+  let points = 0;
+  const add = (code, label, weight, detail, action) => {
+    points += weight;
+    evidence.push({ code, label, detail, points: weight });
+    if (action && !recommendations.includes(action)) recommendations.push(action);
+  };
+
+  if (row.asset_status === 'Out of Service') {
+    add('ASSET_OUT_OF_SERVICE', 'Asset is currently Out of Service', 100,
+      'The current asset register records this equipment as Out of Service.',
+      'Keep the unit out of clinical use according to facility procedure until an authorized engineer completes and documents the required checks.');
+  } else if (row.asset_status === 'Awaiting Parts') {
+    add('ASSET_AWAITING_PARTS', 'Asset is awaiting parts', 60,
+      'The current asset register records an Awaiting Parts status.',
+      'Review the linked corrective work order, parts availability and expected repair plan.');
+  }
+
+  if (row.latest_round_status === 'Out of Service') {
+    add('LATEST_ROUND_OUT_OF_SERVICE', 'Latest completed round recorded Out of Service', 100,
+      [row.latest_round_date, row.latest_round_findings].filter(Boolean).join(' · '),
+      'Review the latest inspection evidence and obtain an authorized engineering assessment before any return-to-service decision.');
+  } else if (row.latest_round_status === 'Needs Attention') {
+    add('LATEST_ROUND_NEEDS_ATTENTION', 'Latest completed round recorded Needs Attention', 35,
+      [row.latest_round_date, row.latest_round_findings].filter(Boolean).join(' · '),
+      'Review the inspection finding against the OEM documentation and determine whether corrective maintenance is required.');
+  }
+
+  if (row.latest_round_action_required) {
+    add('ROUND_ACTION_REQUIRED', 'Biomedical round requires follow-up', 15,
+      'The latest completed inspection marked an action or follow-up as required.',
+      'Document the engineering follow-up decision in the relevant work order or other controlled maintenance record.');
+  }
+
+  if (row.open_recall_count > 0) {
+    add('OPEN_RECALL', 'Open recall / field safety notice applies', 100,
+      row.open_recall_count + ' open recall association(s) remain linked to this asset.',
+      'Review the manufacturer or issuing-authority notice, affected serial/lot scope and recorded recall action before deciding the next step.');
+  }
+
+  if (row.overdue_pm_count > 0) {
+    add('OVERDUE_PM', 'Preventive maintenance is overdue', 25,
+      row.overdue_pm_count + ' active PM schedule(s) overdue; earliest due date: ' + (row.earliest_overdue_pm || 'not recorded') + '.',
+      'Review the overdue PM schedule and plan the maintenance using the approved procedure and assigned biomedical team.');
+  }
+
+  if (row.asset_criticality === 'Life Support') {
+    add('LIFE_SUPPORT_CRITICALITY', 'Asset criticality is Life Support', 30,
+      'Life Support criticality is recorded in the asset register.',
+      'Give this asset priority in engineering review and ensure escalation follows the facility equipment-management policy.');
+  } else if (row.asset_criticality === 'High') {
+    add('HIGH_CRITICALITY', 'Asset criticality is High', 20,
+      'High criticality is recorded in the asset register.',
+      'Include this asset in the next planned engineering review.');
+  }
+
+  if (row.asset_risk_score != null && Number(row.asset_risk_score) >= 15) {
+    add('HIGH_REGISTERED_RISK_SCORE', 'High user-entered asset risk score', 15,
+      'The asset register risk score is ' + row.asset_risk_score + ' / 20. This is an existing recorded value, not a model prediction.',
+      'Confirm that the recorded risk score is current and supported by the facility risk assessment.');
+  }
+
+  if (row.is_test_equipment && row.cal_due_date && row.cal_due_date < row.today) {
+    add('CALIBRATION_OVERDUE', 'Test equipment calibration is overdue', 25,
+      'Calibration due date: ' + row.cal_due_date + '.',
+      'Check the calibration certificate and arrange calibration before using this test equipment for acceptance or safety testing.');
+  }
+
+  if (row.cyber_risk === 'Critical' || row.cyber_risk === 'High' || row.patch_status === 'Unsupported') {
+    add('CYBER_REVIEW', 'Cybersecurity review flag', row.cyber_risk === 'Critical' ? 30 : 15,
+      ['Cyber risk: ' + (row.cyber_risk || 'not recorded'), 'Patch status: ' + (row.patch_status || 'not recorded')].join(' · '),
+      'Refer the device to the hospital IT / biomedical cybersecurity process; do not apply unapproved software or firmware changes.');
+  }
+
+  const priority = points >= 100 ? 'Immediate Review'
+    : points >= 60 ? 'High Review'
+      : points >= 30 ? 'Review' : points > 0 ? 'Monitor' : 'Routine';
+
+  if (!recommendations.length) {
+    recommendations.push('No active review trigger was found in the available records. Continue the approved preventive-maintenance schedule and routine biomedical rounds.');
+  }
+
+  return {
+    priority_points: points,
+    review_priority: priority,
+    evidence,
+    recommendations,
+    open_work_order_id: row.open_work_order_id,
+    open_work_order_number: row.open_work_order_number,
+    open_work_order_status: row.open_work_order_status,
+    open_work_order_priority: row.open_work_order_priority,
+    overdue_pm_count: row.overdue_pm_count,
+    open_recall_count: row.open_recall_count,
+  };
+}
+
+function list(ctx, query = {}) {
+  requireStaff(ctx);
+  const facilityId = positiveId(query.facility_id, 'facility');
+  const departmentId = positiveId(query.department_id, 'department');
+  const today = new Date().toISOString().slice(0, 10);
+  const where = ["a.status NOT IN ('Retired','Disposed')"];
+  const params = [today, today];
+  if (facilityId != null) { where.push('a.facility_id = ?'); params.push(facilityId); }
+  if (departmentId != null) { where.push('a.department_id = ?'); params.push(departmentId); }
+
+  const rows = ctx.db.prepare(`
+    SELECT
+      a.id AS asset_id, a.asset_tag, a.description AS asset_description,
+      a.serial_number, a.status AS asset_status,
+      a.criticality AS asset_criticality, a.risk_score AS asset_risk_score,
+      a.facility_id, f.name AS facility,
+      a.department_id, d.name AS department,
+      a.is_test_equipment, a.cal_due_date,
+      a.cyber_risk, a.patch_status,
+      m.manufacturer, m.model, m.category AS device_category,
+      (
+        SELECT i.status
+        FROM biomedical_round_items i
+        JOIN biomedical_rounds r ON r.id = i.round_id
+        WHERE i.asset_id = a.id AND r.status = 'Completed'
+        ORDER BY r.round_date DESC, r.id DESC LIMIT 1
+      ) AS latest_round_status,
+      (
+        SELECT r.round_date
+        FROM biomedical_round_items i
+        JOIN biomedical_rounds r ON r.id = i.round_id
+        WHERE i.asset_id = a.id AND r.status = 'Completed'
+        ORDER BY r.round_date DESC, r.id DESC LIMIT 1
+      ) AS latest_round_date,
+      (
+        SELECT i.findings
+        FROM biomedical_round_items i
+        JOIN biomedical_rounds r ON r.id = i.round_id
+        WHERE i.asset_id = a.id AND r.status = 'Completed'
+        ORDER BY r.round_date DESC, r.id DESC LIMIT 1
+      ) AS latest_round_findings,
+      (
+        SELECT i.action_required
+        FROM biomedical_round_items i
+        JOIN biomedical_rounds r ON r.id = i.round_id
+        WHERE i.asset_id = a.id AND r.status = 'Completed'
+        ORDER BY r.round_date DESC, r.id DESC LIMIT 1
+      ) AS latest_round_action_required,
+      (
+        SELECT COUNT(*)
+        FROM pm_schedules p
+        WHERE p.asset_id = a.id AND p.active = 1 AND p.next_due < ?
+      ) AS overdue_pm_count,
+      (
+        SELECT MIN(p.next_due)
+        FROM pm_schedules p
+        WHERE p.asset_id = a.id AND p.active = 1 AND p.next_due < ?
+      ) AS earliest_overdue_pm,
+      (
+        SELECT COUNT(*)
+        FROM recall_assets ra
+        JOIN recalls rc ON rc.id = ra.recall_id
+        WHERE ra.asset_id = a.id
+          AND ra.status = 'Affected'
+          AND rc.status IN ('Open','In Progress')
+      ) AS open_recall_count,
+      (
+        SELECT w.id FROM work_orders w
+        WHERE w.asset_id = a.id AND ${ACTIVE_WO}
+        ORDER BY CASE w.priority
+          WHEN 'Emergency' THEN 1 WHEN 'Urgent' THEN 2
+          WHEN 'High' THEN 3 WHEN 'Normal' THEN 4 ELSE 5 END,
+          w.id DESC LIMIT 1
+      ) AS open_work_order_id,
+      (
+        SELECT w.wo_number FROM work_orders w
+        WHERE w.asset_id = a.id AND ${ACTIVE_WO}
+        ORDER BY CASE w.priority
+          WHEN 'Emergency' THEN 1 WHEN 'Urgent' THEN 2
+          WHEN 'High' THEN 3 WHEN 'Normal' THEN 4 ELSE 5 END,
+          w.id DESC LIMIT 1
+      ) AS open_work_order_number,
+      (
+        SELECT w.status FROM work_orders w
+        WHERE w.asset_id = a.id AND ${ACTIVE_WO}
+        ORDER BY CASE w.priority
+          WHEN 'Emergency' THEN 1 WHEN 'Urgent' THEN 2
+          WHEN 'High' THEN 3 WHEN 'Normal' THEN 4 ELSE 5 END,
+          w.id DESC LIMIT 1
+      ) AS open_work_order_status,
+      (
+        SELECT w.priority FROM work_orders w
+        WHERE w.asset_id = a.id AND ${ACTIVE_WO}
+        ORDER BY CASE w.priority
+          WHEN 'Emergency' THEN 1 WHEN 'Urgent' THEN 2
+          WHEN 'High' THEN 3 WHEN 'Normal' THEN 4 ELSE 5 END,
+          w.id DESC LIMIT 1
+      ) AS open_work_order_priority
+    FROM assets a
+    LEFT JOIN facilities f ON f.id = a.facility_id
+    LEFT JOIN departments d ON d.id = a.department_id
+    LEFT JOIN models m ON m.id = a.model_id
+    WHERE ${where.join(' AND ')}
+    ORDER BY a.asset_tag, a.id
+    LIMIT 1000
+  `).all(...params);
+
+  const evaluated = rows.map(row => {
+    const result = evaluate({ ...row, today });
+    return { ...row, ...result, rule_version: '1.0' };
+  });
+  const priorityOrder = { 'Immediate Review': 0, 'High Review': 1, Review: 2, Monitor: 3, Routine: 4 };
+  evaluated.sort((a, b) =>
+    (priorityOrder[a.review_priority] - priorityOrder[b.review_priority])
+    || (b.priority_points - a.priority_points)
+    || String(a.asset_tag || '').localeCompare(String(b.asset_tag || ''))
+  );
+  return {
+    rule_version: '1.0',
+    method: 'Explainable deterministic rules; no predictive model or external AI provider.',
+    filters: { facility_id: facilityId, department_id: departmentId },
+    total: evaluated.length,
+    summary: {
+      immediate_review: evaluated.filter(x => x.review_priority === 'Immediate Review').length,
+      high_review: evaluated.filter(x => x.review_priority === 'High Review').length,
+      review: evaluated.filter(x => x.review_priority === 'Review').length,
+      monitor: evaluated.filter(x => x.review_priority === 'Monitor').length,
+      routine: evaluated.filter(x => x.review_priority === 'Routine').length,
+    },
+    items: evaluated,
+  };
+}
+
+module.exports = { list, evaluate, positiveId };

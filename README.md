@@ -1,14 +1,14 @@
-# MediCore
+# MediCore CMMS AI
 
-**MediCore · Healthcare Technology Management**
+**Healthcare Technology Management · Biomedical Equipment Management**
 
-MediCore is a branded healthcare technology management workspace for medical equipment inventory, maintenance, service requests, compliance evidence and reporting. This edition is based on the open-source Libre CMMS platform; upstream licensing and copyright notices remain in force.
+MediCore CMMS AI is a healthcare technology management platform for medical equipment inventory, maintenance, biomedical rounds, service requests, compliance evidence and reporting. It is developed on the open-source Libre CMMS foundation; upstream licensing and copyright notices remain in force.
 
-**Brand identity:** MediCore · Healthcare Technology Management
+**Product identity:** MediCore CMMS AI
 
 Copyright © 2026 **CreativeMed LLC**. Licensed under the [GNU AGPL v3.0 or later](LICENSE). See [NOTICE](NOTICE).
 
-Libre manages the full lifecycle of medical equipment: inventory, work orders, preventive
+MediCore CMMS AI uses the existing Libre CMMS foundation to manage the full lifecycle of medical equipment: inventory, work orders, preventive
 maintenance, guided test procedures with automatic pass/fail, calibration traceability,
 recalls, parts, vendors and contracts, compliance evidence and reporting. It runs on **one
 Windows server in your facility** and everyone uses it through a web browser, on site or remotely.
@@ -34,7 +34,7 @@ On Windows you can double-click `start-libre.cmd`. To install as a Windows start
 | [docs/INSTALL.md](docs/INSTALL.md) | Windows installation, configuration, upgrades, backup/restore, troubleshooting |
 | [docs/REMOTE-ACCESS.md](docs/REMOTE-ACCESS.md) | VPN, secure tunnels, reverse proxy and built-in HTTPS |
 | [docs/USER-GUIDE.md](docs/USER-GUIDE.md) | Day-to-day use by role |
-| [docs/MEDICORE-BRANDING.md](docs/MEDICORE-BRANDING.md) | MediCore identity and upstream attribution |
+| [docs/MEDICORE-BRANDING.md](docs/MEDICORE-BRANDING.md) | MediCore CMMS AI identity and upstream attribution |
 | [docs/MEDICORE-MOBILE-UX.md](docs/MEDICORE-MOBILE-UX.md) | Mobile navigation and responsive behavior |
 | [docs/MEDICORE-PWA-INSTALLATION.md](docs/MEDICORE-PWA-INSTALLATION.md) | Install MediCore on Android and iPhone |
 | [docs/MEDICORE_PRODUCT_VISION.md](docs/MEDICORE_PRODUCT_VISION.md) | MediCore product scope and design principles |

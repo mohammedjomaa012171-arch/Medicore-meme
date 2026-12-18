@@ -42,8 +42,6 @@ const S = { meta: null, user: null };
 const UI_LANGUAGE_KEY = 'medicore.ui.language';
 const UI_TEXT = {
   ar: {
-    'Innovative solutions for better healthcare':'حلول مبتكرة لرعاية صحية أفضل',
-    'MediCore MEME — Innovative solutions for better healthcare':'MediCore MEME — حلول مبتكرة لرعاية صحية أفضل',
     'Dashboard':'لوحة التحكم','Scan / Find Asset':'مسح / البحث عن جهاز','Inventory Mode':'وضع الجرد',
     'Device Lookup':'البحث عن الأجهزة','Maintenance':'الصيانة','Equipment':'الأجهزة الطبية','Help Desk':'مكتب طلبات الخدمة',
     'Inventory':'المخزون','Vendors & Contracts':'الموردون والعقود','Compliance':'الامتثال','Knowledge':'المعرفة',
@@ -231,6 +229,50 @@ const UI_TEXT = {
   }
 };
 UI_TEXT.ar["My Work"] = "مهامي";
+
+Object.assign(UI_TEXT.ar, {
+  'Engineering Review': 'المراجعة الهندسية',
+  'MediCore Engineering Review': 'المراجعة الهندسية - MediCore',
+  'Evidence-based equipment prioritization from existing CMMS records.': 'ترتيب أولويات مراجعة الأجهزة استناداً إلى السجلات الحالية في النظام.',
+  'All facilities': 'كل المنشآت',
+  'All departments': 'كل الأقسام',
+  'Updating engineering review…': 'جارٍ تحديث المراجعة الهندسية…',
+  'Immediate Review': 'مراجعة فورية',
+  'High Review': 'مراجعة ذات أولوية عالية',
+  'Review': 'مراجعة',
+  'Monitor': 'متابعة',
+  'Routine': 'اعتيادي',
+  'points': 'نقاط',
+  'Current asset register condition': 'الحالة الحالية في سجل الجهاز',
+  'Criticality: ': 'درجة الأهمية: ',
+  'Latest completed round: ': 'آخر جولة مكتملة: ',
+  'Maintenance context': 'بيانات الصيانة',
+  'Overdue PM schedules: ': 'خطط الصيانة المتأخرة: ',
+  'Open recall associations: ': 'ارتباطات الاستدعاء المفتوحة: ',
+  'Registered risk score: ': 'درجة المخاطر المسجلة: ',
+  'No active evidence triggers.': 'لا توجد مؤشرات نشطة تستدعي المراجعة.',
+  'Recorded in CMMS': 'مسجل في نظام إدارة الصيانة',
+  'Evidence used': 'الأدلة المستخدمة',
+  'Suggested engineering actions': 'الإجراءات الهندسية المقترحة',
+  'Prepare work order': 'تجهيز أمر عمل',
+  'No matching assets were found.': 'لم يتم العثور على أجهزة مطابقة.',
+  'Rule-based engineering decision support · version ': 'دعم القرار الهندسي المعتمد على القواعد · الإصدار ',
+  'This is an explainable deterministic rules engine, not a trained predictive AI model.': 'هذه آلية قواعد واضحة وقابلة للتفسير، وليست نموذج ذكاء اصطناعي تنبؤياً مدرّباً.',
+  'Points rank review attention only; they are not a probability, clinical risk certification or device-safety decision. Qualified human reviewers are responsible for every action.': 'تُستخدم النقاط لترتيب أولويات المراجعة فقط، ولا تمثل احتمالاً إحصائياً أو اعتماداً للمخاطر السريرية أو حكماً بسلامة الجهاز. يظل القرار لكل إجراء مسؤولية المختص البشري.',
+  'Asset is currently Out of Service': 'الجهاز مسجل حالياً خارج الخدمة',
+  'Asset is awaiting parts': 'الجهاز بانتظار قطع الغيار',
+  'Latest completed round recorded Out of Service': 'آخر جولة مكتملة سجلت أن الجهاز خارج الخدمة',
+  'Latest completed round recorded Needs Attention': 'آخر جولة مكتملة سجلت أن الجهاز يحتاج إلى متابعة',
+  'Biomedical round requires follow-up': 'جولة الهندسة الطبية تتطلب متابعة',
+  'Open recall / field safety notice applies': 'يوجد استدعاء مفتوح أو إشعار سلامة ميداني ينطبق على الجهاز',
+  'Preventive maintenance is overdue': 'الصيانة الوقائية متأخرة',
+  'Asset criticality is Life Support': 'تصنيف الجهاز هو دعم الحياة',
+  'Asset criticality is High': 'تصنيف أهمية الجهاز مرتفع',
+  'High user-entered asset risk score': 'درجة مخاطر مرتفعة مدخلة في سجل الجهاز',
+  'Test equipment calibration is overdue': 'معايرة جهاز الاختبار متأخرة',
+  'Cybersecurity review flag': 'مؤشر يستدعي مراجعة الأمن السيبراني'
+});
+
 UI_TEXT.ar["My open tasks"] = "مهامي المفتوحة";
 UI_TEXT.ar["Overdue"] = "متأخر";
 UI_TEXT.ar["In progress"] = "قيد التنفيذ";
@@ -577,6 +619,7 @@ async function startApp() {
     ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-overview' }, 'MediCore MEME Overview') : null,
     ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-alerts' }, 'Biomedical Alerts') : null,
     ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-reports' }, 'MEME Reports') : null,
+    ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-engineering-review' }, 'Engineering Review') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/lookup' }, 'Device Lookup') : null,
     ...order.filter(g => groups[g]).flatMap(g => [h('div', { class: 'grp' }, g), ...groups[g].flatMap(e => [h('a', { href: `#/list/${e.name}` }, e.plural),
       e.name === 'pm_schedules' && S.user.role !== 'requester' ? h('a', { href: '#/pm-planner' }, 'PM Planner') : null])]),
@@ -705,6 +748,7 @@ async function route() {
     if (parts[0] === 'medicore-overview') return await viewMemeOverview(content);
     if (parts[0] === 'medicore-alerts') return await viewBiomedicalAlerts(content);
     if (parts[0] === 'medicore-reports') return await viewMemeReports(content);
+    if (parts[0] === 'medicore-engineering-review') return await viewEngineeringReview(content);
     if (parts[0] === 'run') return await viewRun(content, Number(parts[1]));
     if (parts[0] === 'labels') return await viewLabels(content, params);
     if (parts[0] === 'about') return viewAbout(content);
@@ -2851,6 +2895,121 @@ function viewAbout(el) {
  
 
  
+
+ 
+// Explainable engineering prioritization over existing CMMS evidence.
+// The rules are transparent and read-only; the points are not a prediction.
+async function viewEngineeringReview(el) {
+  el.replaceChildren(h('div', { class: 'boot' }, 'Loading engineering review…'));
+  try {
+    const [facilities, departments] = await Promise.all([
+      api('GET', '/api/e/facilities?limit=500'),
+      api('GET', '/api/e/departments?limit=1000'),
+    ]);
+    const facility = h('select', {}, h('option', { value: '' }, 'All facilities'),
+      ...(facilities.rows || []).map(x => h('option', { value: x.id }, x.name)));
+    const department = h('select', {}, h('option', { value: '' }, 'All departments'));
+    const refreshDepartments = () => department.replaceChildren(
+      h('option', { value: '' }, 'All departments'),
+      ...(departments.rows || []).filter(x => !facility.value || String(x.facility_id) === facility.value)
+        .map(x => h('option', { value: x.id }, x.name))
+    );
+    facility.addEventListener('change', () => { refreshDepartments(); load(); });
+    department.addEventListener('change', load);
+    const results = h('div');
+    const summary = report => {
+      const s = report.summary || {};
+      return h('div', { class: 'kpis' },
+        h('div', { class: 'kpi bad' }, h('div', { class: 'v' }, s.immediate_review || 0), h('div', { class: 'l' }, 'Immediate review')),
+        h('div', { class: 'kpi warn' }, h('div', { class: 'v' }, s.high_review || 0), h('div', { class: 'l' }, 'High review')),
+        h('div', { class: 'kpi' }, h('div', { class: 'v' }, s.review || 0), h('div', { class: 'l' }, 'Review')),
+        h('div', { class: 'kpi' }, h('div', { class: 'v' }, s.monitor || 0), h('div', { class: 'l' }, 'Monitor')),
+        h('div', { class: 'kpi' }, h('div', { class: 'v' }, s.routine || 0), h('div', { class: 'l' }, 'Routine'))
+      );
+    };
+    async function load() {
+      results.replaceChildren(h('div', { class: 'boot' }, 'Updating engineering review…'));
+      try {
+        const data = await api('GET', '/api/medicore/engineering-review?' + qs({
+          facility_id: facility.value || undefined,
+          department_id: department.value || undefined,
+        }));
+        const cards = data.items.map(item => {
+          const evidence = item.evidence.length ? h('ul', {},
+            ...item.evidence.map(ev => h('li', {},
+              h('strong', {}, ev.label + ' · +' + ev.points),
+              h('div', { class: 'muted small' }, ev.detail || 'Recorded in CMMS'))))
+            : h('p', { class: 'muted' }, 'No active evidence triggers.');
+          const recommendations = h('ol', {},
+            ...item.recommendations.map(x => h('li', {}, x)));
+          const workLink = item.open_work_order_id
+            ? h('a', { class: 'btn primary', href: '#/work_orders/' + item.open_work_order_id },
+                'Open ' + (item.open_work_order_number || 'active work order'))
+            : h('a', { class: 'btn primary', href: '#/work_orders/new?' + qs({
+                asset_id: item.asset_id,
+                department_id: item.department_id || undefined,
+                type: 'Inspection',
+                problem: ('MediCore engineering review: ' + item.evidence.map(x => x.label).join('; ')).slice(0, 900),
+              }) }, 'Prepare work order');
+          return h('article', { class: 'card' },
+            h('div', { class: 'page-head' },
+              h('div', {}, h('h2', {}, item.asset_tag || ('Asset #' + item.asset_id)),
+                h('div', { class: 'muted small' }, [
+                  item.manufacturer, item.model || item.asset_description, item.device_category,
+                  item.facility, item.department,
+                ].filter(Boolean).join(' · '))),
+              h('div', { class: 'actions' },
+                h('span', { class: 'pill ' + (item.review_priority === 'Immediate Review' ? 'bad' : item.review_priority === 'High Review' ? 'warn' : '') }, item.review_priority),
+                h('span', { class: 'pill' }, item.priority_points + ' points'))),
+            h('div', { class: 'grid g2' },
+              h('div', {}, h('div', { class: 'muted small' }, 'Current asset register condition'),
+                h('p', {}, item.asset_status || 'Not recorded'),
+                h('div', { class: 'muted small' }, 'Criticality: ' + (item.asset_criticality || 'Not recorded')),
+                h('div', { class: 'muted small' }, 'Latest completed round: ' + (item.latest_round_status || 'No completed round'))),
+              h('div', {}, h('div', { class: 'muted small' }, 'Maintenance context'),
+                h('p', {}, 'Overdue PM schedules: ' + item.overdue_pm_count),
+                h('p', {}, 'Open recall associations: ' + item.open_recall_count),
+                h('p', {}, 'Registered risk score: ' + (item.asset_risk_score == null ? 'Not entered' : item.asset_risk_score + ' / 20')))),
+            h('div', { class: 'grid g2' },
+              h('div', {}, h('h3', {}, 'Evidence used'), evidence),
+              h('div', {}, h('h3', {}, 'Suggested engineering actions'), recommendations)),
+            h('div', { class: 'toolbar' },
+              h('a', { class: 'btn', href: '#/assets/' + item.asset_id }, 'Open asset'),
+              workLink,
+              item.latest_round_date ? h('span', { class: 'muted small' }, 'Latest round: ' + item.latest_round_date) : null)
+          );
+        });
+        results.replaceChildren(
+          summary(data),
+          h('div', { class: 'banner info' },
+            h('strong', {}, 'Rule-based engineering decision support · version ' + data.rule_version),
+            h('p', {}, 'This is an explainable deterministic rules engine, not a trained predictive AI model.'),
+            h('p', {}, 'Points rank review attention only; they are not a probability, clinical risk certification or device-safety decision. Qualified human reviewers are responsible for every action.')),
+          ...(cards.length ? cards : [h('div', { class: 'card muted' }, 'No matching assets were found.')])
+        );
+      } catch (e) {
+        results.replaceChildren(h('div', { class: 'banner warn' }, e.message || 'Unable to load engineering review.'));
+      }
+    }
+    el.replaceChildren(
+      h('div', { class: 'page-head' },
+        h('div', {}, h('h1', {}, 'MediCore Engineering Review'),
+          h('div', { class: 'muted' }, 'Evidence-based equipment prioritization from existing CMMS records.')),
+        h('a', { class: 'btn', href: '#/medicore-overview' }, 'MEME Overview')),
+      h('div', { class: 'card toolbar' },
+        h('div', {}, h('label', {}, 'Facility'), facility),
+        h('div', {}, h('label', {}, 'Department'), department),
+        h('button', { class: 'btn', onclick: load }, 'Refresh')),
+      results
+    );
+    refreshDepartments();
+    await load();
+  } catch (e) {
+    el.replaceChildren(h('div', { class: 'card' }, h('h1', {}, 'MediCore Engineering Review'),
+      h('div', { class: 'banner warn' }, e.message || 'Unable to load review filters.')));
+  }
+}
+
 // MEME Reports: read-only summaries of completed and in-progress inspection rounds.
 async function viewMemeReports(el) {
   const toDate = new Date();
@@ -2999,6 +3158,7 @@ async function viewMemeOverview(el) {
         h('div', { class: 'actions' },
           h('a', { class: 'btn primary', href: '#/medicore-rounds' }, 'Start / View Rounds'),
           h('a', { class: 'btn', href: '#/medicore-reports' }, 'MEME Reports'),
+          h('a', { class: 'btn', href: '#/medicore-engineering-review' }, 'Engineering Review'),
           h('a', { class: 'btn', href: '#/dashboard' }, 'Full CMMS Dashboard'))),
       h('div', { class: 'kpis' },
         tile(Number(k.active_assets || 0).toLocaleString(), 'Active medical assets', '#/list/assets?view=active'),

@@ -1,14 +1,26 @@
-# MediCore MEME — Implementation Roadmap
+# MediCore CMMS AI — Implementation Roadmap
 
 This roadmap tracks delivery of MediCore on the existing Libre CMMS foundation. It is a planning document, not a claim that every listed item is complete. The current feature inventory is maintained in [FEATURES.md](FEATURES.md). Work should be delivered in small changes on feature branches, with tests and review before merging.
 
-## Progress snapshot — December 13, 2026
+## Progress snapshot — December 18, 2026
 
 - **Foundation:** existing application and backend modules are retained; Node.js 24 automated tests run in GitHub Actions.
 - **Brand identity:** MediCore naming, logo assets, palette and core app/portal branding were merged into `main`.
 - **Mobile UX:** responsive layout, bottom shortcuts, mobile drawer, safe-area support and readable table scrolling are under review in the current pull request.
 - **Arabic / English:** a browser-stored language switch, an initial Arabic translation dictionary and RTL layout rules are implemented in this branch. Translation coverage is not yet complete; see [language support](MEDICORE-LANGUAGE-SUPPORT.md).
 - **Technician workflow:** a first “My Work” view reuses the existing dashboard API and displays assigned/team-queue work with basic filters. Further workflow testing is still required.
+
+## Current implementation status — December 18, 2026
+
+The following work is available in open, draft pull requests and has not yet been merged into `main`:
+
+- **Daily Biomedical Rounds (PR #10):** department-based condition checks using the existing asset register, with progress, history and audit logging.
+- **MEME Overview (PR #11):** consolidated CMMS and biomedical-round indicators.
+- **Biomedical Alerts (PR #12):** derived alerts and advisory engineering guidance from round findings.
+- **MEME Reports (PR #13):** date-range, department and daily inspection summaries.
+- **Engineering Review (PR #14):** explainable prioritization from existing asset, PM, recall, calibration, cybersecurity and inspection evidence, plus in-app supervisor notifications for actionable findings.
+
+Windows CI passed for PR #10, PR #12 and PR #13, and for earlier revisions of PR #14. The latest PR #14 revision is awaiting its current Windows CI result. PR #9 contains the Windows-only deployment cleanup and remains open. No pull request in this sequence is merged into `main`.
 
 ## Delivery rules
 

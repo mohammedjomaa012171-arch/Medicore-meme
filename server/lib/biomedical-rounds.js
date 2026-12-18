@@ -3,6 +3,7 @@
 'use strict';
 
 const { HttpError } = require('./crud');
+const logic = require('./logic');
 
 const STAFF = ['admin', 'supervisor', 'technician'];
 const STATUSES = ['Operational', 'Needs Attention', 'Out of Service', 'Not Available'];
@@ -71,6 +72,12 @@ function updateItem(ctx, roundId, itemId, body) {
     .run(body.status, findings, body.action_required ? 1 : 0, ctx.user.username, new Date().toISOString(), itemId);
   audit(ctx, 'update', 'biomedical_round_items', itemId, `Round #${roundId}: asset #${item.asset_id} marked ${body.status}`,
     { status: body.status, findings, action_required: !!body.action_required });
+  if (['Needs Attention', 'Out of Service'].includes(body.status) || !!body.action_required) {
+    const asset = ctx.db.prepare('SELECT asset_tag FROM assets WHERE id=?').get(item.asset_id);
+    const message = `Daily biomedical round #${roundId}: ${asset?.asset_tag || 'Asset #' + item.asset_id} recorded as ${body.status}.`;
+    logic.notify(ctx.db, logic.managers(ctx.db), message, '#/medicore-alerts',
+      `biomed-round-${roundId}-item-${itemId}-${body.status}`);
+  }
   return get(ctx, roundId);
 }
 function complete(ctx, id, body) {

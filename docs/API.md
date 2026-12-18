@@ -76,7 +76,7 @@ Daily Biomedical Rounds is an equipment-condition inspection workflow, separate 
 | PUT | `/api/medicore/rounds/{id}/items/{itemId}` | `{ status, findings?, action_required? }`; status: Pending, Operational, Needs Attention, Out of Service, Not Available |
 | POST | `/api/medicore/rounds/{id}/complete` | `{ notes? }`; refused while any equipment item remains Pending |
 
-Only admin, supervisor and technician roles can use this workflow. Non-operational findings require a written description. Every round and inspection update is recorded in the existing audit log. An inspection result is an observation; it does not automatically alter the equipment's service status or close/create a work order.
+Only admin, supervisor and technician roles can use this workflow. Non-operational findings require a written description. Every round and inspection update is recorded in the existing audit log. Results of Needs Attention, Out of Service, or any item marked for follow-up generate a deduplicated in-app notification for active administrators and supervisors, linking to Biomedical Alerts. An inspection result is an observation; it does not automatically alter the equipment's service status or close/create a work order.
 
 ## MediCore Biomedical Alerts
 | Method | Path | Notes |
@@ -91,6 +91,13 @@ Alerts are derived from Daily Biomedical Rounds rather than stored as a second a
 | GET | `/api/medicore/reports/rounds?from=YYYY-MM-DD&to=YYYY-MM-DD` | Read-only round summaries by date, department and day (admin, supervisor, technician). Optional `facility_id` and `department_id` filters are supported. |
 
 The report returns summary counts, department aggregates and daily activity. Invalid calendar dates, reversed date ranges and invalid numeric filters are rejected. Metrics describe recorded inspections only; they are not a certification of equipment safety, regulatory compliance or clinical availability.
+
+## MediCore Biomedical Engineering Review
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/medicore/engineering-review` | Read-only equipment prioritization from existing asset, PM, work-order, recall, calibration, cybersecurity and latest completed-round records. Optional `facility_id` and `department_id` filters are supported. |
+
+The response includes a rule version, evidence codes, point contributions, review-priority band and suggested engineering actions. This v1 is a transparent deterministic rules engine, not a trained predictive model or connected external AI service. Points rank review attention only; they are not a probability, clinical risk certification or device-safety decision. The endpoint never changes asset status, creates or closes work orders, changes inventory, or authorizes return to service. A qualified human reviewer remains responsible for every action.
 
 ## Inventory Mode & Unable To Locate
 | Method | Path | Body |
