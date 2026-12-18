@@ -42,8 +42,6 @@ const S = { meta: null, user: null };
 const UI_LANGUAGE_KEY = 'medicore.ui.language';
 const UI_TEXT = {
   ar: {
-    'Innovative solutions for better healthcare':'حلول مبتكرة لرعاية صحية أفضل',
-    'MediCore MEME — Innovative solutions for better healthcare':'MediCore MEME — حلول مبتكرة لرعاية صحية أفضل',
     'Dashboard':'لوحة التحكم','Scan / Find Asset':'مسح / البحث عن جهاز','Inventory Mode':'وضع الجرد',
     'Device Lookup':'البحث عن الأجهزة','Maintenance':'الصيانة','Equipment':'الأجهزة الطبية','Help Desk':'مكتب طلبات الخدمة',
     'Inventory':'المخزون','Vendors & Contracts':'الموردون والعقود','Compliance':'الامتثال','Knowledge':'المعرفة',
@@ -96,6 +94,7 @@ const UI_TEXT = {
     'Service Request':'طلب خدمة','Service Requests':'طلبات الخدمة','Recall':'استدعاء','Recalls':'الاستدعاءات',
     'Report':'تقرير','Reports':'التقارير','Documents':'المستندات','Document':'مستند',
     'Scan Asset':'مسح جهاز','Print labels':'طباعة الملصقات','Generate due PMs':'إنشاء الصيانة المستحقة',
+    'QR label print requests':'طلبات طباعة ملصقات QR','Hospital print station':'محطة الطباعة داخل المستشفى','Request hospital printing':'طلب الطباعة من محطة المستشفى','Copies per asset':'عدد النسخ لكل جهاز','Submit print request':'إرسال طلب الطباعة','Print station queue':'قائمة انتظار الطباعة','Requested by':'مقدم الطلب','Assets':'الأجهزة','Quantity':'الكمية','Requested':'تاريخ الطلب','Print preview':'معاينة الطباعة','Confirm printed':'تأكيد الطباعة','Approve':'اعتماد','Reject':'رفض','Start printing':'بدء الطباعة','Printed':'تمت الطباعة','Pending':'بانتظار الاعتماد','Approved':'معتمد للطباعة','Printing':'جارٍ الطباعة','Label material':'مادة الملصق','Printer station name':'اسم محطة الطباعة','PET/polyester label stock':'ملصق PET/Polyester صناعي','Permanent acrylic adhesive':'لاصق أكريليك دائم','Resin thermal-transfer ribbon':'شريط طباعة Resin حراري','Validate with hospital disinfectants':'اختبر مقاومة الملصق لمطهرات المستشفى قبل الشراء.','Print from the Windows workstation connected to the hospital label printer.':'اطبع من محطة Windows داخل المستشفى والمتصلة بطابعة الملصقات.','The requester name is taken from the signed-in account.':'يُسجل اسم مقدم الطلب تلقائياً من حسابه.','No print requests yet.':'لا توجد طلبات طباعة حتى الآن.','Copies':'نسخ','Urgent':'عاجل','Normal':'عادي','High':'مرتفع',
     'Choose a facility…':'اختر المنشأة…','Choose a department…':'اختر القسم…','Choose a department':'اختر القسم',
     'New ':'جديد ','Edit ':'تعديل ','Add ':'إضافة ','Select':'اختيار',
     'WO #':'رقم أمر العمل','Type':'النوع','Asset':'الجهاز','Priority':'الأولوية','Status':'الحالة','Due':'تاريخ الاستحقاق',
@@ -231,6 +230,152 @@ const UI_TEXT = {
   }
 };
 UI_TEXT.ar["My Work"] = "مهامي";
+
+Object.assign(UI_TEXT.ar, {
+  'Loading MediCore engineering dashboard…': 'جارٍ تحميل لوحة الهندسة الطبية…',
+  'MediCore Biomedical Engineering Dashboard': 'لوحة الهندسة الطبية - MediCore',
+  'Equipment status, maintenance delivery, rounds and explainable review indicators · ': 'حالة الأجهزة وتنفيذ الصيانة والجولات ومؤشرات المراجعة القابلة للتفسير · ',
+  'Create Work Order': 'إنشاء أمر عمل',
+  'Active medical assets': 'الأجهزة الطبية النشطة',
+  'Open maintenance work orders': 'أوامر الصيانة المفتوحة',
+  'Overdue work orders': 'أوامر العمل المتأخرة',
+  'Overdue PM schedules': 'خطط الصيانة الوقائية المتأخرة',
+  'Equipment out of service / awaiting parts': 'أجهزة خارج الخدمة أو بانتظار قطع الغيار',
+  'PM completion · due this month': 'إنجاز الصيانة الوقائية · المستحق هذا الشهر',
+  'Assets needing high-priority review': 'أجهزة تتطلب مراجعة بأولوية عالية',
+  'Active biomedical alerts': 'تنبيهات الهندسة الطبية النشطة',
+  'Biomedical rounds recorded': 'جولات الهندسة الطبية المسجلة',
+  'Unassigned maintenance work': 'أعمال صيانة غير مسندة',
+  'Assets requiring engineering review': 'أجهزة تتطلب مراجعة هندسية',
+  'Open full review': 'فتح المراجعة الكاملة',
+  'Rule-based review queue using recorded asset condition, PM, recall and inspection evidence. Human review remains mandatory.': 'قائمة مراجعة تعتمد على حالة الجهاز المسجلة والصيانة الوقائية والاستدعاءات وأدلة الفحص. تظل المراجعة البشرية إلزامية.',
+  'Asset': 'الجهاز',
+  'Description': 'الوصف',
+  'Review priority': 'أولوية المراجعة',
+  'Evidence': 'الأدلة',
+  'Maintenance delivery': 'تنفيذ الصيانة',
+  'PM Planner': 'مخطط الصيانة الوقائية',
+  'Awaiting supervisor sign-off': 'بانتظار اعتماد المشرف',
+  'Mean time to repair · 90 days': 'متوسط زمن الإصلاح · ٩٠ يوماً',
+  'Failure patterns by device model': 'أنماط الأعطال حسب طراز الجهاز',
+  'Historical · 365 days': 'سجل تاريخي · ٣٦٥ يوماً',
+  'Counts of completed corrective work orders with structured failure codes. These are not normalized failure rates or predictions.': 'أعداد أوامر الصيانة التصحيحية المكتملة ذات رموز الأعطال المنظمة. لا تمثل معدلات أعطال معيارية أو تنبؤات.',
+  'Device category': 'فئة الجهاز',
+  'Manufacturer / model': 'الشركة المصنّعة / الطراز',
+  'Most recorded failure codes': 'أكثر رموز الأعطال تسجيلاً',
+  'No coded corrective failure history in the last 365 days.': 'لا يوجد سجل لأعطال تصحيحية مرمّزة خلال آخر ٣٦٥ يوماً.',
+  'Recent Biomedical Rounds': 'أحدث جولات الهندسة الطبية',
+  'Round history': 'سجل الجولات',
+  'Recent inspection outcomes: ': 'نتائج الفحوصات الأخيرة: ',
+  ' needs attention · ': ' تحتاج إلى متابعة · ',
+  ' out of service · ': ' خارج الخدمة · ',
+  ' pending checks.': ' فحوصات معلّقة.',
+  'No biomedical rounds recorded yet.': 'لم تُسجل جولات هندسة طبية بعد.',
+  'Maintenance control': 'متابعة الصيانة',
+  'Libre CMMS remains the source of truth for assets, work orders, preventive maintenance, parts and service history.': 'يظل Libre CMMS المصدر الأساسي لسجلات الأجهزة وأوامر العمل والصيانة الوقائية وقطع الغيار وتاريخ الخدمة.',
+  'Open maintenance queue': 'فتح قائمة أعمال الصيانة',
+  'Biomedical inspection': 'الفحص الهندسي الطبي',
+  'Rounds capture observed condition. Inspection findings do not automatically change asset status or close maintenance work.': 'تسجل الجولات الحالة التي تمت ملاحظتها. ولا تغيّر نتائج الفحص حالة الجهاز تلقائياً أو تغلق أعمال الصيانة.',
+  'Open Daily Biomedical Rounds': 'فتح الجولات اليومية للهندسة الطبية',
+  'The dashboard could not load all CMMS data.': 'تعذر تحميل جميع بيانات نظام إدارة الصيانة.',
+  'No assets currently meet the immediate or high review rules.': 'لا توجد أجهزة تستوفي حالياً قواعد المراجعة الفورية أو العالية.',
+  'Immediate Review': 'مراجعة فورية',
+  'High Review': 'مراجعة ذات أولوية عالية'
+});
+
+
+Object.assign(UI_TEXT.ar, {
+  'Engineering Review': 'المراجعة الهندسية',
+  'MediCore Engineering Review': 'المراجعة الهندسية - MediCore',
+  'Evidence-based equipment prioritization from existing CMMS records.': 'ترتيب أولويات مراجعة الأجهزة استناداً إلى السجلات الحالية في النظام.',
+  'All facilities': 'كل المنشآت',
+  'All departments': 'كل الأقسام',
+  'Updating engineering review…': 'جارٍ تحديث المراجعة الهندسية…',
+  'Immediate Review': 'مراجعة فورية',
+  'High Review': 'مراجعة ذات أولوية عالية',
+  'Review': 'مراجعة',
+  'Monitor': 'متابعة',
+  'Routine': 'اعتيادي',
+  'points': 'نقاط',
+  'Current asset register condition': 'الحالة الحالية في سجل الجهاز',
+  'Criticality: ': 'درجة الأهمية: ',
+  'Latest completed round: ': 'آخر جولة مكتملة: ',
+  'Maintenance context': 'بيانات الصيانة',
+  'Maintenance trend indicators': 'مؤشرات اتجاهات الصيانة',
+  'Failure patterns by device model': 'أنماط الأعطال حسب طراز الجهاز',
+  'Last 365 days': 'آخر ٣٦٥ يوماً',
+  'Completed corrective work orders grouped by recorded category, manufacturer and model. These are historical counts, not failure rates or predictions.': 'أوامر الصيانة التصحيحية المكتملة مجمّعة حسب الفئة والشركة المصنّعة والطراز المسجل. هذه أعداد تاريخية وليست معدلات أعطال أو تنبؤات.',
+  'No coded completed corrective work orders were found in the selected period.': 'لم تُسجل أوامر صيانة تصحيحية مكتملة برموز أعطال خلال الفترة المحددة.',
+
+  'Descriptive history only — not a failure prediction.': 'مؤشرات وصفية للسجل فقط — وليست تنبؤاً بالأعطال.',
+  'Recent 90 days: ': 'آخر ٩٠ يوماً: ',
+  'Previous 90 days: ': 'الـ٩٠ يوماً السابقة: ',
+  'Most repeated failure code: ': 'أكثر رمز عطل تكراراً: ',
+  'No repeated pattern detected in the available history.': 'لم يظهر نمط تكرار واضح في السجل المتاح.',
+  'Insufficient History': 'سجل غير كافٍ',
+  'Pattern To Review': 'نمط يحتاج إلى مراجعة',
+  'No Clear Increase Detected': 'لم تُرصد زيادة واضحة',
+  'Overdue PM schedules: ': 'خطط الصيانة المتأخرة: ',
+  'Open recall associations: ': 'ارتباطات الاستدعاء المفتوحة: ',
+  'Registered risk score: ': 'درجة المخاطر المسجلة: ',
+  'No active evidence triggers.': 'لا توجد مؤشرات نشطة تستدعي المراجعة.',
+  'Recorded in CMMS': 'مسجل في نظام إدارة الصيانة',
+  'Evidence used': 'الأدلة المستخدمة',
+  'Suggested engineering actions': 'الإجراءات الهندسية المقترحة',
+  'Prepare work order': 'تجهيز أمر عمل',
+  'No matching assets were found.': 'لم يتم العثور على أجهزة مطابقة.',
+  'Rule-based engineering decision support · version ': 'دعم القرار الهندسي المعتمد على القواعد · الإصدار ',
+  'This is an explainable deterministic rules engine, not a trained predictive AI model.': 'هذه آلية قواعد واضحة وقابلة للتفسير، وليست نموذج ذكاء اصطناعي تنبؤياً مدرّباً.',
+  'Points rank review attention only; they are not a probability, clinical risk certification or device-safety decision. Qualified human reviewers are responsible for every action.': 'تُستخدم النقاط لترتيب أولويات المراجعة فقط، ولا تمثل احتمالاً إحصائياً أو اعتماداً للمخاطر السريرية أو حكماً بسلامة الجهاز. يظل القرار لكل إجراء مسؤولية المختص البشري.',
+  'Asset is currently Out of Service': 'الجهاز مسجل حالياً خارج الخدمة',
+  'Asset is awaiting parts': 'الجهاز بانتظار قطع الغيار',
+  'Latest completed round recorded Out of Service': 'آخر جولة مكتملة سجلت أن الجهاز خارج الخدمة',
+  'Latest completed round recorded Needs Attention': 'آخر جولة مكتملة سجلت أن الجهاز يحتاج إلى متابعة',
+  'Biomedical round requires follow-up': 'جولة الهندسة الطبية تتطلب متابعة',
+  'Open recall / field safety notice applies': 'يوجد استدعاء مفتوح أو إشعار سلامة ميداني ينطبق على الجهاز',
+  'Preventive maintenance is overdue': 'الصيانة الوقائية متأخرة',
+  'Asset criticality is Life Support': 'تصنيف الجهاز هو دعم الحياة',
+  'Asset criticality is High': 'تصنيف أهمية الجهاز مرتفع',
+  'High user-entered asset risk score': 'درجة مخاطر مرتفعة مدخلة في سجل الجهاز',
+  'Test equipment calibration is overdue': 'معايرة جهاز الاختبار متأخرة',
+  'Cybersecurity review flag': 'مؤشر يستدعي مراجعة الأمن السيبراني',
+  'Engineering Decision Log': 'سجل القرارات الهندسية',
+  'Human-reviewed decisions captured against the evidence available at the time of review.': 'القرارات التي وثقها المهندسون بناءً على الأدلة المتاحة وقت المراجعة.',
+  'Record engineering decision': 'تسجيل القرار الهندسي',
+  'Record the engineering rationale and next review or follow-up.': 'سجّل المبررات الهندسية وموعد المراجعة أو المتابعة التالية.',
+  'Decision': 'القرار',
+  'Engineering rationale (required)': 'المبررات الهندسية (مطلوبة)',
+  'This records the human decision only. It does not change the asset, work order or inventory.': 'هذا يسجل القرار البشري فقط ولا يغيّر الجهاز أو أمر العمل أو المخزون.',
+  'Action Planned': 'تم التخطيط للإجراء',
+  'Deferred': 'مؤجل',
+  'Not Applicable': 'لا ينطبق',
+  'Escalated': 'تم التصعيد',
+  'More Information Required': 'تتطلب معلومات إضافية',
+  'Save decision': 'حفظ القرار',
+  'Engineering decision saved': 'تم حفظ القرار الهندسي',
+  'Enter at least five characters of engineering rationale.': 'أدخل خمسة أحرف على الأقل لتوضيح المبررات الهندسية.',
+  'Decision history': 'سجل القرارات',
+  'Date': 'التاريخ',
+  'Reviewer': 'المراجع',
+  'Work order': 'أمر العمل',
+  'Rationale': 'المبررات',
+  'Evidence snapshot': 'ملخص الأدلة',
+  'No engineering decisions have been recorded.': 'لم يتم تسجيل قرارات هندسية بعد.',
+  'Decision history records the human reviewer’s rationale and a snapshot of the rule evidence. It is not an automatic authorization to repair, release or return equipment to clinical use.': 'يسجل سجل القرارات مبررات المراجع البشري وملخص الأدلة المستخدمة. ولا يمثل تصريحاً تلقائياً بالإصلاح أو الإطلاق أو إعادة الجهاز للاستخدام السريري.',
+  'MediCore AI Assistant': 'مساعد MediCore للذكاء الاصطناعي',
+  'Loading MediCore AI assistant…': 'جارٍ تحميل مساعد MediCore للذكاء الاصطناعي…',
+  'Select equipment': 'اختر الجهاز',
+  'Engineering question': 'السؤال الهندسي',
+  'Ask MediCore AI': 'اسأل MediCore AI',
+  'Consulting AI…': 'جارٍ استشارة الذكاء الاصطناعي…',
+  'AI provider is configured. Each request sends only the selected equipment and maintenance evidence plus your question.': 'تم إعداد مزود الذكاء الاصطناعي. يرسل كل طلب بيانات الجهاز والصيانة المختارة وسؤالك فقط.',
+  'AI assistance is not configured. An administrator must set MEDICORE_AI_API_KEY on the Windows server. No external AI request will be made until configured.': 'لم يتم إعداد مساعد الذكاء الاصطناعي. يجب على المسؤول ضبط MEDICORE_AI_API_KEY على خادم Windows. لن يتم إرسال أي طلب خارجي قبل الإعداد.',
+  'Do not enter patient names, medical record numbers, clinical notes or other patient-identifiable information. AI advice is not a safety certification or authorization to return equipment to clinical use.': 'لا تدخل أسماء المرضى أو أرقام ملفاتهم أو الملاحظات السريرية أو أي بيانات تكشف هويتهم. توصيات الذكاء الاصطناعي ليست شهادة سلامة ولا تصريحاً بإعادة الجهاز للاستخدام السريري.',
+  'Evidence codes: ': 'رموز الأدلة: ',
+  'Confirm external AI data sharing before sending.': 'يجب الموافقة على مشاركة البيانات مع مزود الذكاء الاصطناعي الخارجي قبل الإرسال.',
+  'I approve sending this equipment and maintenance context and my question to the configured external AI provider. I confirm that my question contains no patient-identifiable information.': 'أوافق على إرسال بيانات الجهاز والصيانة وسؤالي إلى مزود الذكاء الاصطناعي الخارجي المُعدّ. وأؤكد أن سؤالي لا يحتوي على معلومات تكشف هوية أي مريض.'
+});
+
 UI_TEXT.ar["My open tasks"] = "مهامي المفتوحة";
 UI_TEXT.ar["Overdue"] = "متأخر";
 UI_TEXT.ar["In progress"] = "قيد التنفيذ";
@@ -421,7 +566,7 @@ async function boot() {
 
 function authShell(title, ...kids) {
   $('#app').replaceChildren(h('div', { class: 'auth' }, h('div', { class: 'card stack' },
-    h('div', { class: 'logo' }, h('img', { src: '/medicore-logo.svg', alt: 'MediCore — Innovative Solutions for Better Healthcare' })),
+    h('div', { class: 'logo' }, h('img', { src: '/medicore-logo.svg', alt: 'MediCore CMMS AI — Healthcare Technology Management' })),
     h('div', { class: 'auth-tools' }, languageButton()),
     h('h1', { class: 'auth-title' }, title),
     ...kids,
@@ -562,17 +707,25 @@ async function logout() {
 // ======================================================================
 async function startApp() {
   S.meta = await api('GET', '/api/meta');
-  document.title = `${S.meta.org_name} - MediCore`; 
+  document.title = `MediCore CMMS AI - ${S.meta.org_name}`; 
   const groups = {};
   for (const e of Object.values(S.meta.entities)) if (e.group) (groups[e.group] = groups[e.group] || []).push(e);
   const order = ['Maintenance', 'Equipment', 'Help Desk', 'Inventory', 'Vendors & Contracts', 'Compliance', 'Knowledge', 'People', 'Organization'];
   const isMgr = ['admin', 'supervisor'].includes(S.user.role);
   const side = h('nav', { class: 'side', id: 'main-nav', 'aria-label': 'Main navigation' },
-    h('div', { class: 'brand' }, h('img', { src: '/medicore-logo-light.svg', alt: 'MediCore — Innovative Solutions for Better Healthcare' })),
+    h('div', { class: 'brand' }, h('img', { src: '/medicore-logo-light.svg', alt: 'MediCore CMMS AI — Healthcare Technology Management' })),
     S.user.role !== 'requester' ? h('a', { href: '#/dashboard' }, 'Dashboard') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/my-work' }, 'My Work') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/scan' }, 'Scan / Find Asset') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/inventory' }, 'Inventory Mode') : null,
+    ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/label-requests' }, 'QR label print requests') : null,
+    ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-rounds' }, 'Daily Biomedical Rounds') : null,
+    ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-overview' }, 'MediCore MEME Overview') : null,
+    ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-alerts' }, 'Biomedical Alerts') : null,
+    ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-reports' }, 'MEME Reports') : null,
+    ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-engineering-review' }, 'Engineering Review') : null,
+    ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-decisions' }, 'Engineering Decision Log') : null,
+    ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-ai' }, 'MediCore AI Assistant') : null,
     S.user.role !== 'requester' ? h('a', { href: '#/lookup' }, 'Device Lookup') : null,
     ...order.filter(g => groups[g]).flatMap(g => [h('div', { class: 'grp' }, g), ...groups[g].flatMap(e => [h('a', { href: `#/list/${e.name}` }, e.plural),
       e.name === 'pm_schedules' && S.user.role !== 'requester' ? h('a', { href: '#/pm-planner' }, 'PM Planner') : null])]),
@@ -697,8 +850,16 @@ async function route() {
     if (parts[0] === 'lookup') return viewDeviceLookup(content, params);
     if (parts[0] === 'pm-planner') return await viewPmPlanner(content, params);
     if (parts[0] === 'inventory') return parts[1] ? await viewInventory(content, Number(parts[1])) : await viewInventoryStart(content);
+    if (parts[0] === 'medicore-rounds') return parts[1] ? await viewBiomedicalRound(content, Number(parts[1])) : await viewBiomedicalRounds(content);
+    if (parts[0] === 'medicore-overview') return await viewMemeOverview(content);
+    if (parts[0] === 'medicore-alerts') return await viewBiomedicalAlerts(content);
+    if (parts[0] === 'medicore-reports') return await viewMemeReports(content);
+    if (parts[0] === 'medicore-engineering-review') return await viewEngineeringReview(content);
+    if (parts[0] === 'medicore-decisions') return await viewEngineeringDecisionLog(content);
+    if (parts[0] === 'medicore-ai') return await viewMediCoreAiAssistant(content, params);
     if (parts[0] === 'run') return await viewRun(content, Number(parts[1]));
     if (parts[0] === 'labels') return await viewLabels(content, params);
+    if (parts[0] === 'label-requests') return await viewLabelRequests(content);
     if (parts[0] === 'about') return viewAbout(content);
     if (parts[0] && ent(parts[0])) {
       if (parts[1] === 'new') return viewForm(content, parts[0], null, params);
@@ -709,6 +870,78 @@ async function route() {
   } catch (e) {
     if (e.status !== 401 && e.status !== 428) content.replaceChildren(h('div', { class: 'banner bad' }, e.message));
   }
+}
+
+// MediCore CMMS AI - Daily Biomedical Rounds
+async function viewBiomedicalRounds(el) {
+  const [rounds, facilities, departments] = await Promise.all([
+    api('GET', '/api/medicore/rounds'), api('GET', '/api/e/facilities?limit=500'), api('GET', '/api/e/departments?limit=1000'),
+  ]);
+  const fs = facilities.rows || [], ds = departments.rows || [];
+  const facility = h('select', {}, h('option', { value: '' }, 'Select facility'), ...fs.map(x => h('option', { value: x.id }, x.name)));
+  const department = h('select', {}, h('option', { value: '' }, 'Select department'));
+  facility.addEventListener('change', () => department.replaceChildren(h('option', { value: '' }, 'Select department'),
+    ...ds.filter(x => String(x.facility_id) === facility.value).map(x => h('option', { value: x.id }, x.name))));
+  const start = h('button', { class: 'btn primary', onclick: async () => {
+    if (!facility.value || !department.value) return toast('Select a facility and department first', true);
+    try { const r = await api('POST', '/api/medicore/rounds', { facility_id: Number(facility.value), department_id: Number(department.value) }); go('#/medicore-rounds/' + r.id); }
+    catch (e) { fail(e); }
+  } }, 'Start daily round');
+  const history = rounds.length ? h('div', { class: 'table-wrap' }, h('table', {},
+    h('thead', {}, h('tr', {}, ['Date','Facility','Department','Progress','Status',''].map(x => h('th', {}, x)))),
+    h('tbody', {}, rounds.map(r => h('tr', {}, h('td', {}, r.round_date), h('td', {}, r.facility || '—'),
+      h('td', {}, r.department || '—'), h('td', {}, r.reviewed_items + '/' + r.total_items), h('td', {}, pill(r.status)),
+      h('td', {}, h('a', { class: 'btn small', href: '#/medicore-rounds/' + r.id }, 'Open'))))))) :
+    h('div', { class: 'card muted' }, 'No biomedical rounds recorded yet.');
+  el.replaceChildren(h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Daily Biomedical Rounds'),
+    h('div', { class: 'muted' }, 'Inspect equipment condition by department. Separate from physical inventory.'))),
+    h('div', { class: 'card' }, h('h2', {}, 'Start a round'), h('div', { class: 'toolbar' },
+      h('div', { style: 'min-width:220px;flex:1' }, h('label', {}, 'Facility'), facility),
+      h('div', { style: 'min-width:220px;flex:1' }, h('label', {}, 'Department'), department), start)),
+    h('h2', {}, 'Round history'), history);
+}
+async function viewBiomedicalRound(el, id) {
+  let data = await api('GET', '/api/medicore/rounds/' + id);
+  const render = () => {
+    const r = data.round, pending = data.items.filter(x => x.status === 'Pending').length;
+    const cards = data.items.map(item => {
+      const status = h('select', {}, ...['Pending','Operational','Needs Attention','Out of Service','Not Available'].map(v => h('option', { value: v }, v)));
+      status.value = item.status;
+      const findings = h('textarea', { rows: 2, placeholder: 'Inspection findings / observed condition' }); findings.value = item.findings || '';
+      const action = h('input', { type: 'checkbox', checked: !!item.action_required });
+      const save = h('button', { class: 'btn small primary', disabled: r.status !== 'In Progress', onclick: async () => {
+        try { data = await api('PUT', '/api/medicore/rounds/' + id + '/items/' + item.id,
+          { status: status.value, findings: findings.value, action_required: action.checked }); toast('Inspection result saved'); render(); }
+        catch (e) { fail(e); }
+      } }, 'Save result');
+      return h('div', { class: 'card' }, h('div', { class: 'page-head' },
+        h('div', {}, h('strong', {}, item.asset_tag || ('Asset #' + item.asset_id)),
+          h('div', {}, [item.manufacturer, item.model || item.description].filter(Boolean).join(' ')),
+          h('div', { class: 'muted small' }, 'Asset register status: ' + (item.asset_status || '—'))),
+        h('span', { class: 'pill' }, item.status)),
+        h('div', { class: 'grid g2' }, h('div', {}, h('label', {}, 'Inspection result'), status),
+          h('div', {}, h('label', {}, 'Findings'), findings)),
+        h('label', { class: 'check' }, action, ' Action / follow-up required'),
+        h('div', { class: 'toolbar' },
+          save,
+          h('a', { class: 'btn small', href: '#/medicore-ai?asset_id=' + item.asset_id + '&source=daily-round' }, 'Ask MediCore AI'),
+          item.reviewed_by ? h('span', { class: 'muted small' }, 'Reviewed by ' + item.reviewed_by) : null));
+    });
+    el.replaceChildren(h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Biomedical Round #' + r.id),
+      h('div', { class: 'muted' }, [r.facility, r.department, r.round_date].filter(Boolean).join(' · '))),
+      h('div', { class: 'actions' }, h('a', { class: 'btn', href: '#/medicore-rounds' }, 'Round history'),
+        r.status === 'In Progress' ? h('button', { class: 'btn primary', onclick: async () => {
+          if (pending) return toast(pending + ' equipment item(s) still pending', true);
+          try { data = await api('POST', '/api/medicore/rounds/' + id + '/complete', { notes: r.notes || '' }); toast('Round completed'); render(); }
+          catch (e) { fail(e); }
+        } }, 'Complete round') : h('span', { class: 'pill ok' }, 'Completed'))),
+      h('div', { class: 'kpis' },
+        h('div', { class: 'kpi' }, h('div', { class: 'v' }, data.items.length), h('div', { class: 'l' }, 'Equipment in round')),
+        h('div', { class: 'kpi' }, h('div', { class: 'v' }, data.items.length - pending), h('div', { class: 'l' }, 'Inspected')),
+        h('div', { class: 'kpi ' + (pending ? 'warn' : 'ok') }, h('div', { class: 'v' }, pending), h('div', { class: 'l' }, 'Pending inspections'))),
+      ...cards);
+  };
+  render();
 }
 
 // ======================================================================
@@ -1970,6 +2203,8 @@ async function viewSettings(el) {
     label_code: h('select', {}, h('option', { value: 'qr' }, 'QR code'), h('option', { value: 'barcode' }, 'Barcode (Code 128)'), h('option', { value: 'both' }, 'QR code + barcode')),
     label_qr_content: h('select', {}, h('option', { value: 'url' }, 'Service request link (any phone camera)'), h('option', { value: 'tag' }, 'Asset tag only')),
     label_size: h('select', {}, Object.entries(LABEL_SIZES).map(([k, v]) => h('option', { value: k }, v.label))),
+    label_printer_station: h('input', { type: 'text', value: s.settings.label_printer_station || 'MediCore Hospital Print Station' }),
+    label_material_spec: h('textarea', { rows: 2 }, s.settings.label_material_spec || 'Industrial PET/polyester + permanent acrylic adhesive + resin thermal-transfer ribbon'),
   };
   inp.portal_enabled.value = s.settings.portal_enabled === '0' ? '0' : '1';
   inp.label_code.value = s.settings.label_code || 'qr';
@@ -1991,7 +2226,9 @@ async function viewSettings(el) {
       field('Escalate Emergency WOs after (hours)', inp.sla_emergency_hours), field('Escalate Urgent WOs after (hours)', inp.sla_urgent_hours), field('Escalate High WOs after (hours)', inp.sla_high_hours),
       h('div', { class: 'section-title' }, 'Asset labels (defaults; can be changed when printing)'),
       field('Code type', inp.label_code), field('QR code contains', inp.label_qr_content, 'The service request link lets anyone scan with a phone camera to report a problem with that device. Requires Public URL.'),
-      field('Label size', inp.label_size)),
+      field('Label size', inp.label_size),
+      field('Printer station name', inp.label_printer_station, 'Name of the shared Windows workstation inside the hospital that is connected to the label printer.'),
+      field('Label material', inp.label_material_spec, 'Recommended baseline only: validate adhesive, ribbon and face stock against the actual disinfectants, moisture and device surfaces before procurement.')),
     h('button', { class: 'btn primary', style: 'margin-top:1rem', onclick: () => api('PUT', '/api/settings', Object.fromEntries(Object.entries(inp).map(([k, i]) => [k, i.value])))
       .then(async () => { S.meta = await api('GET', '/api/meta'); localStorage.removeItem('libre.labels'); toast('Settings saved'); }).catch(fail) }, 'Save settings')),
     emailSettingsCard(s),
@@ -2558,6 +2795,7 @@ async function viewPmPlanner(el, params) {
     const unsched = st.tab === 'unscheduled';
     const head = unsched ? ['Asset', 'Model', 'Device Type', 'Department', 'Criticality', 'Model PM interval']
       : ['Asset', 'Model', 'Device Type', 'Department', st.tab === 'month' ? 'Due in month' : 'Next due', 'Every', 'Team / Technician', 'Est. hours'];
+    if (writer) head.push('AI assistance');
     const allOnPage = r.rows.length && r.rows.every(x => st.selected.has(keyOf(x)));
     const headBox = writer ? h('input', { type: 'checkbox', checked: allOnPage, onchange: ev => { r.rows.forEach(x => (ev.target.checked ? st.selected.set(keyOf(x), x) : st.selected.delete(keyOf(x)))); st.allMatching = false; refreshListOnly(); } }) : null;
     function refreshListOnly() { drawRows(); drawBar(); }
@@ -2570,6 +2808,7 @@ async function viewPmPlanner(el, params) {
           ? [h('a', { href: `#/assets/${x.asset_id}` }, x.asset_tag), `${x.manufacturer || ''} ${x.model || ''}`, x.category || '', x.department || '', pill(x.criticality), x.pm_interval_months ? `${x.pm_interval_months} mo` : h('span', { class: 'muted' }, 'not set')]
           : [h('a', { href: `#/assets/${x.asset_id}` }, x.asset_tag), `${x.manufacturer || ''} ${x.model || ''}`, x.category || '', x.department || '',
             x.occurrence < today() ? h('span', { class: 'pill bad' }, x.occurrence) : x.occurrence, `${x.interval_months} mo`, [x.team, x.technician].filter(Boolean).join(' / '), x.est_hours];
+        if (writer) cells.push(h('a', { class: 'btn small', href: '#/medicore-ai?asset_id=' + x.asset_id + '&source=pm-planner' }, 'Ask MediCore AI'));
         const tr = h('tr', { class: st.selected.has(k) ? 'selected' : '' }, writer ? h('td', { class: 'sel' }, cb) : null, cells.map(c => h('td', {}, c)));
         return tr;
       }));
@@ -2708,8 +2947,17 @@ const LABEL_SIZES = {
 const portalUrl = tag => `${(S.meta.labels.public_url || location.origin).replace(/\/+$/, '')}/portal?asset=${encodeURIComponent(tag)}`;
 
 async function viewLabels(el, params) {
-  const r = params.ids ? { rows: await Promise.all(params.ids.split(',').map(i => api('GET', `/api/e/assets/${i}`).then(x => x.row))) }
-    : await api('GET', '/api/e/assets?' + qs({ view: params.view, limit: 1000 }));
+  let printCopies = Math.max(1, Math.min(100, Number(params.copies) || 1));
+  let r;
+  if (params.request) {
+    const job = await api('GET', `/api/label-requests/${Number(params.request)}/preview`);
+    printCopies = job.quantity;
+    r = { rows: await Promise.all(job.asset_ids.map(i => api('GET', `/api/e/assets/${i}`).then(x => x.row))) };
+  } else if (params.ids) {
+    r = { rows: await Promise.all(params.ids.split(',').map(i => api('GET', `/api/e/assets/${i}`).then(x => x.row))) };
+  } else {
+    r = await api('GET', '/api/e/assets?' + qs({ view: params.view, limit: 1000 }));
+  }
   // Defaults come from Settings; choices made here are remembered on this device.
   const saved = JSON.parse(localStorage.getItem('libre.labels') || '{}');
   const opt = { code: S.meta.labels.code, qr_content: S.meta.labels.qr_content, size: S.meta.labels.size, perPage: false, ...saved };
@@ -2743,29 +2991,621 @@ async function viewLabels(el, params) {
     const sz = LABEL_SIZES[opt.size];
     sheet.className = 'label-sheet' + (opt.perPage ? ' per-page' : '') + (sz.sheet ? ' avery' : '');
     pageStyle.textContent = opt.perPage ? `@media print { @page { size: ${sz.w}in ${sz.h}in; margin: 0; } }` : '';
-    sheet.replaceChildren(...r.rows.map(label));
+    sheet.replaceChildren(...r.rows.flatMap(asset => Array.from({ length: printCopies }, () => label(asset))));
     const host = (S.meta.labels.public_url || location.origin);
     warn.replaceChildren(opt.code !== 'barcode' && opt.qr_content === 'url' && /\/\/(localhost|127\.|\[::1\])/.test(host)
       ? h('div', { class: 'banner warn' }, `QR codes will point to ${host}, which phones cannot reach. An administrator should set Settings → Public URL to the address staff use (e.g. https://cmms.hospital.org).`) : '');
   }
   el.replaceChildren(
-    h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Asset Labels'), h('div', { class: 'muted small' }, `${r.rows.length} label(s)`)),
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: () => window.print() }, 'Print'))),
+    h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Asset Labels'), h('div', { class: 'muted small' }, `${r.rows.length} asset(s) · ${printCopies} copy/copies each`)),
+      h('div', { class: 'actions' }, h('a', { class: 'btn', href: '#/label-requests' }, 'Print station queue'),
+        params.request ? h('button', { class: 'btn primary', onclick: () => window.print() }, 'Print approved labels') : null)),
     h('div', { class: 'card toolbar no-print', style: 'align-items:flex-end' },
       h('div', {}, h('label', { class: 'small muted' }, 'Code type'), sel('code', { qr: 'QR code', barcode: 'Barcode (Code 128)', both: 'QR code + barcode' })),
       h('div', {}, h('label', { class: 'small muted' }, 'QR code contains'), sel('qr_content', { url: 'Service request link (any phone camera)', tag: 'Asset tag only' })),
       h('div', {}, h('label', { class: 'small muted' }, 'Label size'), sel('size', Object.fromEntries(Object.entries(LABEL_SIZES).map(([k, v]) => [k, v.label])))),
-      h('label', { class: 'check', style: 'padding-bottom:.5rem' }, perPage, 'One label per page (thermal label printer)')),
-    h('div', { class: 'no-print' }, warn), pageStyle, sheet);
+      h('label', { class: 'check', style: 'padding-bottom:.5rem' }, perPage, 'One label per page (thermal label printer)'),
+      !params.request && ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('div', { class: 'label-request-controls' },
+        h('label', {}, 'Copies per asset', h('input', { type: 'number', min: 1, max: 100, value: '1', id: 'label-copies' })),
+        h('label', {}, 'Priority', h('select', { id: 'label-priority' }, h('option', { value: 'Normal' }, 'Normal'), h('option', { value: 'High' }, 'High'), h('option', { value: 'Urgent' }, 'Urgent'))),
+        h('button', { class: 'btn primary', onclick: async () => {
+          const copies = Number($('#label-copies').value);
+          if (!Number.isInteger(copies) || copies < 1 || copies > 100) return toast('Copies must be between 1 and 100', true);
+          const result = await api('POST', '/api/label-requests', { asset_ids: r.rows.map(x => x.id), quantity: copies, priority: $('#label-priority').value }).catch(fail);
+          if (result) { toast(`Print request #${result.id} submitted by ${result.requested_by_name}`); go('#/label-requests'); }
+        } }, 'Request hospital printing')) : null),
+    h('div', { class: 'no-print' }, warn,
+      h('div', { class: 'banner info' }, `${S.meta.labels.printer_station || 'MediCore Hospital Print Station'} · ${S.meta.labels.material_spec || 'Industrial PET/polyester + permanent acrylic adhesive + resin thermal-transfer ribbon'}. Validate the chosen stock against hospital disinfectants before procurement.`)), pageStyle, sheet);
   render();
 }
 
+async function viewLabelRequests(el) {
+  const result = await api('GET', '/api/label-requests');
+  const rows = result.rows || [];
+  const manager = ['admin', 'supervisor'].includes(S.user.role);
+  const station = h('input', { type: 'text', value: S.meta.labels.printer_station || 'MediCore Hospital Print Station' });
+  const cards = rows.map(row => {
+    const assetIds = row.asset_ids || JSON.parse(row.asset_ids_json || '[]');
+    const preview = manager && ['Printing', 'Printed'].includes(row.status)
+      ? h('button', { class: 'btn small primary', onclick: () => {
+        const query = new URLSearchParams({ ids: assetIds.join(','), copies: String(row.quantity), request: String(row.id) });
+        window.open('/#/labels?' + query.toString(), '_blank', 'noopener');
+      } }, 'Print preview') : null;
+    const actions = [];
+    if (manager && row.status === 'Pending') {
+      actions.push(h('button', { class: 'btn small primary', onclick: async () => { await api('POST', `/api/label-requests/${row.id}/action`, { action: 'approve' }); toast('Request approved'); route(); } }, 'Approve'));
+      actions.push(h('button', { class: 'btn small danger', onclick: async () => { await api('POST', `/api/label-requests/${row.id}/action`, { action: 'reject' }); toast('Request rejected'); route(); } }, 'Reject'));
+    }
+    if (manager && row.status === 'Approved') actions.push(h('button', { class: 'btn small', onclick: async () => { await api('POST', `/api/label-requests/${row.id}/action`, { action: 'start', station_name: station.value }); toast('Print job started'); route(); } }, 'Start printing'));
+    if (manager && row.status === 'Printing') actions.push(h('button', { class: 'btn small', onclick: async () => { await api('POST', `/api/label-requests/${row.id}/action`, { action: 'printed' }); toast('Print completion recorded'); route(); } }, 'Confirm printed'));
+    if (manager && row.status === 'Printed') actions.push(h('button', { class: 'btn small', onclick: async () => { await api('POST', `/api/label-requests/${row.id}/action`, { action: 'printed' }); toast('Reprint recorded'); route(); } }, 'Record reprint'));
+    return h('div', { class: 'card label-request-card' },
+      h('div', { class: 'section-title' }, `Request #${row.id}`, pill(row.status)),
+      h('div', { class: 'fields' },
+        h('div', {}, h('div', { class: 'k' }, 'Requested by'), h('strong', {}, row.requested_by_name), h('div', { class: 'small muted' }, '@' + row.requested_by_username)),
+        h('div', {}, h('div', { class: 'k' }, 'Assets'), h('strong', {}, row.asset_count), h('div', { class: 'small muted' }, (row.asset_tags || []).join(', '))),
+        h('div', {}, h('div', { class: 'k' }, 'Copies per asset'), h('strong', {}, row.quantity)),
+        h('div', {}, h('div', { class: 'k' }, 'Priority'), pill(row.priority)),
+        h('div', {}, h('div', { class: 'k' }, 'Department(s)'), row.department_summary || '—'),
+        h('div', {}, h('div', { class: 'k' }, 'Submitted'), dt(row.created_at)),
+        h('div', {}, h('div', { class: 'k' }, 'Print station'), row.station_name),
+        h('div', {}, h('div', { class: 'k' }, 'Label material'), row.label_material || '—')),
+      row.approved_by_name ? h('div', { class: 'small muted' }, 'Approved by ' + row.approved_by_name) : null,
+      row.printed_by_name ? h('div', { class: 'small muted' }, 'Printed by ' + row.printed_by_name + ' · ' + dt(row.printed_at) + ' · Reprints: ' + row.reprint_count) : null,
+      h('div', { class: 'actions' }, preview, ...actions));
+  });
+  el.replaceChildren(
+    h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'QR label print requests'), h('div', { class: 'muted' }, 'Requests from staff are reviewed and printed at the shared workstation inside the hospital.')),
+      h('div', { class: 'actions' }, h('a', { class: 'btn', href: '#/list/assets' }, 'Equipment'), h('a', { class: 'btn', href: '#/labels?view=active' }, 'Create labels'))),
+    manager ? h('div', { class: 'card form' }, h('h2', {}, 'Hospital print station'), h('label', {}, 'Printer station name', station),
+      h('p', { class: 'muted small' }, 'Use this page on the Windows workstation physically connected to the hospital thermal-transfer label printer. The browser print dialog sends the approved label sheet to the printer selected by the operator.')) : null,
+    h('div', { class: 'banner info' }, 'Recommended label stock: industrial PET/polyester face stock, permanent acrylic adhesive and resin thermal-transfer ribbon. Confirm resistance to the hospital’s actual disinfectants, moisture, heat and abrasion using sample labels before bulk purchase.'),
+    cards.length ? cards : h('div', { class: 'card muted' }, 'No print requests yet.'));
+}
+
 function viewAbout(el) {
-  el.replaceChildren(h('div', { class: 'card', style: 'max-width:720px' }, h('h1', {}, 'MediCore'), h('p', { class: 'muted' }, 'Innovative Solutions for Better Healthcare'),
+  el.replaceChildren(h('div', { class: 'card', style: 'max-width:720px' }, h('h1', {}, 'MediCore CMMS AI'), h('p', { class: 'muted' }, 'Healthcare Technology Management · Biomedical Equipment Management'),
     h('p', {}, `Version ${S.meta.version}`),
     h('p', {}, 'MediCore provides a clear, branded workspace for healthcare technology management and medical equipment service.'),
     h('p', {}, 'This edition is based on Libre CMMS. Copyright © 2026 CreativeMed LLC. Licensed under the GNU Affero General Public License v3.0 or later. This program comes with ABSOLUTELY NO WARRANTY. The source code is available to all users of this server under the terms of the AGPL.'),
     h('p', { class: 'muted small' }, 'The underlying platform supports regulatory documentation but does not by itself establish compliance with any standard. Results, signatures and automated recommendations must be reviewed by qualified personnel.')));
+}
+
+
+ 
+
+ 
+
+ 
+
+ 
+// Explainable engineering prioritization over existing CMMS evidence.
+// The rules are transparent and read-only; the points are not a prediction.
+async function viewEngineeringReview(el) {
+  el.replaceChildren(h('div', { class: 'boot' }, 'Loading engineering review…'));
+  try {
+    const [facilities, departments] = await Promise.all([
+      api('GET', '/api/e/facilities?limit=500'),
+      api('GET', '/api/e/departments?limit=1000'),
+    ]);
+    const facility = h('select', {}, h('option', { value: '' }, 'All facilities'),
+      ...(facilities.rows || []).map(x => h('option', { value: x.id }, x.name)));
+    const department = h('select', {}, h('option', { value: '' }, 'All departments'));
+    const refreshDepartments = () => department.replaceChildren(
+      h('option', { value: '' }, 'All departments'),
+      ...(departments.rows || []).filter(x => !facility.value || String(x.facility_id) === facility.value)
+        .map(x => h('option', { value: x.id }, x.name))
+    );
+    facility.addEventListener('change', () => { refreshDepartments(); load(); });
+    department.addEventListener('change', load);
+    const results = h('div');
+    const summary = report => {
+      const s = report.summary || {};
+      return h('div', { class: 'kpis' },
+        h('div', { class: 'kpi bad' }, h('div', { class: 'v' }, s.immediate_review || 0), h('div', { class: 'l' }, 'Immediate review')),
+        h('div', { class: 'kpi warn' }, h('div', { class: 'v' }, s.high_review || 0), h('div', { class: 'l' }, 'High review')),
+        h('div', { class: 'kpi' }, h('div', { class: 'v' }, s.review || 0), h('div', { class: 'l' }, 'Review')),
+        h('div', { class: 'kpi' }, h('div', { class: 'v' }, s.monitor || 0), h('div', { class: 'l' }, 'Monitor')),
+        h('div', { class: 'kpi' }, h('div', { class: 'v' }, s.routine || 0), h('div', { class: 'l' }, 'Routine'))
+      );
+    };
+    async function openDecisionDialog(item) {
+      const decision = h('select', {},
+        ...['Action Planned', 'Deferred', 'Not Applicable', 'Escalated', 'More Information Required']
+          .map(value => h('option', { value }, value)));
+      const notes = h('textarea', { rows: 5, placeholder: 'Record the engineering rationale and next review or follow-up.' });
+      const saved = await modal('Record engineering decision',
+        h('div', {},
+          h('p', {}, (item.asset_tag || 'Asset #' + item.asset_id) + ' · ' + item.review_priority),
+          h('label', {}, 'Decision'), decision,
+          h('label', {}, 'Engineering rationale (required)'), notes,
+          h('p', { class: 'muted small' }, 'This records the human decision only. It does not change the asset, work order or inventory.')),
+        [
+          { label: 'Cancel', value: null },
+          { label: 'Save decision', cls: 'primary', value: 'saved', action: async () => {
+            if (notes.value.trim().length < 5) { toast('Enter at least five characters of engineering rationale.', true); return false; }
+            await api('POST', '/api/medicore/engineering-review/decisions', {
+              asset_id: item.asset_id,
+              decision: decision.value,
+              notes: notes.value.trim(),
+              work_order_id: ['Action Planned', 'Escalated'].includes(decision.value) ? (item.open_work_order_id || undefined) : undefined,
+            });
+            toast('Engineering decision saved');
+            return true;
+          } },
+        ], { wide: true });
+      if (saved === true) await load();
+    }
+
+    async function load() {
+      results.replaceChildren(h('div', { class: 'boot' }, 'Updating engineering review…'));
+      try {
+        const data = await api('GET', '/api/medicore/engineering-review?' + qs({
+          facility_id: facility.value || undefined,
+          department_id: department.value || undefined,
+        }));
+        const cards = data.items.map(item => {
+          const evidence = item.evidence.length ? h('ul', {},
+            ...item.evidence.map(ev => h('li', {},
+              h('strong', {}, ev.label + ' · +' + ev.points),
+              h('div', { class: 'muted small' }, ev.detail || 'Recorded in CMMS'))))
+            : h('p', { class: 'muted' }, 'No active evidence triggers.');
+          const recommendations = h('ol', {},
+            ...item.recommendations.map(x => h('li', {}, x)));
+          const trend = item.maintenance_trend || {};
+          const trendSignals = (trend.signals || []).length
+            ? h('ul', {}, ...(trend.signals || []).map(signal =>
+                h('li', {}, h('strong', {}, signal.label), h('div', { class: 'muted small' }, signal.detail))))
+            : h('p', { class: 'muted small' }, 'No repeated pattern detected in the available history.');
+          const trendPanel = h('div', { class: 'card' },
+            h('div', { class: 'page-head' },
+              h('h3', {}, 'Maintenance trend indicators'),
+              h('span', { class: 'pill ' + (trend.status === 'Pattern To Review' ? 'warn' : '') }, trend.status || 'Insufficient History')),
+            h('div', { class: 'grid g2' },
+              h('div', {}, h('div', { class: 'muted small' }, 'Recent 90 days: ', Number(trend.recent_90_day_count || 0)),
+                h('div', { class: 'muted small' }, 'Previous 90 days: ', Number(trend.preceding_90_day_count || 0))),
+              h('div', {}, h('div', { class: 'muted small' }, 'Most repeated failure code: ', trend.most_repeated_failure_code_365_days || 'Not recorded'),
+                h('div', { class: 'muted small' }, 'Occurrences in 365 days: ', Number(trend.most_repeated_failure_code_count_365_days || 0)))),
+            trendSignals,
+            h('p', { class: 'muted small' }, 'Descriptive history only — not a failure prediction.'));
+          const workLink = item.open_work_order_id
+            ? h('a', { class: 'btn primary', href: '#/work_orders/' + item.open_work_order_id },
+                'Open ' + (item.open_work_order_number || 'active work order'))
+            : h('a', { class: 'btn primary', href: '#/work_orders/new?' + qs({
+                asset_id: item.asset_id,
+                department_id: item.department_id || undefined,
+                type: 'Inspection',
+                problem: ('MediCore engineering review: ' + item.evidence.map(x => x.label).join('; ')).slice(0, 900),
+              }) }, 'Prepare work order');
+          return h('article', { class: 'card' },
+            h('div', { class: 'page-head' },
+              h('div', {}, h('h2', {}, item.asset_tag || ('Asset #' + item.asset_id)),
+                h('div', { class: 'muted small' }, [
+                  item.manufacturer, item.model || item.asset_description, item.device_category,
+                  item.facility, item.department,
+                ].filter(Boolean).join(' · '))),
+              h('div', { class: 'actions' },
+                h('span', { class: 'pill ' + (item.review_priority === 'Immediate Review' ? 'bad' : item.review_priority === 'High Review' ? 'warn' : '') }, item.review_priority),
+                h('span', { class: 'pill' }, item.priority_points + ' points'))),
+            h('div', { class: 'grid g2' },
+              h('div', {}, h('div', { class: 'muted small' }, 'Current asset register condition'),
+                h('p', {}, item.asset_status || 'Not recorded'),
+                h('div', { class: 'muted small' }, 'Criticality: ' + (item.asset_criticality || 'Not recorded')),
+                h('div', { class: 'muted small' }, 'Latest completed round: ' + (item.latest_round_status || 'No completed round'))),
+              h('div', {}, h('div', { class: 'muted small' }, 'Maintenance context'),
+                h('p', {}, 'Overdue PM schedules: ' + item.overdue_pm_count),
+                h('p', {}, 'Open recall associations: ' + item.open_recall_count),
+                h('p', {}, 'Registered risk score: ' + (item.asset_risk_score == null ? 'Not entered' : item.asset_risk_score + ' / 20')))),
+            trendPanel,
+            h('div', { class: 'grid g2' },
+              h('div', {}, h('h3', {}, 'Evidence used'), evidence),
+              h('div', {}, h('h3', {}, 'Suggested engineering actions'), recommendations)),
+            h('div', { class: 'toolbar' },
+              h('a', { class: 'btn', href: '#/assets/' + item.asset_id }, 'Open asset'),
+              workLink,
+              h('button', { class: 'btn', onclick: () => openDecisionDialog(item) }, 'Record engineering decision'),
+              h('a', { class: 'btn', href: '#/medicore-decisions' }, 'Decision history'),
+              h('a', { class: 'btn primary', href: '#/medicore-ai?asset_id=' + item.asset_id + '&source=engineering-review' }, 'Ask MediCore AI'),
+              item.latest_round_date ? h('span', { class: 'muted small' }, 'Latest round: ' + item.latest_round_date) : null)
+          );
+        });
+        const failurePatterns = data.failure_patterns || [];
+        const failurePatternPanel = h('section', { class: 'card' },
+          h('div', { class: 'page-head' },
+            h('h2', {}, 'Failure patterns by device model'),
+            h('span', { class: 'pill' }, 'Last 365 days')),
+          h('p', { class: 'muted small' }, 'Completed corrective work orders grouped by recorded category, manufacturer and model. These are historical counts, not failure rates or predictions.'),
+          ...(failurePatterns.length ? failurePatterns.map(group =>
+            h('div', { class: 'card' },
+              h('h3', {}, [group.manufacturer, group.model].filter(Boolean).join(' · ') || 'Unspecified model'),
+              h('div', { class: 'muted small' }, group.category || 'Unclassified category'),
+              h('ul', {}, ...(group.failure_codes || []).map(pattern =>
+                h('li', {}, h('strong', {}, pattern.failure_code),
+                  h('div', { class: 'muted small' },
+                    pattern.completed_corrective_work_orders + ' completed work orders · ' + pattern.affected_assets + ' affected assets'))))))
+            : [h('p', { class: 'muted' }, 'No coded completed corrective work orders were found in the selected period.')])
+        );
+        results.replaceChildren(
+          summary(data),
+          failurePatternPanel,
+          h('div', { class: 'banner info' },
+            h('strong', {}, 'Rule-based engineering decision support · version ' + data.rule_version),
+            h('p', {}, 'This is an explainable deterministic rules engine, not a trained predictive AI model.'),
+            h('p', {}, 'Points rank review attention only; they are not a probability, clinical risk certification or device-safety decision. Qualified human reviewers are responsible for every action.')),
+          ...(cards.length ? cards : [h('div', { class: 'card muted' }, 'No matching assets were found.')])
+        );
+      } catch (e) {
+        results.replaceChildren(h('div', { class: 'banner warn' }, e.message || 'Unable to load engineering review.'));
+      }
+    }
+    el.replaceChildren(
+      h('div', { class: 'page-head' },
+        h('div', {}, h('h1', {}, 'MediCore Engineering Review'),
+          h('div', { class: 'muted' }, 'Evidence-based equipment prioritization from existing CMMS records.')),
+        h('div', { class: 'actions' },
+          h('a', { class: 'btn', href: '#/medicore-decisions' }, 'Decision history'),
+          h('a', { class: 'btn', href: '#/medicore-overview' }, 'MEME Overview'))),
+      h('div', { class: 'card toolbar' },
+        h('div', {}, h('label', {}, 'Facility'), facility),
+        h('div', {}, h('label', {}, 'Department'), department),
+        h('button', { class: 'btn', onclick: load }, 'Refresh')),
+      results
+    );
+    refreshDepartments();
+    await load();
+  } catch (e) {
+    el.replaceChildren(h('div', { class: 'card' }, h('h1', {}, 'MediCore Engineering Review'),
+      h('div', { class: 'banner warn' }, e.message || 'Unable to load review filters.')));
+  }
+}
+
+
+ 
+async function viewEngineeringDecisionLog(el) {
+  el.replaceChildren(h('div', { class: 'boot' }, 'Loading engineering decision history…'));
+  try {
+    const data = await api('GET', '/api/medicore/engineering-review/decisions?limit=200');
+    const rows = data.map(item => h('tr', {},
+      h('td', {}, item.decided_at ? new Date(item.decided_at).toLocaleString() : '—'),
+      h('td', {}, h('a', { href: '#/assets/' + item.asset_id }, item.asset_tag || ('Asset #' + item.asset_id))),
+      h('td', {}, item.facility || '—'),
+      h('td', {}, item.department || '—'),
+      h('td', {}, item.decision),
+      h('td', {}, item.review_priority + ' · ' + item.priority_points),
+      h('td', {}, item.decided_by || '—'),
+      h('td', {}, item.wo_number ? h('a', { href: '#/work_orders/' + item.work_order_id }, item.wo_number) : '—'),
+      h('td', {}, item.notes || '—'),
+      h('td', {}, h('details', {},
+        h('summary', {}, 'Evidence snapshot'),
+        h('ul', {}, ...(item.evidence_snapshot?.evidence || []).map(ev =>
+          h('li', {}, ev.label + ' · +' + ev.points + (ev.detail ? ' — ' + ev.detail : ''))))))
+    ));
+    el.replaceChildren(
+      h('div', { class: 'page-head' },
+        h('div', {}, h('h1', {}, 'Engineering Decision Log'),
+          h('div', { class: 'muted' }, 'Human-reviewed decisions captured against the evidence available at the time of review.')),
+        h('div', { class: 'actions' },
+          h('button', { class: 'btn', onclick: () => viewEngineeringDecisionLog(el) }, 'Refresh'),
+          h('a', { class: 'btn primary', href: '#/medicore-engineering-review' }, 'Engineering Review'))),
+      h('div', { class: 'card' },
+        h('div', { class: 'table-wrap' }, h('table', {},
+          h('thead', {}, h('tr', {}, ['Date', 'Asset', 'Facility', 'Department', 'Decision', 'Priority at decision', 'Reviewer', 'Work order', 'Rationale', 'Evidence'].map(x => h('th', {}, x)))),
+          h('tbody', {}, rows.length ? rows : [h('tr', {}, h('td', { colspan: '10', class: 'muted' }, 'No engineering decisions have been recorded.'))])))),
+      h('p', { class: 'muted small' }, 'Decision history records the human reviewer’s rationale and a snapshot of the rule evidence. It is not an automatic authorization to repair, release or return equipment to clinical use.')
+    );
+  } catch (e) {
+    el.replaceChildren(h('div', { class: 'card' }, h('h1', {}, 'Engineering Decision Log'),
+      h('div', { class: 'banner warn' }, e.message || 'Unable to load decision history.')));
+  }
+}
+
+
+ 
+async function viewMediCoreAiAssistant(el, params = {}) {
+  el.replaceChildren(h('div', { class: 'boot' }, 'Loading MediCore AI assistant…'));
+  try {
+    const [status, review] = await Promise.all([
+      api('GET', '/api/medicore/ai/status'),
+      api('GET', '/api/medicore/engineering-review'),
+    ]);
+    const items = review.items || [];
+    const asset = h('select', { class: 'input' },
+      h('option', { value: '' }, 'Select equipment'),
+      ...items.map(item => h('option', { value: item.asset_id },
+        [item.asset_tag, item.manufacturer, item.model, item.asset_description].filter(Boolean).join(' · '))));
+    if (items.some(item => String(item.asset_id) === String(params.asset_id || ''))) asset.value = String(params.asset_id);
+    const question = h('textarea', { rows: 4, maxlength: 1500, placeholder: 'Example: Based on these findings, what inspection checks should a biomedical engineer perform first?' });
+    const guidancePresets = {
+      general: 'Review the available equipment and maintenance evidence. Summarize the main engineering concerns, identify missing information, and suggest a prioritized verification checklist for qualified biomedical staff.',
+      pm: 'Prepare an advisory preventive-maintenance planning checklist for this equipment. Include applicable checks to verify against the OEM service manual, required tools and safety precautions, documentation, and escalation criteria. Do not invent model-specific intervals or tolerances.',
+      troubleshooting: 'Provide a safe, step-by-step engineering troubleshooting approach based only on the available evidence. Start with non-invasive checks, identify when the device must remain out of service, and state what information is needed before proceeding. Do not instruct bypassing alarms or protective systems.',
+      safety: 'Create an advisory electrical and functional safety verification checklist appropriate to this equipment category. Distinguish visual inspection, protective-earth/leakage testing where applicable, functional checks, and required calibrated test equipment. Refer to the OEM procedure and applicable local standards; do not invent acceptance limits.',
+      documentation: 'Identify the maintenance and equipment-record information that should be documented for traceability, including findings, measurements, test-equipment identification, parts, software/configuration changes, reviewer sign-off, and unresolved issues.'
+    };
+    const focus = h('select', { class: 'input' },
+      ...[['general','General engineering review'],['pm','Preventive maintenance planning'],['troubleshooting','Troubleshooting approach'],['safety','Safety verification checklist'],['documentation','Maintenance documentation']].map(([value,label]) => h('option', { value }, label)));
+    const applyFocus = () => { question.value = guidancePresets[focus.value] || guidancePresets.general; };
+    focus.addEventListener('change', applyFocus);
+    if (params.source === 'daily-round') question.value = 'Review the latest daily biomedical round evidence for this equipment. What engineering checks and follow-up should be considered?';
+    else if (params.source === 'engineering-review') question.value = 'Explain the engineering review evidence and suggest a prioritized checklist for qualified biomedical staff to verify.';
+    else if (params.source === 'pm-planner') question.value = 'Review this equipment’s preventive-maintenance context. What maintenance planning checks, documentation and engineering follow-up should be verified?';
+    const output = h('div', { class: 'stack' });
+    const consent = h('input', { type: 'checkbox', class: 'check' });
+    const askButton = h('button', { class: 'btn primary', disabled: !status.enabled || !items.length || !consent.checked, onclick: async () => {
+      if (!consent.checked) { toast('Confirm external AI data sharing before sending.', true); return; }
+      if (!asset.value) { toast('Select equipment first.', true); return; }
+      if (question.value.trim().length < 8) { toast('Enter a specific engineering question.', true); return; }
+      askButton.disabled = true;
+      askButton.textContent = 'Consulting AI…';
+      output.replaceChildren(h('div', { class: 'muted' }, 'Preparing an advisory response from the selected equipment evidence…'));
+      try {
+        const result = await api('POST', '/api/medicore/ai/ask', { asset_id: Number(asset.value), question: question.value.trim(), external_ai_consent: true });
+        output.replaceChildren(
+          h('div', { class: 'card' },
+            h('div', { class: 'toolbar' }, pill('AI advisory'), h('span', { class: 'muted small' }, result.model || 'Configured model')),
+            h('div', { class: 'pre' }, result.answer),
+            h('div', { class: 'muted small' }, 'Evidence codes: ' + (result.evidence_codes || []).join(', '))),
+          h('div', { class: 'banner warn' }, result.disclaimer || 'AI-generated guidance requires qualified engineering verification.'));
+      } catch (e) {
+        output.replaceChildren(h('div', { class: 'banner bad' }, e.message || 'AI request failed.'));
+      } finally {
+        consent.checked = false;
+        askButton.disabled = true;
+        askButton.textContent = 'Ask MediCore AI';
+      }
+    } }, 'Ask MediCore AI');
+    consent.addEventListener('change', () => { askButton.disabled = !status.enabled || !items.length || !consent.checked; });
+    const configuration = status.enabled
+      ? h('div', { class: 'banner ok' }, 'AI provider is configured. Each request sends only the selected equipment and maintenance evidence plus your question.')
+      : h('div', { class: 'banner warn' }, 'AI assistance is not configured. An administrator must set MEDICORE_AI_API_KEY on the Windows server. No external AI request will be made until configured.');
+    el.replaceChildren(
+      h('div', { class: 'page-head' },
+        h('div', {}, h('h1', {}, 'MediCore AI Assistant'),
+          h('div', { class: 'muted' }, 'Engineering decision support based on the selected equipment record.')),
+        h('a', { class: 'btn', href: '#/medicore-engineering-review' }, 'Engineering Review')),
+      configuration,
+      h('div', { class: 'card stack' },
+        h('div', { class: 'banner warn' }, 'Do not enter patient names, medical record numbers, clinical notes or other patient-identifiable information. AI advice is not a safety certification or authorization to return equipment to clinical use.'),
+        h('label', {}, 'Equipment'),
+        asset,
+        h('label', {}, 'Engineering task template'),
+        focus,
+        h('div', { class: 'muted small' }, 'Templates provide a starting point only. Review and edit the question before sending.'),
+        h('label', {}, 'Engineering question'),
+        question,
+        h('label', { class: 'check-row' }, consent, 'I approve sending this equipment and maintenance context and my question to the configured external AI provider. I confirm that my question contains no patient-identifiable information.'),
+        askButton,
+        output)
+    );
+  } catch (e) {
+    el.replaceChildren(h('div', { class: 'card' }, h('h1', {}, 'MediCore AI Assistant'),
+      h('div', { class: 'banner bad' }, e.message || 'Unable to load the AI assistant.')));
+  }
+}
+
+// MEME Reports: read-only summaries of completed and in-progress inspection rounds.
+async function viewMemeReports(el) {
+  const toDate = new Date();
+  const fromDate = new Date(Date.now() - 29 * 86400000);
+  const fromInput = h('input', { type: 'date', value: fromDate.toISOString().slice(0, 10) });
+  const toInput = h('input', { type: 'date', value: toDate.toISOString().slice(0, 10) });
+  const host = h('div');
+  const load = async () => {
+    try {
+      if (!fromInput.value || !toInput.value) return toast('Choose both report dates', true);
+      const report = await api('GET', '/api/medicore/reports/rounds?' + qs({ from: fromInput.value, to: toInput.value }));
+      const s = report.summary || {};
+      const pct = (done, total) => total ? Math.round(done / total * 100) + '%' : '—';
+      const deptRows = report.by_department.length ? report.by_department.map(r => h('tr', {},
+        h('td', {}, r.facility || '—'), h('td', {}, r.department || '—'), h('td', {}, r.rounds),
+        h('td', {}, r.inspected_checks + ' / ' + r.expected_checks),
+        h('td', {}, pct(r.inspected_checks, r.expected_checks)),
+        h('td', {}, r.needs_attention_checks), h('td', {}, r.out_of_service_checks),
+        h('td', {}, r.followups_required))) :
+        [h('tr', {}, h('td', { colspan: '8', class: 'muted' }, 'No round data in this date range.'))];
+      const dayRows = report.by_day.length ? report.by_day.map(r => h('tr', {},
+        h('td', {}, r.round_date), h('td', {}, r.rounds),
+        h('td', {}, r.inspected_checks + ' / ' + r.expected_checks),
+        h('td', {}, r.needs_attention_checks), h('td', {}, r.out_of_service_checks))) :
+        [h('tr', {}, h('td', { colspan: '5', class: 'muted' }, 'No daily records available.'))];
+      host.replaceChildren(
+        h('div', { class: 'kpis' },
+          h('div', { class: 'kpi' }, h('div', { class: 'v' }, s.rounds ?? 0), h('div', { class: 'l' }, 'Rounds')),
+          h('div', { class: 'kpi ok' }, h('div', { class: 'v' }, s.completed_rounds ?? 0), h('div', { class: 'l' }, 'Completed rounds')),
+          h('div', { class: 'kpi warn' }, h('div', { class: 'v' }, s.in_progress_rounds ?? 0), h('div', { class: 'l' }, 'In-progress rounds')),
+          h('div', { class: 'kpi' }, h('div', { class: 'v' }, pct(s.inspected_checks || 0, s.expected_checks || 0)), h('div', { class: 'l' }, 'Inspection completion')),
+          h('div', { class: 'kpi' }, h('div', { class: 'v' }, s.operational_checks ?? 0), h('div', { class: 'l' }, 'Operational checks')),
+          h('div', { class: 'kpi warn' }, h('div', { class: 'v' }, s.needs_attention_checks ?? 0), h('div', { class: 'l' }, 'Needs attention')),
+          h('div', { class: 'kpi bad' }, h('div', { class: 'v' }, s.out_of_service_checks ?? 0), h('div', { class: 'l' }, 'Out of service')),
+          h('div', { class: 'kpi' }, h('div', { class: 'v' }, s.followups_required ?? 0), h('div', { class: 'l' }, 'Follow-ups required'))),
+        h('div', { class: 'card' }, h('h2', {}, 'Performance by department'),
+          h('div', { class: 'table-wrap' }, h('table', {},
+            h('thead', {}, h('tr', {}, ['Facility','Department','Rounds','Inspected','Completion','Needs attention','Out of service','Follow-ups'].map(x => h('th', {}, x)))),
+            h('tbody', {}, deptRows)))),
+        h('div', { class: 'card' }, h('h2', {}, 'Daily activity'),
+          h('div', { class: 'table-wrap' }, h('table', {},
+            h('thead', {}, h('tr', {}, ['Date','Rounds','Inspected / Expected','Needs attention','Out of service'].map(x => h('th', {}, x)))),
+            h('tbody', {}, dayRows)))),
+        h('p', { class: 'muted small' }, 'Reports summarize recorded round observations only. They do not independently confirm equipment safety, regulatory compliance, or return-to-service status.')
+      );
+    } catch (e) {
+      host.replaceChildren(h('div', { class: 'banner warn' }, e.message || 'Unable to load MEME reports.'));
+    }
+  };
+  el.replaceChildren(
+    h('div', { class: 'page-head' },
+      h('div', {}, h('h1', {}, 'MediCore MEME Reports'),
+        h('div', { class: 'muted' }, 'Biomedical inspection coverage and department trends.')),
+      h('a', { class: 'btn', href: '#/medicore-overview' }, 'MEME Overview')),
+    h('div', { class: 'card toolbar' },
+      h('div', {}, h('label', {}, 'From'), fromInput),
+      h('div', {}, h('label', {}, 'To'), toInput),
+      h('button', { class: 'btn primary', onclick: load }, 'Generate report')),
+    host
+  );
+  await load();
+}
+
+// Biomedical Alerts: current actionable findings from the latest round evidence.
+// Guidance is rule-based and advisory; no maintenance or clinical action is executed.
+async function viewBiomedicalAlerts(el) {
+  el.replaceChildren(h('div', { class: 'boot' }, 'Loading biomedical alerts…'));
+  try {
+    const alerts = await api('GET', '/api/medicore/alerts');
+    const outOfService = alerts.filter(x => x.alert_type === 'Out of Service').length;
+    const needsAttention = alerts.filter(x => x.alert_type === 'Needs Attention').length;
+    const followups = alerts.filter(x => x.alert_type === 'Follow-up').length;
+    const cards = alerts.map(alert => h('article', { class: 'card' },
+      h('div', { class: 'page-head' },
+        h('div', {}, h('h2', {}, alert.asset_tag || ('Asset #' + alert.asset_id)),
+          h('div', { class: 'muted small' }, [
+            alert.manufacturer, alert.model || alert.asset_description,
+            alert.facility, alert.department, alert.round_date
+          ].filter(Boolean).join(' · '))),
+        h('span', { class: 'pill ' + (alert.alert_type === 'Out of Service' ? 'bad' : alert.alert_type === 'Needs Attention' ? 'warn' : '') }, alert.alert_type)),
+      h('div', { class: 'grid g2' },
+        h('div', {}, h('div', { class: 'muted small' }, 'Inspection finding'),
+          h('p', { class: 'pre' }, alert.findings || 'No written finding was recorded.')),
+        h('div', {}, h('div', { class: 'muted small' }, 'Current asset register status'),
+          h('p', {}, alert.asset_status || 'Not recorded'),
+          h('div', { class: 'muted small' }, 'Inspection recorded by ' + (alert.reviewed_by || 'Unknown')))),
+      h('div', { class: 'card', style: 'background:var(--info-bg)' },
+        h('strong', {}, alert.recommendation.title),
+        h('p', {}, alert.recommendation.guidance),
+        h('p', {}, h('strong', {}, 'Suggested next step: '), alert.recommendation.next_step),
+        h('div', { class: 'muted small' }, 'Rule-based engineering guidance from the recorded finding. It is not an AI diagnosis, a substitute for the OEM manual, or authorization to return equipment to service.')),
+      h('div', { class: 'toolbar' },
+        h('a', { class: 'btn', href: '#/assets/' + alert.asset_id }, 'Open asset record'),
+        alert.open_work_order_id
+          ? h('a', { class: 'btn primary', href: '#/work_orders/' + alert.open_work_order_id }, 'Open ' + (alert.open_work_order_number || 'linked work order'))
+          : h('a', { class: 'btn primary', href: '#/work_orders/new?' + qs({ asset_id: alert.asset_id, department_id: alert.department_id, type: 'Corrective', problem: ('MediCore biomedical round #' + alert.round_id + ': ' + (alert.findings || 'Follow-up requested')).slice(0, 900) }) }, 'Prepare work order'),
+        h('a', { class: 'btn', href: '#/medicore-rounds/' + alert.round_id }, 'Open inspection round'))
+    ));
+    el.replaceChildren(
+      h('div', { class: 'page-head' },
+        h('div', {}, h('h1', {}, 'Biomedical Alerts'),
+          h('div', { class: 'muted' }, 'Actionable findings derived from Daily Biomedical Rounds.')),
+        h('div', { class: 'actions' },
+          h('button', { class: 'btn', onclick: () => viewBiomedicalAlerts(el) }, 'Refresh'),
+          h('a', { class: 'btn', href: '#/medicore-overview' }, 'MEME Overview'))),
+      h('div', { class: 'kpis' },
+        h('div', { class: 'kpi bad' }, h('div', { class: 'v' }, outOfService), h('div', { class: 'l' }, 'Out of service observations')),
+        h('div', { class: 'kpi warn' }, h('div', { class: 'v' }, needsAttention), h('div', { class: 'l' }, 'Needs attention')),
+        h('div', { class: 'kpi' }, h('div', { class: 'v' }, followups), h('div', { class: 'l' }, 'Other requested follow-ups'))),
+      h('div', { class: 'banner info' }, 'Alerts remain active until a later completed inspection records a new condition for the same asset. A pending or incomplete check does not clear an existing alert.'),
+      ...(cards.length ? cards : [h('div', { class: 'card muted' }, 'No active biomedical alerts from recorded rounds.')])
+    );
+  } catch (e) {
+    el.replaceChildren(h('div', { class: 'card' }, h('h1', {}, 'Biomedical Alerts'),
+      h('p', { class: 'banner warn' }, e.message || 'Unable to load biomedical alerts.'),
+      h('button', { class: 'btn primary', onclick: () => viewBiomedicalAlerts(el) }, 'Retry')));
+  }
+}
+
+// MediCore MEME Overview: combines native Libre KPIs with biomedical round history.
+async function viewMemeOverview(el) {
+  el.replaceChildren(h('div', { class: 'boot' }, 'Loading MediCore engineering dashboard…'));
+  try {
+    const [dashboard, rounds, alerts, engineering] = await Promise.all([
+      api('GET', '/api/dashboard'),
+      api('GET', '/api/medicore/rounds'),
+      api('GET', '/api/medicore/alerts'),
+      api('GET', '/api/medicore/engineering-review'),
+    ]);
+    const k = dashboard.kpi || {};
+    const recent = (Array.isArray(rounds) ? rounds : []).slice(0, 6);
+    const details = await Promise.all(recent.map(r => api('GET', '/api/medicore/rounds/' + r.id).catch(() => null)));
+    const inspected = details.flatMap(d => d?.items || []);
+    const count = status => inspected.filter(i => i.status === status).length;
+    const reviewSummary = engineering.summary || {};
+    const highAttention = (reviewSummary.immediate_review || 0) + (reviewSummary.high_review || 0);
+    const failurePatterns = Array.isArray(engineering.failure_patterns) ? engineering.failure_patterns.slice(0, 6) : [];
+    const pmPct = k.pm_completion_pct;
+    const tile = (value, label, href, cls = '') =>
+      h('a', { class: 'kpi ' + cls, href }, h('div', { class: 'v' }, value ?? '–'), h('div', { class: 'l' }, label));
+    const rows = recent.length ? recent.map(r => h('tr', {},
+      h('td', {}, h('a', { href: '#/medicore-rounds/' + r.id }, 'Round #' + r.id)),
+      h('td', {}, r.facility || '—'), h('td', {}, r.department || '—'),
+      h('td', {}, r.round_date || '—'), h('td', {}, pill(r.status)),
+      h('td', {}, (r.reviewed_items ?? 0) + ' / ' + (r.total_items ?? 0)))) :
+      [h('tr', {}, h('td', { colspan: '6', class: 'muted' }, 'No biomedical rounds recorded yet.'))];
+    const failureRows = failurePatterns.length ? failurePatterns.map(group =>
+      h('tr', {},
+        h('td', {}, group.category || 'Unclassified'),
+        h('td', {}, [group.manufacturer, group.model].filter(Boolean).join(' · ') || 'Unspecified model'),
+        h('td', {}, (group.failure_codes || []).slice(0, 2).map(x =>
+          h('div', {}, h('strong', {}, x.failure_code), ' · ', x.completed_corrective_work_orders, ' WOs / ', x.affected_assets, ' assets')))))
+      : [h('tr', {}, h('td', { colspan: '3', class: 'muted' }, 'No coded corrective failure history in the last 365 days.'))];
+    const priorityRows = (engineering.items || []).filter(x => x.review_priority === 'Immediate Review' || x.review_priority === 'High Review').slice(0, 6);
+    const priorityTable = priorityRows.length ? priorityRows.map(x => h('tr', {},
+      h('td', {}, h('a', { href: '#/' + 'assets/' + x.asset_id }, x.asset_tag || ('Asset #' + x.asset_id))),
+      h('td', {}, x.asset_description || '—'),
+      h('td', {}, pill(x.review_priority)),
+      h('td', {}, (x.evidence || []).slice(0, 2).map(e => h('div', { class: 'small' }, e.label)))))
+      : [h('tr', {}, h('td', { colspan: '4', class: 'muted' }, 'No assets currently meet the immediate or high review rules.'))];
+    el.replaceChildren(
+      h('div', { class: 'page-head' },
+        h('div', {}, h('h1', {}, 'MediCore Biomedical Engineering Dashboard'),
+          h('div', { class: 'muted' }, 'Equipment status, maintenance delivery, rounds and explainable review indicators · ' + new Date().toLocaleDateString())),
+        h('div', { class: 'actions' },
+          h('a', { class: 'btn primary', href: '#/medicore-rounds' }, 'Start / View Rounds'),
+          h('a', { class: 'btn', href: '#/list/work_orders/new' }, 'Create Work Order'),
+          h('a', { class: 'btn', href: '#/medicore-engineering-review' }, 'Engineering Review'),
+          h('a', { class: 'btn', href: '#/medicore-reports' }, 'MEME Reports'))),
+      h('div', { class: 'kpis' },
+        tile(Number(k.active_assets || 0).toLocaleString(), 'Active medical assets', '#/list/assets?view=active'),
+        tile(k.open_wos ?? 0, 'Open maintenance work orders', '#/list/work_orders?view=open'),
+        tile(k.overdue_wos ?? 0, 'Overdue work orders', '#/list/work_orders?view=overdue', k.overdue_wos ? 'bad' : 'ok'),
+        tile(k.overdue_pms ?? 0, 'Overdue PM schedules', '#/list/pm_schedules?view=overdue', k.overdue_pms ? 'bad' : 'ok'),
+        tile(k.down_assets ?? 0, 'Equipment out of service / awaiting parts', '#/list/assets?view=down', k.down_assets ? 'bad' : 'ok'),
+        tile(pmPct == null ? '–' : Math.round(pmPct) + '%', 'PM completion · due this month', '#/reports/pm_compliance', pmPct == null ? '' : pmPct >= 95 ? 'ok' : pmPct >= 85 ? 'warn' : 'bad'),
+        tile(highAttention, 'Assets needing high-priority review', '#/medicore-engineering-review', highAttention ? 'warn' : 'ok'),
+        tile(alerts.length, 'Active biomedical alerts', '#/medicore-alerts', alerts.length ? 'warn' : 'ok'),
+        tile(rounds.length, 'Biomedical rounds recorded', '#/medicore-rounds'),
+        tile(k.unassigned_wos ?? 0, 'Unassigned maintenance work', '#/list/work_orders?view=unassigned', k.unassigned_wos ? 'warn' : 'ok')),
+      h('div', { class: 'grid g2' },
+        h('div', { class: 'card' },
+          h('div', { class: 'page-head' }, h('h2', {}, 'Assets requiring engineering review'),
+            h('a', { class: 'btn', href: '#/medicore-engineering-review' }, 'Open full review')),
+          h('p', { class: 'small muted' }, 'Rule-based review queue using recorded asset condition, PM, recall and inspection evidence. Human review remains mandatory.'),
+          h('div', { class: 'table-wrap' }, h('table', {},
+            h('thead', {}, h('tr', {}, ['Asset', 'Description', 'Review priority', 'Evidence'].map(x => h('th', {}, x)))),
+            h('tbody', {}, priorityTable)))),
+        h('div', { class: 'card' },
+          h('div', { class: 'page-head' }, h('h2', {}, 'Maintenance delivery'),
+            h('a', { class: 'btn', href: '#/pm-planner' }, 'PM Planner')),
+          h('div', { class: 'kpis' },
+            tile(k.overdue_pms ?? 0, 'Overdue PM schedules', '#/list/pm_schedules?view=overdue', k.overdue_pms ? 'bad' : 'ok'),
+            tile(k.awaiting_signoff ?? 0, 'Awaiting supervisor sign-off', '#/list/work_orders?view=awaiting_signoff'),
+            tile(k.mttr_hours == null ? '–' : k.mttr_hours + ' h', 'Mean time to repair · 90 days', '#/reports/reliability')))),
+      h('div', { class: 'card' },
+        h('div', { class: 'page-head' }, h('h2', {}, 'Failure patterns by device model'),
+          h('span', { class: 'pill' }, 'Historical · 365 days')),
+        h('p', { class: 'small muted' }, 'Counts of completed corrective work orders with structured failure codes. These are not normalized failure rates or predictions.'),
+        h('div', { class: 'table-wrap' }, h('table', {},
+          h('thead', {}, h('tr', {}, ['Device category', 'Manufacturer / model', 'Most recorded failure codes'].map(x => h('th', {}, x)))),
+          h('tbody', {}, failureRows)))),
+      h('div', { class: 'card' },
+        h('div', { class: 'page-head' }, h('h2', {}, 'Recent Biomedical Rounds'),
+          h('a', { class: 'btn', href: '#/medicore-rounds' }, 'Round history')),
+        h('div', { class: 'small muted' }, 'Recent inspection outcomes: ' + count('Needs Attention') + ' needs attention · ' + count('Out of Service') + ' out of service · ' + count('Pending') + ' pending checks.'),
+        h('div', { class: 'table-wrap' }, h('table', {},
+          h('thead', {}, h('tr', {}, ['Round', 'Facility', 'Department', 'Date', 'Status', 'Inspected'].map(x => h('th', {}, x)))),
+          h('tbody', {}, rows)))),
+      h('div', { class: 'grid g2' },
+        h('div', { class: 'card' }, h('h2', {}, 'Maintenance control'),
+          h('p', {}, 'Libre CMMS remains the source of truth for assets, work orders, preventive maintenance, parts and service history.'),
+          h('a', { class: 'btn', href: '#/list/work_orders?view=open' }, 'Open maintenance queue')),
+        h('div', { class: 'card' }, h('h2', {}, 'Biomedical inspection'),
+          h('p', {}, 'Rounds capture observed condition. Inspection findings do not automatically change asset status or close maintenance work.'),
+          h('a', { class: 'btn primary', href: '#/medicore-rounds' }, 'Open Daily Biomedical Rounds')))
+    );
+  } catch (e) {
+    el.replaceChildren(h('div', { class: 'card' }, h('h1', {}, 'MediCore Biomedical Engineering Dashboard'),
+      h('p', { class: 'muted' }, 'The dashboard could not load all CMMS data.'),
+      h('p', { class: 'banner warn' }, e.message || 'Unexpected error'),
+      h('button', { class: 'btn primary', onclick: () => viewMemeOverview(el) }, 'Retry')));
+  }
 }
 
 // A reset link pasted into a tab that is showing the sign-in page.

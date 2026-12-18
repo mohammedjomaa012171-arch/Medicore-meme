@@ -811,7 +811,61 @@ function main() {
   // Portal requests require an email address.
   db.prepare("UPDATE service_requests SET requester_email = lower(replace(replace(replace(requester_name, ' RN', ''), '. ', '.'), ' ', '.')) || '@demo.libre.invalid' WHERE requester_email IS NULL").run();
   const lchEd = departments.find(d => d.facility.code === 'LCH' && d.kind === 'ED');
-  const tctx = { db, user: { id: users.tbrooks.id, username: 'tbrooks', full_name: users.tbrooks.full, role: 'technician' }, ip: 'demo' };
+
+  // Seed explicit technician department memberships from their work-order and PM
+  // assignments. This mirrors the live authorization model instead of bypassing it.
+  const technicianIds = new Set(Object.values(users)
+    .filter(user => user.role === 'technician')
+    .map(user => user.id));
+  const assignedDepartments = db.prepare(`
+    SELECT assigned_to AS user_id, department_id
+    FROM work_orders
+    WHERE assigned_to IS NOT NULL AND department_id IS NOT NULL
+    UNION
+    SELECT w.assigned_to AS user_id, a.department_id
+    FROM work_orders w JOIN assets a ON a.id = w.asset_id
+    WHERE w.assigned_to IS NOT NULL AND a.department_id IS NOT NULL
+    UNION
+    SELECT tm.user_id, w.department_id
+    FROM work_orders w JOIN team_members tm ON tm.team_id = w.team_id
+    WHERE w.department_id IS NOT NULL
+    UNION
+    SELECT tm.user_id, a.department_id
+    FROM work_orders w JOIN team_members tm ON tm.team_id = w.team_id
+    JOIN assets a ON a.id = w.asset_id
+    WHERE a.department_id IS NOT NULL
+    UNION
+    SELECT p.assigned_to AS user_id, a.department_id
+    FROM pm_schedules p JOIN assets a ON a.id = p.asset_id
+    WHERE p.assigned_to IS NOT NULL AND a.department_id IS NOT NULL
+    UNION
+    SELECT tm.user_id, a.department_id
+    FROM pm_schedules p JOIN assets a ON a.id = p.asset_id
+    JOIN team_members tm ON tm.team_id = p.team_id
+    WHERE a.department_id IS NOT NULL
+  `).all();
+  const membershipKeys = new Set();
+  const grantDepartment = (userId, departmentId) => {
+    if (!technicianIds.has(Number(userId)) || !departmentId) return;
+    const key = `${Number(userId)}:${Number(departmentId)}`;
+    if (membershipKeys.has(key)) return;
+    membershipKeys.add(key);
+    ins('user_departments', { user_id: Number(userId), department_id: Number(departmentId), active: 1 });
+  };
+  for (const membership of assignedDepartments) {
+    grantDepartment(membership.user_id, membership.department_id);
+  }
+  // The demo opens a live inventory in Lakeside ED, so make that department
+  // an explicit assignment for the technician demonstrating the workflow.
+  grantDepartment(users.tbrooks.id, lchEd.id);
+  const tctx = {
+    db,
+    user: {
+      id: users.tbrooks.id, username: 'tbrooks', full_name: users.tbrooks.full,
+      role: 'technician', facility_id: lchEd.facility.id,
+    },
+    ip: 'demo',
+  };
   const st = inventory.start(tctx, { facility_id: lchEd.facility.id, department_id: lchEd.id });
   for (const a of assets.filter(x => x.d.id === lchEd.id).slice(0, 34)) inventory.scan(tctx, st.id, { code: a.tag, room: a.room });
   inventory.scan(tctx, st.id, { code: 'LCH-ED-OLD-117', room: 'Trauma 2' });

@@ -65,6 +65,56 @@ Field definitions: `GET /api/meta` or `server/schema.js`.
 | POST | `/api/device-lookup/apply` | candidate fields (+ `model_id`, `overwrite`) → creates or fills an equipment model |
 | POST | `/api/device-lookup/recall` | an FDA recall row (+ `model_id`) → creates a Libre recall |
 
+## MediCore AI Assistant
+| Method | Path | Body |
+|---|---|---|
+| GET | `/api/medicore/ai/status` | Reports whether the optional server-side AI provider is configured. |
+| POST | `/api/medicore/ai/ask` | `{ asset_id, question, external_ai_consent: true }`; the server rejects requests without explicit per-request consent and returns advisory text, evidence codes and a safety disclaimer. |
+
+The optional assistant is disabled until the Windows server is configured with `MEDICORE_AI_API_KEY`. It uses the selected asset's structured equipment and maintenance evidence; free-text inspection notes, asset tags, serial numbers, facility/department names and work-order identifiers are excluded. The browser requires explicit per-request consent before submission. The submitted question is sent as entered after consent, so staff must not include patient-identifiable information. Only admin, supervisor and technician roles may use it. Requests are rate-limited and do not change operational records. See [MEDICORE_AI_ASSISTANT.md](MEDICORE_AI_ASSISTANT.md) for configuration, privacy and safety boundaries.
+
+## MediCore Daily Biomedical Rounds
+Daily Biomedical Rounds is an equipment-condition inspection workflow, separate from Inventory Mode (physical asset verification). It snapshots active assets in the selected department and records inspection observations without silently changing the asset register's service status.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/medicore/rounds` | Recent rounds with inspection progress (admin, supervisor, technician) |
+| POST | `/api/medicore/rounds` | `{ facility_id, department_id, round_date?, notes? }`; creates/resumes the day's department round |
+| GET | `/api/medicore/rounds/{id}` | Round details and equipment inspection items |
+| PUT | `/api/medicore/rounds/{id}/items/{itemId}` | `{ status, findings?, action_required? }`; status: Pending, Operational, Needs Attention, Out of Service, Not Available |
+| POST | `/api/medicore/rounds/{id}/complete` | `{ notes? }`; refused while any equipment item remains Pending |
+
+Only admin, supervisor and technician roles can use this workflow. Non-operational findings require a written description. Every round and inspection update is recorded in the existing audit log. Results of Needs Attention, Out of Service, or any item marked for follow-up generate a deduplicated in-app notification for active administrators and supervisors, linking to Biomedical Alerts. An inspection result is an observation; it does not automatically alter the equipment's service status or close/create a work order.
+
+## MediCore Biomedical Alerts
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/medicore/alerts` | Current actionable findings from the latest biomedical inspection evidence (admin, supervisor, technician). Includes asset and department details, inspection evidence, a matching open work order when present, and advisory engineering guidance. |
+
+Alerts are derived from Daily Biomedical Rounds rather than stored as a second alert register. A later completed inspection supersedes an earlier observation for the same asset; simply starting an incomplete round does not clear an alert. The v1 recommendation rules are deterministic and transparent, not a connected generative-AI model. They are advisory only: they do not change asset status, create or close work orders, or authorize a return to clinical use.
+
+## MediCore MEME Reports
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/medicore/reports/rounds?from=YYYY-MM-DD&to=YYYY-MM-DD` | Read-only round summaries by date, department and day (admin, supervisor, technician). Optional `facility_id` and `department_id` filters are supported. |
+
+The report returns summary counts, department aggregates and daily activity. Invalid calendar dates, reversed date ranges and invalid numeric filters are rejected. Metrics describe recorded inspections only; they are not a certification of equipment safety, regulatory compliance or clinical availability.
+
+## MediCore Biomedical Engineering Review
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/medicore/engineering-review` | Read-only equipment prioritization from existing asset, PM, work-order, recall, calibration, cybersecurity and latest completed-round records. Optional `facility_id` and `department_id` filters are supported. |
+
+The response includes a rule version, evidence codes, point contributions, review-priority band and suggested engineering actions. This v1 is a transparent deterministic rules engine, not a trained predictive model or connected external AI service. Points rank review attention only; they are not a probability, clinical risk certification or device-safety decision. The endpoint never changes asset status, creates or closes work orders, changes inventory, or authorizes return to service. A qualified human reviewer remains responsible for every action.
+
+### Engineering decision history
+| Method | Path | Body / query |
+|---|---|---|
+| POST | `/api/medicore/engineering-review/decisions` | `{ asset_id, decision, notes, work_order_id? }`; decision is Action Planned, Deferred, Not Applicable, Escalated or More Information Required. Notes are required. An optional work order must belong to the selected asset. |
+| GET | `/api/medicore/engineering-review/decisions?asset_id=&limit=` | Read-only decision history (limit 1–500; optional asset filter). Returns the reviewer, rationale, optional linked work order and an immutable snapshot of the rule evidence used at decision time. |
+
+Decision capture records human judgement only. It does not create or update work orders, alter asset service status, change inventory or approve equipment for clinical use.
+
 ## Inventory Mode & Unable To Locate
 | Method | Path | Body |
 |---|---|---|

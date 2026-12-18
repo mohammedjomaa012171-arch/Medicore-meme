@@ -1,14 +1,29 @@
-# MediCore MEME — Implementation Roadmap
+# MediCore CMMS AI — Implementation Roadmap
 
 This roadmap tracks delivery of MediCore on the existing Libre CMMS foundation. It is a planning document, not a claim that every listed item is complete. The current feature inventory is maintained in [FEATURES.md](FEATURES.md). Work should be delivered in small changes on feature branches, with tests and review before merging.
 
-## Progress snapshot — December 13, 2026
+## Progress snapshot — December 18, 2026
 
 - **Foundation:** existing application and backend modules are retained; Node.js 24 automated tests run in GitHub Actions.
 - **Brand identity:** MediCore naming, logo assets, palette and core app/portal branding were merged into `main`.
 - **Mobile UX:** responsive layout, bottom shortcuts, mobile drawer, safe-area support and readable table scrolling are under review in the current pull request.
 - **Arabic / English:** a browser-stored language switch, an initial Arabic translation dictionary and RTL layout rules are implemented in this branch. Translation coverage is not yet complete; see [language support](MEDICORE-LANGUAGE-SUPPORT.md).
 - **Technician workflow:** a first “My Work” view reuses the existing dashboard API and displays assigned/team-queue work with basic filters. Further workflow testing is still required.
+
+## Current implementation status — December 18, 2026
+
+The following incremental work is available in open pull requests and has not yet been merged into `main`:
+
+- **Windows-only deployment cleanup (PR #9):** removes Linux and Docker deployment paths and documents Windows installation.
+- **Daily Biomedical Rounds (PR #10):** department-based condition checks using the existing asset register, with progress, history and audit logging.
+- **MEME Overview (PR #11):** consolidated CMMS and biomedical-round indicators.
+- **Biomedical Alerts (PR #12):** derived alerts and advisory engineering guidance from round findings.
+- **MEME Reports (PR #13):** date-range, department and daily inspection summaries.
+- **Engineering Review (PR #14):** explainable prioritization from existing asset, PM, recall, calibration, cybersecurity and inspection evidence, plus deduplicated in-app supervisor notifications.
+- **Engineering Decision Log (PR #15):** human decisions, required rationale, reviewer attribution and evidence snapshots.
+- **Optional MediCore AI Assistant (PR #16):** server-side, opt-in generative assistance using structured equipment evidence, with data minimization, role checks, rate limits and advisory-only safeguards.
+
+Windows CI passed for the engineering review and decision-history revisions (PR #14 and PR #15). The AI Assistant (PR #16) passed Windows CI run #102 with 69 tests and 0 failures, including per-request consent and metadata-only audit coverage. The feature pull requests are chained incrementally and remain open; none of PR #9–#16 is merged into `main`. Review and merge the chain in dependency order only after the corresponding checks and code review pass.
 
 ## Delivery rules
 

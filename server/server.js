@@ -12,9 +12,15 @@ const { entities, ROLES } = require('./schema');
 const dbm = require('./db');
 const auth = require('./lib/auth');
 const crud = require('./lib/crud');
+const dataScope = require('./lib/data-scope');
 const logic = require('./lib/logic');
 const reports = require('./lib/reports');
 const inventory = require('./lib/inventory');
+const biomedicalRounds = require('./lib/biomedical-rounds');
+const medicoreAlerts = require('./lib/medicore-alerts');
+const medicoreReports = require('./lib/medicore-reports');
+const medicoreEngineeringReview = require('./lib/medicore-engineering-review');
+const medicoreAiAssistant = require('./lib/medicore-ai-assistant');
 const deviceLookup = require('./lib/device-lookup');
 const pmPlanner = require('./lib/pm-planner');
 const emailReports = require('./lib/email-reports');
@@ -128,7 +134,7 @@ function meta(user) {
     version: VERSION, org_name: dbm.getSetting(db, 'org_name', 'Libre CMMS'), roles: ROLES, entities: ents, lookups,
     labels: {
       code: dbm.getSetting(db, 'label_code', 'qr'), qr_content: dbm.getSetting(db, 'label_qr_content', 'url'),
-      size: dbm.getSetting(db, 'label_size', 'standard'), public_url: dbm.getSetting(db, 'public_url', ''),
+      size: dbm.getSetting(db, 'label_size', 'standard'), public_url: dbm.getSetting(db, 'public_url', ''), printer_station: dbm.getSetting(db, 'label_printer_station', 'MediCore Hospital Print Station'), material_spec: dbm.getSetting(db, 'label_material_spec', 'Industrial PET/polyester + permanent acrylic adhesive + resin thermal-transfer ribbon'),
     },
     reports: Object.entries(reports.REPORTS).map(([k, r]) => ({ key: k, title: r.title, filters: r.filters })),
   };
@@ -226,9 +232,12 @@ route('POST', '/api/setup', async (ctx) => {
   dbm.tx(db, () => {
     if (b.org_name) dbm.setSetting(db, 'org_name', String(b.org_name).slice(0, 120));
     const sctx = { db, user: null, ip: ctx.ip, internal: true };
+    // The first setup account is the explicitly bootstrapped system administrator.
     const u = crud.create(sctx, 'users', { username: b.username, full_name: b.full_name, email: b.email || null, role: 'admin', active: 1 });
-    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, u.id);
-    if (b.sample_data) require('./sample-data').load(db, u);
+    db.prepare('UPDATE users SET password_hash = ?, facility_scope_all = 1 WHERE id = ?').run(hash, u.id);
+    // Reload the full row so setup-time background seeding sees the explicit global scope.
+    const bootstrapAdmin = db.prepare('SELECT * FROM users WHERE id = ?').get(u.id);
+    if (b.sample_data) require('./sample-data').load(db, bootstrapAdmin);
   });
   return { ok: true };
 }, { public: true });
@@ -316,6 +325,7 @@ route('POST', '/api/users/:id/password', async (ctx, p) => {
   const problem = auth.passwordProblem(b.password);
   if (problem) throw new HttpError(400, problem);
   const id = Number(p.id);
+  crud.get(ctx, 'users', id); // facility authorization before changing another account's credentials
   if (!crud.getRaw(db, 'users', id)) throw new HttpError(404, 'User not found');
   db.prepare('UPDATE users SET password_hash = ?, must_change_password = ?, failed_logins = 0, locked_until = NULL WHERE id = ?').run(auth.hashPassword(b.password), id === ctx.user.id ? 0 : 1, id);
   db.prepare('DELETE FROM sessions WHERE user_id = ? AND token <> ?').run(id, ctx.token);
@@ -339,7 +349,131 @@ route('GET', '/api/search', (ctx) => {
 route('GET', '/api/lookup/asset', (ctx) => {
   const a = logic.findAssetByText(db, ctx.query.code);
   if (!a) throw new HttpError(404, 'No asset matches that code');
+  crud.get(ctx, 'assets', a.id);
   return { id: a.id };
+});
+
+// QR asset-label requests and the shared hospital print station.
+function labelRequestVisible(ctx, row) {
+  if (!row || !dataScope.canAccessFacility(ctx, row.facility_id)) return false;
+  if (ctx.user.role === 'technician'
+      && Number(row.requested_by_id) !== Number(ctx.user.id)) return false;
+
+  let assetIds;
+  try { assetIds = JSON.parse(row.asset_ids_json || '[]'); } catch { return false; }
+  if (!assetIds.length) return false;
+
+  // A request can outlive an asset transfer. Re-check each current asset
+  // before exposing tags, previewing labels or changing the request state.
+  for (const assetId of assetIds) {
+    const asset = db.prepare('SELECT facility_id FROM assets WHERE id = ?').get(Number(assetId));
+    if (!asset || Number(asset.facility_id) !== Number(row.facility_id)
+        || !dataScope.canAccessAsset(ctx, assetId)) return false;
+  }
+  return true;
+}
+
+route('GET', '/api/label-requests', (ctx) => {
+  need(['admin', 'supervisor', 'technician'].includes(ctx.user.role));
+  const global = dataScope.globalFacilityAdmin(ctx.user);
+  const where = global ? '' : 'WHERE facility_id = ?';
+  const params = global ? [] : [Number(ctx.user.facility_id) || 0];
+  const rows = db.prepare(
+    `SELECT * FROM label_print_requests ${where}
+      ORDER BY CASE status WHEN 'Pending' THEN 0 WHEN 'Approved' THEN 1 WHEN 'Printing' THEN 2 ELSE 3 END,
+      id DESC LIMIT 300`
+  ).all(...params).filter(row => labelRequestVisible(ctx, row));
+  return { rows: rows.map(row => {
+    const asset_ids = JSON.parse(row.asset_ids_json);
+    const tags = asset_ids.length
+      ? db.prepare(`SELECT asset_tag FROM assets WHERE id IN (${asset_ids.map(() => '?').join(',')}) ORDER BY asset_tag`).all(...asset_ids).map(a => a.asset_tag)
+      : [];
+    return { ...row, asset_ids, asset_tags: tags };
+  }) };
+});
+route('GET', '/api/label-requests/:id/preview', (ctx, p) => {
+  need(['admin', 'supervisor'].includes(ctx.user.role), 'Only an administrator or supervisor can open the hospital print preview');
+  const id = Number(p.id);
+  if (!Number.isSafeInteger(id) || id < 1) throw new HttpError(400, 'Invalid print request ID');
+  const row = db.prepare('SELECT * FROM label_print_requests WHERE id = ?').get(id);
+  if (!row || !labelRequestVisible(ctx, row)) throw new HttpError(404, 'Print request not found');
+  if (!['Printing', 'Printed'].includes(row.status)) {
+    throw new HttpError(409, 'The request must be approved and started at the hospital print station before previewing labels.');
+  }
+  return { id, asset_ids: JSON.parse(row.asset_ids_json), quantity: row.quantity, station_name: row.station_name };
+});
+route('POST', '/api/label-requests', async (ctx) => {
+  need(['admin', 'supervisor', 'technician'].includes(ctx.user.role), 'Only clinical engineering staff can request equipment labels');
+  const b = await jsonBody(ctx.req);
+  const ids = [...new Set((Array.isArray(b.asset_ids) ? b.asset_ids : []).map(Number).filter(Number.isSafeInteger))];
+  if (!ids.length || ids.length > 1000) throw new HttpError(400, 'Select between 1 and 1000 equipment records.');
+  const quantity = Number(b.quantity || 1);
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) throw new HttpError(400, 'Copies per asset must be between 1 and 100.');
+  const priority = ['Normal', 'High', 'Urgent'].includes(b.priority) ? b.priority : 'Normal';
+  const assets = ids.map(id => crud.get(ctx, 'assets', id));
+  const facilities = [...new Set(assets.map(asset => Number(asset.facility_id)).filter(n => n > 0))];
+  if (facilities.length !== 1 || assets.some(asset => !asset.facility_id || Number(asset.facility_id) !== facilities[0])) {
+    throw new HttpError(400, 'A single print request can contain assets from one facility only.');
+  }
+  const facilityId = facilities[0];
+  if (!dataScope.canAccessFacility(ctx, facilityId)) throw new HttpError(403, 'The selected equipment is outside your facility.');
+  const departments = new Set();
+  for (const asset of assets) {
+    for (const departmentId of [asset.department_id, asset.current_department_id]) {
+      if (departmentId != null && dataScope.canAccessDepartment(ctx, departmentId)) departments.add(Number(departmentId));
+    }
+  }
+  const departmentIds = [...departments];
+  const departmentNames = departmentIds.length
+    ? db.prepare(`SELECT name FROM departments WHERE id IN (${departmentIds.map(() => '?').join(',')}) ORDER BY name`).all(...departmentIds).map(row => row.name)
+    : [];
+  const now = new Date().toISOString();
+  const name = String(ctx.user.full_name || ctx.user.username).slice(0, 160);
+  const stationName = String(dbm.getSetting(db, 'label_printer_station', 'MediCore Hospital Print Station')).slice(0, 120);
+  const materialSpec = String(dbm.getSetting(db, 'label_material_spec', 'Industrial PET/polyester + permanent acrylic adhesive + resin thermal-transfer ribbon')).slice(0, 500);
+  const result = db.prepare(`INSERT INTO label_print_requests
+    (facility_id, department_ids_json, asset_ids_json, asset_count, quantity, priority, requested_by_id, requested_by_name, requested_by_username, department_summary, station_name, label_material, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      facilityId, JSON.stringify(departmentIds), JSON.stringify(ids), ids.length, quantity, priority,
+      ctx.user.id, name, ctx.user.username, departmentNames.join(', '), stationName, materialSpec, now, now);
+  const id = Number(result.lastInsertRowid);
+  crud.audit(ctx, 'label-print-request', 'assets', ids[0], `QR label print request #${id}: ${ids.length} asset(s), ${quantity} copy/copies each`, {
+    request_id: id, asset_ids: ids, facility_id: facilityId, department_ids: departmentIds, quantity, priority, requester: name,
+  });
+  return { id, status: 'Pending', requested_by_name: name, asset_count: ids.length, facility_id: facilityId };
+});
+route('POST', '/api/label-requests/:id/action', async (ctx, p) => {
+  need(['admin', 'supervisor'].includes(ctx.user.role), 'Only an administrator or supervisor can manage the hospital print queue');
+  const id = Number(p.id);
+  if (!Number.isSafeInteger(id) || id < 1) throw new HttpError(400, 'Invalid print request ID');
+  const row = db.prepare('SELECT * FROM label_print_requests WHERE id = ?').get(id);
+  if (!row || !labelRequestVisible(ctx, row)) throw new HttpError(404, 'Print request not found');
+  const b = await jsonBody(ctx.req);
+  const action = String(b.action || '');
+  const now = new Date().toISOString();
+  if (action === 'approve' && row.status === 'Pending') {
+    const changed = db.prepare("UPDATE label_print_requests SET status='Approved', approved_by_id=?, approved_by_name=?, updated_at=? WHERE id=? AND status='Pending'")
+      .run(ctx.user.id, ctx.user.full_name || ctx.user.username, now, id);
+    if (!changed.changes) throw new HttpError(409, 'The print request was already changed by another user. Refresh the queue and try again.');
+  } else if (action === 'reject' && row.status === 'Pending') {
+    const changed = db.prepare("UPDATE label_print_requests SET status='Rejected', approved_by_id=?, approved_by_name=?, updated_at=? WHERE id=? AND status='Pending'")
+      .run(ctx.user.id, ctx.user.full_name || ctx.user.username, now, id);
+    if (!changed.changes) throw new HttpError(409, 'The print request was already changed by another user. Refresh the queue and try again.');
+  } else if (action === 'start' && row.status === 'Approved') {
+    const changed = db.prepare("UPDATE label_print_requests SET status='Printing', station_name=?, updated_at=? WHERE id=? AND status='Approved'")
+      .run(String(b.station_name || 'MediCore Hospital Print Station').slice(0, 120), now, id);
+    if (!changed.changes) throw new HttpError(409, 'The print request was already changed by another user. Refresh the queue and try again.');
+  } else if (action === 'printed' && ['Printing', 'Printed'].includes(row.status)) {
+    const changed = db.prepare("UPDATE label_print_requests SET status='Printed', printed_by_id=?, printed_by_name=?, printed_at=?, reprint_count=reprint_count+?, updated_at=? WHERE id=? AND status=?")
+      .run(ctx.user.id, ctx.user.full_name || ctx.user.username, now, row.status === 'Printed' ? 1 : 0, now, id, row.status);
+    if (!changed.changes) throw new HttpError(409, 'The print request was already changed by another user. Refresh the queue and try again.');
+  } else {
+    throw new HttpError(409, 'This action is not valid for the current print-request status.');
+  }
+  crud.audit(ctx, 'label-print-' + action, 'assets', JSON.parse(row.asset_ids_json)[0], `Label request #${id}: ${action}`, {
+    request_id: id, requester: row.requested_by_name, facility_id: row.facility_id, asset_ids: JSON.parse(row.asset_ids_json),
+  });
+  return { ok: true, id, action };
 });
 
 // Generic entity CRUD
@@ -385,7 +519,7 @@ route('GET', '/api/pm/progress', (ctx) => { const r = emailReports.pmPdfDownload
 route('GET', '/api/pm/progress.pdf', (ctx) => pdfResult(emailReports.pmPdfDownload(ctx, ctx.query)));
 route('POST', '/api/pm/progress/email', async (ctx) => emailReports.pmSend(ctx, await jsonBody(ctx.req)));
 route('POST', '/api/email/test', async (ctx) => {
-  need(ctx.user.role === 'admin');
+  need(dataScope.globalFacilityAdmin(ctx.user), 'Global administrator access required.');
   const b = await jsonBody(ctx.req);
   const to = b.to || crud.getRaw(db, 'users', ctx.user.id)?.email;
   try {
@@ -408,6 +542,24 @@ route('GET', '/api/device-lookup/recalls', async (ctx) => { blockRequester(ctx);
 route('POST', '/api/device-lookup/apply', async (ctx) => deviceLookup.apply(ctx, await jsonBody(ctx.req)));
 route('POST', '/api/device-lookup/recall', async (ctx) => deviceLookup.importRecall(ctx, await jsonBody(ctx.req)));
 // Inventory Mode
+// MediCore CMMS AI - Daily Biomedical Rounds (distinct from physical inventory).
+route('GET', '/api/medicore/alerts', (ctx) => medicoreAlerts.list(ctx));
+route('GET', '/api/medicore/reports/rounds', (ctx) => medicoreReports.list(ctx, ctx.query));
+route('GET', '/api/medicore/ai/status', (ctx) => medicoreAiAssistant.status(ctx));
+route('POST', '/api/medicore/ai/ask', async (ctx) =>
+  medicoreAiAssistant.ask(ctx, await jsonBody(ctx.req), medicoreEngineeringReview));
+route('GET', '/api/medicore/engineering-review/decisions', (ctx) => medicoreEngineeringReview.listDecisions(ctx, ctx.query));
+route('POST', '/api/medicore/engineering-review/decisions', async (ctx) =>
+  medicoreEngineeringReview.recordDecision(ctx, await jsonBody(ctx.req)));
+route('GET', '/api/medicore/engineering-review', (ctx) => medicoreEngineeringReview.list(ctx, ctx.query));
+route('GET', '/api/medicore/rounds', (ctx) => biomedicalRounds.list(ctx));
+route('POST', '/api/medicore/rounds', async (ctx) => biomedicalRounds.start(ctx, await jsonBody(ctx.req)));
+route('GET', '/api/medicore/rounds/:id', (ctx, p) => biomedicalRounds.get(ctx, Number(p.id)));
+route('PUT', '/api/medicore/rounds/:id/items/:item', async (ctx, p) =>
+  biomedicalRounds.updateItem(ctx, Number(p.id), Number(p.item), await jsonBody(ctx.req)));
+route('POST', '/api/medicore/rounds/:id/complete', async (ctx, p) =>
+  biomedicalRounds.complete(ctx, Number(p.id), await jsonBody(ctx.req)));
+
 route('POST', '/api/inventories', async (ctx) => inventory.start(ctx, await jsonBody(ctx.req)));
 route('GET', '/api/inventories/:id/session', (ctx, p) => inventory.session(ctx, Number(p.id)));
 route('POST', '/api/inventories/:id/scan', async (ctx, p) => inventory.scan(ctx, Number(p.id), await jsonBody(ctx.req)));
@@ -421,6 +573,7 @@ route('GET', '/api/assets/:id/flags', (ctx, p) => {
 });
 route('POST', '/api/assets/:id/utl', async (ctx, p) => {
   need(['admin', 'supervisor', 'technician'].includes(ctx.user.role));
+  crud.get(ctx, 'assets', Number(p.id));
   const b = await jsonBody(ctx.req);
   if (!String(b.notes || '').trim()) throw new HttpError(400, 'Describe where you searched (required).');
   dbm.tx(db, () => logic.markUtl(ctx, Number(p.id), { source: 'Manual', notes: b.notes }));
@@ -428,18 +581,23 @@ route('POST', '/api/assets/:id/utl', async (ctx, p) => {
 });
 route('POST', '/api/assets/:id/located', async (ctx, p) => {
   need(['admin', 'supervisor', 'technician'].includes(ctx.user.role));
+  crud.get(ctx, 'assets', Number(p.id));
   const b = await jsonBody(ctx.req);
   dbm.tx(db, () => logic.resolveUtl(ctx, Number(p.id), `Located manually${b.notes ? ': ' + b.notes : ''}`));
   return { row: crud.getRaw(db, 'assets', Number(p.id)) };
 });
 route('POST', '/api/wo/bulk', async (ctx) => logic.bulkWorkOrders(ctx, await jsonBody(ctx.req)));
-route('GET', '/api/workload', (ctx) => { need(ctx.user.role !== 'requester'); return logic.workload(db); });
+route('GET', '/api/workload', (ctx) => { need(ctx.user.role !== 'requester'); return logic.workload(ctx); });
 route('GET', '/api/distinct/:entity/:field', (ctx, p) => {
   const e = entities[p.entity];
   if (!e || !auth.can(ctx.user, e, 'read')) throw new HttpError(404, 'Not found');
   const f = e.columns.find(c => c.name === p.field && ['text', 'select'].includes(c.type));
   if (!f) throw new HttpError(404, 'Not found');
-  return { values: db.prepare(`SELECT DISTINCT "${f.name}" v FROM "${e.name}" WHERE "${f.name}" IS NOT NULL AND "${f.name}" <> '' ORDER BY 1 LIMIT 500`).all().map(r => r.v) };
+  const scoped = dataScope.scopeSql(ctx.user, e);
+  const where = [`"${f.name}" IS NOT NULL`, `"${f.name}" <> ''`];
+  const params = [];
+  if (scoped) { where.push(scoped.sql); params.push(...scoped.params); }
+  return { values: db.prepare(`SELECT DISTINCT "${f.name}" v FROM "${e.name}" WHERE ${where.join(' AND ')} ORDER BY 1 LIMIT 500`).all(...params).map(r => r.v) };
 });
 route('POST', '/api/wo/:id/:action', async (ctx, p) => ({ row: logic.woAction(ctx, Number(p.id), p.action, await jsonBody(ctx.req)) }));
 route('POST', '/api/pm/generate', (ctx) => { need(isManager(ctx.user)); return { created: logic.generatePMs(ctx) }; });
@@ -453,16 +611,19 @@ route('POST', '/api/runs/:id/complete', async (ctx, p) => logic.completeRun(ctx,
 route('DELETE', '/api/runs/:id', (ctx, p) => { logic.discardRun(ctx, Number(p.id)); return { ok: true }; });
 route('POST', '/api/recalls/:id/match', (ctx, p) => { need(['admin', 'supervisor', 'technician'].includes(ctx.user.role)); return logic.matchRecall(ctx, Number(p.id)); });
 route('POST', '/api/recalls/:id/workorders', (ctx, p) => { need(['admin', 'supervisor', 'technician'].includes(ctx.user.role)); return { created: logic.recallWorkOrders(ctx, Number(p.id)) }; });
-route('POST', '/api/requests/:id/convert', async (ctx, p) => ({ row: logic.convertRequest(ctx, Number(p.id), await jsonBody(ctx.req)) }));
+route('POST', '/api/requests/:id/convert', async (ctx, p) => {
+  crud.get(ctx, 'service_requests', Number(p.id));
+  return { row: logic.convertRequest(ctx, Number(p.id), await jsonBody(ctx.req)) };
+});
 route('POST', '/api/parts/:id/stock', async (ctx, p) => ({ row: logic.adjustStock(ctx, Number(p.id), await jsonBody(ctx.req)) }));
-route('POST', '/api/po/:id/approve', async (ctx, p) => ({ row: logic.approvePo(ctx, Number(p.id), await jsonBody(ctx.req)) }));
-route('GET', '/api/po/:id/approval', (ctx, p) => { const po = crud.getRaw(db, 'purchase_orders', Number(p.id)); if (!po) throw new HttpError(404, 'PO not found'); return logic.poApproval(db, po); });
-route('POST', '/api/po/:id/receive', (ctx, p) => ({ row: logic.receivePo(ctx, Number(p.id)) }));
+route('POST', '/api/po/:id/approve', async (ctx, p) => { crud.get(ctx, 'purchase_orders', Number(p.id)); return { row: logic.approvePo(ctx, Number(p.id), await jsonBody(ctx.req)) }; });
+route('GET', '/api/po/:id/approval', (ctx, p) => { crud.get(ctx, 'purchase_orders', Number(p.id)); const po = crud.getRaw(db, 'purchase_orders', Number(p.id)); if (!po) throw new HttpError(404, 'PO not found'); return logic.poApproval(db, po); });
+route('POST', '/api/po/:id/receive', (ctx, p) => { crud.get(ctx, 'purchase_orders', Number(p.id)); return { row: logic.receivePo(ctx, Number(p.id)) }; });
 
 // Reports
 route('GET', '/api/reports/:name', (ctx, p) => {
   need(ctx.user.role !== 'requester');
-  const r = reports.runReport(db, p.name, ctx.query);
+  const r = reports.runReport(db, p.name, ctx.query, ctx.user);
   if (!r) throw new HttpError(404, 'Unknown report');
   if (ctx.query.format === 'csv') return { __raw: reports.toCsv(r.columns, r.rows), type: 'text/csv; charset=utf-8', filename: `${p.name}-${crud.today()}.csv` };
   return r;
@@ -473,7 +634,7 @@ route('GET', '/api/audit', (ctx) => {
   const q = ctx.query;
   const recordScoped = q.entity && q.entity_id;
   if (recordScoped) crud.get(ctx, q.entity, Number(q.entity_id)); // permission check on the record
-  else need(isManager(ctx.user), 'Supervisor role required');
+  else need(dataScope.globalFacilityAdmin(ctx.user), 'Only a global administrator can view the unfiltered audit trail.');
   const w = []; const p = [];
   if (q.entity) { w.push('entity = ?'); p.push(q.entity); }
   if (q.entity_id) { w.push('entity_id = ?'); p.push(Number(q.entity_id)); }
@@ -525,6 +686,7 @@ route('GET', '/api/files/:id', (ctx, p) => {
 route('DELETE', '/api/files/:id', (ctx, p) => {
   const a = db.prepare('SELECT * FROM attachments WHERE id = ?').get(Number(p.id));
   if (!a) throw new HttpError(404, 'File not found');
+  attachmentPerm(ctx, a.entity, a.entity_id, 'read');
   need(isManager(ctx.user) || a.uploaded_by === ctx.user.username);
   db.prepare('DELETE FROM attachments WHERE id = ?').run(a.id);
   fs.rmSync(path.join(config.uploadDir, a.stored_name), { force: true });
@@ -543,11 +705,11 @@ route('POST', '/api/notifications/read', (ctx) => {
 });
 
 // Administration
-const SETTING_KEYS = ['org_name', 'portal_enabled', 'portal_message', 'sla_emergency_hours', 'sla_urgent_hours', 'sla_high_hours', 'public_url', 'label_code', 'label_qr_content', 'label_size', 'device_lookup_online',
+const SETTING_KEYS = ['org_name', 'portal_enabled', 'portal_message', 'sla_emergency_hours', 'sla_urgent_hours', 'sla_high_hours', 'public_url', 'label_code', 'label_qr_content', 'label_size', 'label_printer_station', 'label_material_spec', 'device_lookup_online',
   'smtp_host', 'smtp_port', 'smtp_security', 'smtp_user', 'smtp_from', 'smtp_from_name', 'smtp_reply_to', 'smtp_allow_self_signed',
   'email_utl_subject', 'email_utl_body', 'email_pm_subject', 'email_pm_body', 'pm_progress_auto', 'pm_progress_day', 'password_reset_enabled', 'po_approval_limit'];
 route('GET', '/api/settings', (ctx) => {
-  need(ctx.user.role === 'admin');
+  need(dataScope.globalFacilityAdmin(ctx.user), 'Global administrator access required.');
   const s = {}; for (const k of SETTING_KEYS) s[k] = dbm.getSetting(db, k, '') || emailReports.DEFAULT_TEMPLATES[k] || '';
   s.smtp_pass_set = !!dbm.getSetting(db, 'smtp_pass', ''); // the password itself is never sent to the browser
   if (!s.password_reset_enabled) s.password_reset_enabled = '1';
@@ -556,7 +718,7 @@ route('GET', '/api/settings', (ctx) => {
     server: { version: VERSION, node: process.version, dataDir: config.dataDir, port: config.port, https: config.https.enabled, backupDir: config.backup.dir } };
 });
 route('PUT', '/api/settings', async (ctx) => {
-  need(ctx.user.role === 'admin');
+  need(dataScope.globalFacilityAdmin(ctx.user), 'Global administrator access required.');
   const b = await jsonBody(ctx.req);
   for (const k of SETTING_KEYS) if (k in b) dbm.setSetting(db, k, String(b[k] ?? '').slice(0, 5000));
   if (typeof b.smtp_pass === 'string' && b.smtp_pass !== '') dbm.setSetting(db, 'smtp_pass', b.smtp_pass);
@@ -566,7 +728,7 @@ route('PUT', '/api/settings', async (ctx) => {
   return { ok: true };
 });
 route('PUT', '/api/lookups/:list', async (ctx, p) => {
-  need(ctx.user.role === 'admin');
+  need(dataScope.globalFacilityAdmin(ctx.user), 'Global administrator access required.');
   const b = await jsonBody(ctx.req);
   const values = [].concat(b.values || []).map(v => String(v).trim()).filter(Boolean);
   dbm.tx(db, () => {
@@ -578,19 +740,19 @@ route('PUT', '/api/lookups/:list', async (ctx, p) => {
   return { ok: true };
 });
 route('GET', '/api/backups', (ctx) => {
-  need(ctx.user.role === 'admin');
+  need(dataScope.globalFacilityAdmin(ctx.user), 'Global administrator access required.');
   fs.mkdirSync(config.backup.dir, { recursive: true });
   return { dir: config.backup.dir, rows: fs.readdirSync(config.backup.dir).filter(f => f.endsWith('.db')).sort().reverse()
     .map(f => ({ name: f, size: fs.statSync(path.join(config.backup.dir, f)).size })) };
 });
 route('POST', '/api/backups', (ctx) => {
-  need(ctx.user.role === 'admin');
+  need(dataScope.globalFacilityAdmin(ctx.user), 'Global administrator access required.');
   const f = dbm.backup(db, config.backup.dir, config.backup.keep);
   crud.audit(ctx, 'backup', null, null, `Manual backup ${path.basename(f)}`);
   return { file: path.basename(f) };
 });
 route('GET', '/api/backups/:name', (ctx, p) => {
-  need(ctx.user.role === 'admin');
+  need(dataScope.globalFacilityAdmin(ctx.user), 'Global administrator access required.');
   const name = path.basename(decodeURIComponent(p.name));
   if (!/^libre-[\w-]+\.db$/.test(name)) throw new HttpError(400, 'Bad name');
   crud.audit(ctx, 'backup-download', null, null, `Downloaded backup ${name}`);

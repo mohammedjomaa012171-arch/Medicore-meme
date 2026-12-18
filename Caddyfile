@@ -1,4 +1,0 @@
-{$MEDICORE_DOMAIN} {
-    encode zstd gzip
-    reverse_proxy medicore:8080
-}

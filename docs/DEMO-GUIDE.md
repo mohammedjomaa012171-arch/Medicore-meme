@@ -1,9 +1,9 @@
-# Libre CMMS - Demo System Guide
+# MediCore CMMS AI - Demo System Guide
 
-Copyright © 2026 CreativeMed LLC. Libre is open-source software (GNU AGPL v3.0 or later).
+Copyright © 2026 CreativeMed LLC. MediCore is built on the open-source Libre CMMS foundation (GNU AGPL v3.0 or later).
 
-This folder is a **complete, self-contained demonstration copy of Libre CMMS** with a fully
-populated database, for showing Libre's capabilities to others.
+This folder is a **complete, self-contained demonstration copy of MediCore CMMS AI** with a fully
+populated database, for demonstrating the MediCore medical-equipment management workflows.
 
 > **All data is fictional.** Organizations, people, manufacturers, models, recalls, incidents
 > and events were generated for demonstration. Nothing refers to real patients, products or
@@ -13,7 +13,6 @@ populated database, for showing Libre's capabilities to others.
 
 1. Requires **Node.js 24** (https://nodejs.org).
 2. Double-click **`start-demo.cmd`**. It opens **http://localhost:8090** in your browser.
-   (Linux / macOS: `./start-demo.sh`.)
 3. Sign in with one of the demo accounts below.
 
 To show it from another computer or a tablet on the same network, browse to `http://<this-PC-name>:8090`

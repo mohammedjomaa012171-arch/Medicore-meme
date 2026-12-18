@@ -391,6 +391,7 @@ const entities = {
     fields: [
       { name: 'po_number', label: 'PO #', type: 'text', list: true, readonly: true },
       { name: 'vendor_id', label: 'Vendor', type: 'ref', ref: 'vendors', required: true, list: true },
+      { name: 'facility_id', label: 'Facility', type: 'ref', ref: 'facilities', list: true, hint: 'Facility responsible for this purchase order.' },
       { name: 'status', label: 'Status', type: 'select', options: ['Draft', 'Ordered', 'Partially Received', 'Received', 'Cancelled'], default: 'Draft', list: true },
       { name: 'order_date', label: 'Order Date', type: 'date', list: true },
       { name: 'expected_date', label: 'Expected', type: 'date' },
@@ -644,6 +645,7 @@ const entities = {
       { name: 'phone', label: 'Phone', type: 'text' },
       { name: 'title', label: 'Job Title', type: 'text' },
       { name: 'facility_id', label: 'Home Facility', type: 'ref', ref: 'facilities' },
+      { name: 'facility_scope_all', label: 'Global Facility Access (admin only)', type: 'bool', default: 0, hint: 'Only administrators explicitly granted this flag can access every facility.' },
       { name: 'territory', label: 'Service Territory', type: 'text' },
       { name: 'skills', label: 'Skills / Equipment Specialties', type: 'textarea' },
       { name: 'labor_rate', label: 'Labor Rate ($/hr)', type: 'money' },
@@ -651,8 +653,18 @@ const entities = {
       { name: 'available', label: 'Available for Dispatch', type: 'bool', default: 1 },
       { name: 'active', label: 'Active (can log in)', type: 'bool', default: 1, list: true },
     ],
-    children: [{ entity: 'certifications', fk: 'user_id' }, { entity: 'team_members', fk: 'user_id', title: 'Teams' }, { entity: 'work_orders', fk: 'assigned_to', title: 'Assigned Work Orders' }],
+    children: [{ entity: 'user_departments', fk: 'user_id', title: 'Authorized Departments' }, { entity: 'certifications', fk: 'user_id' }, { entity: 'team_members', fk: 'user_id', title: 'Teams' }, { entity: 'work_orders', fk: 'assigned_to', title: 'Assigned Work Orders' }],
     perms: { read: STAFF, write: ADMIN, delete: ADMIN },
+  },
+  user_departments: {
+    label: 'User Department Access', plural: 'User Department Access', group: 'People', display: ['user_id', 'department_id'],
+    note: 'A technician may be assigned to more than one department. The assigned department must belong to the user home facility.',
+    fields: [
+      { name: 'user_id', label: 'User', type: 'ref', ref: 'users', required: true, list: true },
+      { name: 'department_id', label: 'Authorized Department', type: 'ref', ref: 'departments', required: true, list: true },
+      { name: 'active', label: 'Active', type: 'bool', default: 1, list: true },
+    ],
+    perms: { read: STAFF, write: MANAGERS, delete: MANAGERS },
   },
   teams: {
     label: 'Team', plural: 'Teams', group: 'People', display: 'name',

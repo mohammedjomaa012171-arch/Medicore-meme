@@ -5,6 +5,7 @@
 // progress reports to technicians and teams. Each email carries a PDF (and optional
 // CSV) attachment. Subjects and bodies come from editable templates in Settings.
 const crud = require('./crud');
+const dataScope = require('./data-scope');
 const logic = require('./logic');
 const mailer = require('./mailer');
 const pdf = require('./pdf');
@@ -70,8 +71,10 @@ function deptManager(db, deptId) {
 }
 
 // ======================= Unable To Locate =======================
-function utlRows(db, q = {}) {
+function utlRows(db, q = {}, user = null) {
   const w = ["u.status = 'Open'"]; const p = [];
+  const scoped = user ? dataScope.scopeSql(user, 'utl_events') : null;
+  if (scoped) { w.push(`u.id IN (SELECT id FROM utl_events WHERE ${scoped.sql})`); p.push(...scoped.params); }
   if (Array.isArray(q.utl_ids) && q.utl_ids.length) { w.push(`u.id IN (${q.utl_ids.map(() => '?').join(',')})`); p.push(...q.utl_ids.map(Number)); }
   if (q.facility_id) { w.push('u.facility_id = ?'); p.push(Number(q.facility_id)); }
   if (q.department_id) { w.push('u.department_id = ?'); p.push(Number(q.department_id)); }
@@ -139,7 +142,7 @@ function utlEmail(db, g, user, overrides = {}) {
 
 function utlPreview(ctx, body = {}) {
   if (!WRITER(ctx.user)) throw new HttpError(403, 'Not permitted');
-  const groups = groupByDepartment(ctx.db, utlRows(ctx.db, body));
+  const groups = groupByDepartment(ctx.db, utlRows(ctx.db, body, ctx.user));
   return {
     email_configured: mailer.configured(ctx.db),
     groups: groups.map(g => {
@@ -158,7 +161,7 @@ async function utlSend(ctx, body = {}) {
   if (!groupsIn.length) throw new HttpError(400, 'Nothing to send.');
   const results = [];
   for (const gi of groupsIn) {
-    const rows = utlRows(db, { utl_ids: (gi.utl_ids || []).map(Number) });
+    const rows = utlRows(db, { utl_ids: (gi.utl_ids || []).map(Number) }, ctx.user);
     const [g] = groupByDepartment(db, rows);
     if (!g) { results.push({ department: gi.department || '?', ok: false, error: 'No open Unable To Locate records in this group.' }); continue; }
     const e = utlEmail(db, g, ctx.user, { subject: gi.subject, body: gi.body });
@@ -178,7 +181,10 @@ async function utlSend(ctx, body = {}) {
       // Optionally remember a typed address as the department manager's email.
       if (gi.save_as_manager && g.department_id && !g.manager.email) {
         const first = mailer.parseList(gi.to)[0];
-        if (first) crud.update(logic.sys(ctx), 'departments', g.department_id, { manager_email: first });
+        if (first) {
+          crud.get(ctx, 'departments', g.department_id);
+          crud.update(logic.sys(ctx), 'departments', g.department_id, { manager_email: first });
+        }
       }
       results.push({ department: g.department, ok: true, to: mailer.parseList(gi.to), count: g.rows.length });
     } catch (err) {
@@ -191,7 +197,7 @@ async function utlSend(ctx, body = {}) {
 function utlPdfDownload(ctx, q) {
   if (!WRITER(ctx.user) && ctx.user.role !== 'viewer') throw new HttpError(403, 'Not permitted');
   const ids = String(q.utl_ids || '').split(',').map(Number).filter(Boolean);
-  const groups = groupByDepartment(ctx.db, utlRows(ctx.db, { ...q, utl_ids: ids.length ? ids : undefined }));
+  const groups = groupByDepartment(ctx.db, utlRows(ctx.db, { ...q, utl_ids: ids.length ? ids : undefined }, ctx.user));
   if (!groups.length) throw new HttpError(404, 'No open Unable To Locate records match.');
   if (groups.length === 1) return { buf: utlPdf(ctx.db, groups[0], ctx.user), name: `Unable-To-Locate-${fileSafe(groups[0].department)}-${today()}.pdf` };
   // Several departments: one PDF with all of them.
@@ -201,20 +207,27 @@ function utlPdfDownload(ctx, q) {
 
 // ======================= PM progress =======================
 const OPEN = "('Completed','Closed','Cancelled')";
-function pmProgress(db, { month, user_id, team_id }) {
+function pmProgress(db, { month, user_id, team_id }, user = null) {
   const ym = /^\d{4}-\d{2}$/.test(month || '') ? month : today().slice(0, 7);
   const start = `${ym}-01`; const end = logic.addMonths(start, 1);
   const who = user_id ? ['w.assigned_to = ?', Number(user_id)] : ['w.team_id = ?', Number(team_id)];
   const swho = user_id ? ['s.assigned_to = ?', Number(user_id)] : ['s.team_id = ?', Number(team_id)];
+  const workScope = user ? dataScope.scopeSql(user, 'work_orders') : null;
+  const scheduleScope = user ? dataScope.scopeSql(user, 'pm_schedules') : null;
+  const wScopeSql = workScope ? ` AND w.id IN (SELECT id FROM work_orders WHERE ${workScope.sql})` : '';
+  const sScopeSql = scheduleScope ? ` AND s.id IN (SELECT id FROM pm_schedules WHERE ${scheduleScope.sql})` : '';
   const sel = `SELECT w.id, w.wo_number, w.status, w.due_date, w.completed_at, a.asset_tag, m.manufacturer, m.model, m.category, d.name department, u.full_name technician
     FROM work_orders w JOIN assets a ON a.id = w.asset_id LEFT JOIN models m ON m.id = a.model_id LEFT JOIN departments d ON d.id = a.department_id LEFT JOIN users u ON u.id = w.assigned_to`;
-  const inMonth = db.prepare(`${sel} WHERE w.pm_schedule_id IS NOT NULL AND w.status <> 'Cancelled' AND w.due_date >= ? AND w.due_date < ? AND ${who[0]} ORDER BY w.due_date`).all(start, end, who[1]);
+  const inMonth = db.prepare(`${sel} WHERE w.pm_schedule_id IS NOT NULL AND w.status <> 'Cancelled' AND w.due_date >= ? AND w.due_date < ? AND ${who[0]}${wScopeSql} ORDER BY w.due_date`)
+    .all(start, end, who[1], ...(workScope ? workScope.params : []));
   // Scheduled for this month but not yet generated as a work order.
   const pending = db.prepare(`SELECT s.id, NULL wo_number, 'Scheduled' status, s.next_due due_date, NULL completed_at, a.asset_tag, m.manufacturer, m.model, m.category, d.name department, u.full_name technician
     FROM pm_schedules s JOIN assets a ON a.id = s.asset_id LEFT JOIN models m ON m.id = a.model_id LEFT JOIN departments d ON d.id = a.department_id LEFT JOIN users u ON u.id = s.assigned_to
-    WHERE s.active = 1 AND s.next_due >= ? AND s.next_due < ? AND ${swho[0]} AND a.status NOT IN ('Retired','Disposed')
-      AND NOT EXISTS (SELECT 1 FROM work_orders w WHERE w.pm_schedule_id = s.id AND w.due_date = s.next_due)`).all(start, end, swho[1]);
-  const overdue = db.prepare(`${sel} WHERE w.pm_schedule_id IS NOT NULL AND w.status NOT IN ${OPEN} AND w.due_date < ? AND ${who[0]} ORDER BY w.due_date`).all(today(), who[1]);
+    WHERE s.active = 1 AND s.next_due >= ? AND s.next_due < ? AND ${swho[0]} AND a.status NOT IN ('Retired','Disposed')${sScopeSql}
+      AND NOT EXISTS (SELECT 1 FROM work_orders w WHERE w.pm_schedule_id = s.id AND w.due_date = s.next_due)`)
+    .all(start, end, swho[1], ...(scheduleScope ? scheduleScope.params : []));
+  const overdue = db.prepare(`${sel} WHERE w.pm_schedule_id IS NOT NULL AND w.status NOT IN ${OPEN} AND w.due_date < ? AND ${who[0]}${wScopeSql} ORDER BY w.due_date`)
+    .all(today(), who[1], ...(workScope ? workScope.params : []));
   const done = inMonth.filter(r => ['Completed', 'Closed'].includes(r.status)).length;
   const due = inMonth.length + pending.length;
   const openList = [...overdue.filter(r => r.due_date < start), ...inMonth.filter(r => !['Completed', 'Closed'].includes(r.status)), ...pending];
@@ -246,19 +259,19 @@ async function pmSend(ctx, body = {}) {
   const jobs = [];
   for (const id of (body.technician_ids || []).map(Number)) {
     const u = getRaw(db, 'users', id);
-    if (u) jobs.push({ name: u.full_name, to: u.email ? [u.email] : [], q: { user_id: id }, related: `Technician ${u.full_name}` });
+    if (u && dataScope.visible(ctx, 'users', id)) jobs.push({ name: u.full_name, to: u.email ? [u.email] : [], q: { user_id: id }, related: `Technician ${u.full_name}` });
   }
   for (const id of (body.team_ids || []).map(Number)) {
     const t = getRaw(db, 'teams', id);
-    if (!t) continue;
-    const emails = db.prepare('SELECT u.email FROM team_members m JOIN users u ON u.id = m.user_id WHERE m.team_id = ? AND u.active = 1 AND u.email IS NOT NULL').all(id).map(r => r.email);
+    if (!t || !dataScope.visible(ctx, 'teams', id)) continue;
+    const emails = db.prepare('SELECT u.id, u.email FROM team_members m JOIN users u ON u.id = m.user_id WHERE m.team_id = ? AND u.active = 1 AND u.email IS NOT NULL').all(id).filter(row => dataScope.visible(ctx, 'users', row.id)).map(row => row.email);
     jobs.push({ name: t.name, to: emails, q: { team_id: id }, related: `Team ${t.name}` });
   }
   if (!jobs.length) throw new HttpError(400, 'Choose at least one technician or team.');
   const results = [];
   for (const j of jobs) {
     if (!j.to.length) { results.push({ name: j.name, ok: false, error: 'No email address on file' }); continue; }
-    const p = pmProgress(db, { month: ym, ...j.q });
+    const p = pmProgress(db, { month: ym, ...j.q }, ctx.user);
     const vars = { ...s, name: j.name, month: monthName(ym), due: p.due, completed: p.completed, remaining: p.remaining, overdue: p.overdue, pct: p.pct };
     const subject = render(template(db, 'email_pm_subject'), vars);
     const text = render(template(db, 'email_pm_body'), vars);
@@ -277,10 +290,10 @@ function pmPdfDownload(ctx, q) {
   if (ctx.user.role === 'requester') throw new HttpError(403, 'Not permitted');
   const db = ctx.db;
   let name;
-  if (q.user_id) name = getRaw(db, 'users', Number(q.user_id))?.full_name;
-  else if (q.team_id) name = getRaw(db, 'teams', Number(q.team_id))?.name;
+  if (q.user_id) name = crud.get(ctx, 'users', Number(q.user_id))?.full_name;
+  else if (q.team_id) name = crud.get(ctx, 'teams', Number(q.team_id))?.name;
   if (!name) throw new HttpError(400, 'Choose a technician or team.');
-  const p = pmProgress(db, q);
+  const p = pmProgress(db, q, ctx.user);
   return { buf: pmPdf(db, name, p, ctx.user), name: `PM-Progress-${fileSafe(name)}-${p.month}.pdf`, data: p };
 }
 
@@ -300,7 +313,7 @@ async function autoMonthly(db) {
 // Open UTL list for the Unable To Locate page (with department manager details).
 function utlList(ctx, q = {}) {
   if (!ctx.user) throw new HttpError(401, 'Please sign in');
-  const rows = utlRows(ctx.db, q);
+  const rows = utlRows(ctx.db, q, ctx.user);
   const mgrs = new Map();
   return { rows: rows.map(r => {
     if (!mgrs.has(r.department_id)) mgrs.set(r.department_id, deptManager(ctx.db, r.department_id));

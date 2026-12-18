@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Libre CMMS - Copyright (C) 2026 CreativeMed LLC
+// MediCore CMMS AI, built on Libre CMMS - Copyright (C) 2026 CreativeMed LLC
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Builds a self-contained DEMO copy of Libre with a fully populated demonstration
 // database (fictional data), ready to run and show to people.
@@ -50,10 +50,10 @@ if (gen.status !== 0) { console.error('Demo data generation failed.'); process.e
 // Launchers.
 fs.writeFileSync(path.join(OUT, 'start-demo.cmd'), [
   '@echo off',
-  'rem Libre CMMS DEMO - Copyright (C) 2026 CreativeMed LLC - AGPL-3.0-or-later',
+  'rem MediCore CMMS AI DEMO - Copyright (C) 2026 CreativeMed LLC - AGPL-3.0-or-later',
   'cd /d "%~dp0"',
   'where node >nul 2>nul || (echo Node.js 24 or later is required: https://nodejs.org & pause & exit /b 1)',
-  `echo Starting the Libre CMMS demo on http://localhost:${PORT}  (close this window to stop)`,
+  `echo Starting the MediCore CMMS AI demo on http://localhost:${PORT}  (close this window to stop)`,
   `start "" http://localhost:${PORT}`,
   'node server\\server.js',
   'pause', '',
@@ -68,12 +68,12 @@ fs.writeFileSync(path.join(OUT, 'rebuild-demo.cmd'), [
   'node scripts\\build-demo.js .',
   'pause', '',
 ].join('\r\n'));
-fs.writeFileSync(path.join(OUT, 'start-demo.sh'), `#!/usr/bin/env sh\ncd "$(dirname "$0")" || exit 1\necho "Libre CMMS demo on http://localhost:${PORT}"\nexec node server/server.js\n`);
+
 
 // Guide.
 const guideSrc = path.join(ROOT, 'docs', 'DEMO-GUIDE.md');
 if (fs.existsSync(guideSrc) && !sameTree) fs.copyFileSync(guideSrc, path.join(OUT, 'README-DEMO.md'));
 
 console.log(`\nDemo ready in ${OUT}`);
-console.log(`Start it with start-demo.cmd (Windows) or ./start-demo.sh, then open http://localhost:${PORT}`);
+console.log(`Start it with start-demo.cmd on Windows, then open http://localhost:${PORT}`);
 console.log('Sign in as "demo" / "LibreDemo2026" (see README-DEMO.md for all demo logins).');
