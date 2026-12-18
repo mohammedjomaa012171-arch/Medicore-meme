@@ -34,8 +34,9 @@ test('PO approval limit', async (t) => {
   const admin = client(); const sup = client(); const tech = client();
   assert.equal((await admin('POST', '/api/setup', { username: 'admin', full_name: 'Admin', password: 'Password123', email: 'admin@example.org' })).status, 200);
   await admin('POST', '/api/auth/login', { username: 'admin', password: 'Password123' });
+  const facility = (await admin('POST', '/api/e/facilities', { name: 'PO Test Facility' })).data.row;
   for (const [u, role] of [['sup', 'supervisor'], ['tech', 'technician']]) {
-    const row = (await admin('POST', '/api/e/users', { username: u, full_name: `${role} user`, role, email: `${u}@example.org` })).data.row;
+    const row = (await admin('POST', '/api/e/users', { username: u, full_name: `${role} user`, role, email: `${u}@example.org`, facility_id: facility.id })).data.row;
     await admin('POST', `/api/users/${row.id}/password`, { password: 'Password123' });
     db.prepare('UPDATE users SET must_change_password = 0 WHERE id = ?').run(row.id);
   }
