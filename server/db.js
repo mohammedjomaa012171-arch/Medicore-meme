@@ -92,6 +92,8 @@ const INDEXES = [
   'CREATE INDEX IF NOT EXISTS ix_wo_team ON work_orders(team_id)',
   'CREATE INDEX IF NOT EXISTS ix_wo_assigned ON work_orders(assigned_to)',
   'CREATE UNIQUE INDEX IF NOT EXISTS ux_team_member ON team_members(team_id, user_id)',
+  'CREATE UNIQUE INDEX IF NOT EXISTS ux_user_department ON user_departments(user_id, department_id)',
+  'CREATE INDEX IF NOT EXISTS ix_user_departments_department ON user_departments(department_id, active)',
   'CREATE INDEX IF NOT EXISTS ix_assets_curdept ON assets(current_department_id)',
   'CREATE INDEX IF NOT EXISTS ix_assets_tag_nocase ON assets(asset_tag COLLATE NOCASE)',
   'CREATE INDEX IF NOT EXISTS ix_utl_asset ON utl_events(asset_id, status)',
