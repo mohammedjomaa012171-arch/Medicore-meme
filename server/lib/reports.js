@@ -374,14 +374,28 @@ const REPORTS = {
     title: 'Technician Productivity', filters: ['from', 'to'],
     run(db, q, user) {
       const { from, to } = range(q);
+      const scopedUsers = dataScope.scopeSql(user, entities.users);
+      const scopedWorkOrders = dataScope.scopeSql(user, entities.work_orders);
+      const userSql = scopedUsers ? `u.id IN (SELECT id FROM users WHERE ${scopedUsers.sql})` : '1 = 1';
+      const woSql = scopedWorkOrders ? `w.id IN (SELECT id FROM work_orders WHERE ${scopedWorkOrders.sql})` : '1 = 1';
       const rows = db.prepare(`SELECT u.full_name technician, u.role,
-          (SELECT COUNT(*) FROM work_orders w WHERE w.assigned_to = u.id AND w.status IN ${DONE} AND substr(w.completed_at,1,10) BETWEEN ? AND ?) completed,
-          (SELECT COUNT(*) FROM work_orders w WHERE w.assigned_to = u.id AND w.status IN ${DONE} AND w.pm_schedule_id IS NOT NULL AND substr(w.completed_at,1,10) BETWEEN ? AND ?) pms,
-          (SELECT COUNT(*) FROM work_orders w WHERE w.assigned_to = u.id AND w.status NOT IN ${OPEN}) open_now,
-          (SELECT COALESCE(SUM(hours),0) FROM wo_labor l WHERE l.user_id = u.id AND l.work_date BETWEEN ? AND ?) hours,
-          (SELECT COALESCE(SUM(hours),0) FROM wo_labor l WHERE l.user_id = u.id AND l.overtime = 1 AND l.work_date BETWEEN ? AND ?) overtime,
-          (SELECT AVG((julianday(completed_at) - julianday(COALESCE(started_at, requested_at))) * 24) FROM work_orders w WHERE w.assigned_to = u.id AND w.type = 'Corrective' AND w.status IN ${DONE} AND substr(w.completed_at,1,10) BETWEEN ? AND ?) mttr
-        FROM users u WHERE u.role IN ('technician','supervisor','admin') AND u.active = 1 ORDER BY completed DESC`).all(from, to, from, to, from, to, from, to, from, to);
+          (SELECT COUNT(*) FROM work_orders w WHERE w.assigned_to = u.id AND w.status IN ${DONE} AND substr(w.completed_at,1,10) BETWEEN ? AND ? AND ${woSql}) completed,
+          (SELECT COUNT(*) FROM work_orders w WHERE w.assigned_to = u.id AND w.status IN ${DONE} AND w.pm_schedule_id IS NOT NULL AND substr(w.completed_at,1,10) BETWEEN ? AND ? AND ${woSql}) pms,
+          (SELECT COUNT(*) FROM work_orders w WHERE w.assigned_to = u.id AND w.status NOT IN ${OPEN} AND ${woSql}) open_now,
+          (SELECT COALESCE(SUM(hours),0) FROM wo_labor l WHERE l.user_id = u.id AND l.work_date BETWEEN ? AND ?
+            AND l.work_order_id IN (SELECT id FROM work_orders WHERE ${scopedWorkOrders ? scopedWorkOrders.sql : '1 = 1'})) hours,
+          (SELECT COALESCE(SUM(hours),0) FROM wo_labor l WHERE l.user_id = u.id AND l.overtime = 1 AND l.work_date BETWEEN ? AND ?
+            AND l.work_order_id IN (SELECT id FROM work_orders WHERE ${scopedWorkOrders ? scopedWorkOrders.sql : '1 = 1'})) overtime,
+          (SELECT AVG((julianday(w.completed_at) - julianday(COALESCE(w.started_at, w.requested_at))) * 24) FROM work_orders w WHERE w.assigned_to = u.id AND w.type = 'Corrective' AND w.status IN ${DONE} AND substr(w.completed_at,1,10) BETWEEN ? AND ? AND ${woSql}) mttr
+        FROM users u WHERE u.role IN ('technician','supervisor','admin') AND u.active = 1 AND ${userSql} ORDER BY completed DESC`).all(
+          from, to, ...(scopedWorkOrders ? scopedWorkOrders.params : []),
+          from, to, ...(scopedWorkOrders ? scopedWorkOrders.params : []),
+          ...(scopedWorkOrders ? scopedWorkOrders.params : []),
+          from, to, ...(scopedWorkOrders ? scopedWorkOrders.params : []),
+          from, to, ...(scopedWorkOrders ? scopedWorkOrders.params : []),
+          from, to, ...(scopedWorkOrders ? scopedWorkOrders.params : []),
+          ...(scopedUsers ? scopedUsers.params : []),
+        );
       for (const r of rows) r.mttr = r2(r.mttr);
       return { columns: cols('technician:Technician,role:Role,completed:WOs Completed:int,pms:PMs Completed:int,open_now:Open Now:int,hours:Labor Hrs:number,overtime:Overtime Hrs:number,mttr:Avg Repair Time (hrs):number'), rows };
     },
