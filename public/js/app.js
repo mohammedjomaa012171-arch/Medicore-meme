@@ -2971,7 +2971,7 @@ async function viewEngineeringReview(el) {
               asset_id: item.asset_id,
               decision: decision.value,
               notes: notes.value.trim(),
-              work_order_id: item.open_work_order_id || undefined,
+              work_order_id: ['Action Planned', 'Escalated'].includes(decision.value) ? (item.open_work_order_id || undefined) : undefined,
             });
             toast('Engineering decision saved');
             return true;
