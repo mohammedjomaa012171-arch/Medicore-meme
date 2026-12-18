@@ -3156,7 +3156,7 @@ async function viewMediCoreAiAssistant(el) {
       } catch (e) {
         output.replaceChildren(h('div', { class: 'banner bad' }, e.message || 'AI request failed.'));
       } finally {
-        askButton.disabled = !status.enabled;
+        askButton.disabled = !status.enabled || !consent.checked;
         askButton.textContent = 'Ask MediCore AI';
       }
     } }, 'Ask MediCore AI');
