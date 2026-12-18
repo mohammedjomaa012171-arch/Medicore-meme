@@ -402,7 +402,7 @@ route('GET', '/api/pm/forecast', (ctx) => { notRequester(ctx); return pmPlanner.
 route('GET', '/api/pm/plan', (ctx) => { notRequester(ctx); return pmPlanner.list(ctx, ctx.query); });
 route('GET', '/api/pm/unscheduled', (ctx) => { notRequester(ctx); return pmPlanner.unscheduled(ctx, ctx.query); });
 route('POST', '/api/pm/reschedule', async (ctx) => pmPlanner.reschedule(ctx, await jsonBody(ctx.req)));
-route('POST', '/api/pm/schedule-assets', async (ctx) => { need(isManager(ctx.user)); return pmPlanner.scheduleAssets(ctx, await jsonBody(ctx.req)); });
+route('POST', '/api/pm/schedule-assets', async (ctx) => pmPlanner.scheduleAssets(ctx, await jsonBody(ctx.req)));
 // Device Lookup (FDA GUDID / classification / recalls + Libre reference table)
 const blockRequester = ctx => need(!['requester'].includes(ctx.user.role));
 route('GET', '/api/device-lookup', async (ctx) => { blockRequester(ctx); return deviceLookup.lookup(ctx, ctx.query); });
