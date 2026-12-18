@@ -13,6 +13,7 @@ const reports = require('../server/lib/reports');
 const pmPlanner = require('../server/lib/pm-planner');
 const logic = require('../server/lib/logic');
 const engineeringReview = require('../server/lib/medicore-engineering-review');
+const medicoreAlerts = require('../server/lib/medicore-alerts');
 
 function fixture() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'medicore-scope-'));
@@ -71,6 +72,44 @@ function fixture() {
     workOrderA1, workOrderA2, workOrderB1, context,
   };
 }
+
+test('biomedical alerts do not expose work orders from an unassigned department', async t => {
+  const f = fixture();
+  t.after(() => { f.db.close(); fs.rmSync(f.dir, { recursive: true, force: true }); });
+
+  const roundId = f.insert(`
+    INSERT INTO biomedical_rounds
+      (facility_id, department_id, round_date, status, created_by, created_at)
+    VALUES (?, ?, ?, 'Completed', ?, ?)
+  `, f.facilityA, f.departmentA1, new Date().toISOString().slice(0, 10), 'supervisor-a', new Date().toISOString());
+  f.insert(`
+    INSERT INTO biomedical_round_items (round_id, asset_id, status, findings, action_required)
+    VALUES (?, ?, 'Needs Attention', ?, 1)
+  `, roundId, f.assetA1, 'Inspection needs engineering review');
+
+  const otherDepartmentWorkOrder = f.insert(`
+    INSERT INTO work_orders
+      (type, status, priority, asset_id, department_id, problem)
+    VALUES ('Corrective', 'Open', 'Emergency', ?, ?, ?)
+  `, f.assetA1, f.departmentA2, 'Confidential issue in another department');
+
+  const technician = f.context(f.technicianId, 'tech-a', 'technician', f.facilityA);
+  const technicianAlerts = medicoreAlerts.list(technician);
+  assert.equal(technicianAlerts.length, 1);
+  assert.equal(technicianAlerts[0].open_work_order_id, f.workOrderA1,
+    'technician alert should link only to an authorized work order');
+  assert.notEqual(technicianAlerts[0].open_work_order_id, otherDepartmentWorkOrder);
+
+  const supervisor = f.context(f.supervisorId, 'supervisor-a', 'supervisor', f.facilityA);
+  const supervisorAlerts = medicoreAlerts.list(supervisor);
+  assert.equal(supervisorAlerts[0].open_work_order_id, otherDepartmentWorkOrder,
+    'facility supervisor may review work orders across departments in the same hospital');
+
+  const globalAdmin = f.context(f.globalAdminId, 'admin-global', 'admin', f.facilityA, 1);
+  const globalAlerts = medicoreAlerts.list(globalAdmin);
+  assert.equal(globalAlerts[0].open_work_order_id, otherDepartmentWorkOrder,
+    'global administrator retains visibility');
+});
 
 test('engineering-review failure-pattern aggregates respect facility and technician department scope', async t => {
   const f = fixture();
