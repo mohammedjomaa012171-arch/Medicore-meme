@@ -14,11 +14,11 @@ MediCore enforces facility and department scope on the server. Hiding a row or f
 
 ## What is scoped in this change
 
-The shared CRUD API applies row filters to facilities, departments, assets, users, teams, user-department memberships, team memberships, work orders, PM schedules, service requests, inventories, inventory scans, asset movements, UTL events, recall-asset associations, asset-specific documents, test runs, and work-order-linked purchasing/parts records.
+The shared CRUD API applies row filters to facilities, customers, departments, assets, users, teams, user-department memberships, team memberships, work orders, PM schedules, service requests, inventories and their scans, asset movements, UTL events, recall-asset associations, incidents, asset-specific documents, test runs, certification records, contracts linked to visible assets, and work-order-linked labor/parts/procurement records. Email logs are limited to the current sender for facility-scoped administrators.
 
-The server also checks the current row before update or delete and verifies the resulting row after create/update. Attempts to move a row outside the caller's scope are rejected; an update that would move a row across scope is restored before the error is returned.
+The server checks the current row before update or delete and verifies the resulting row after create/update. Attempts to move a row outside the caller's scope are rejected; an update that would move a row across scope is restored before the error is returned. Relationship validation also rejects cross-facility asset/department, technician/department, team/member, work-order/team and test-record/work-order assignments.
 
-MediCore daily biomedical rounds, their alert list and report, and Engineering Review asset/decision queries use the same facility/department boundary.
+MediCore daily biomedical rounds, alerts, round reports and Engineering Review asset/decision queries use the same facility/department boundary. Dashboard KPIs, PM planner forecasts, technician workload and the report library now receive the authenticated user and apply the same scope. Unfiltered audit access, instance-wide settings, SMTP test, reference lookups and database backups are limited to a global administrator.
 
 ## Assignment and migration steps
 
@@ -31,9 +31,11 @@ Existing users are not automatically assigned to every department. This is inten
 
 ## Boundaries still requiring implementation and acceptance testing
 
-This change does not make the entire application production-ready. The dashboard KPI queries, generic report library and some specialized workflows still use direct SQL and need their own scope-aware review. Parts/catalogue, model/procedure/vendor reference data and some procurement records are still treated as shared instance-wide data unless linked to a scoped work order. The audit trail and specialized inventory/PM/procurement routes also require independent route-by-route tests before a multi-facility pilot.
+This change is not a production security certification. Device models, procedure libraries, vendors, recalls and the parts catalogue are shared reference data. The parts stock ledger is still instance-wide: the current data model has no store/warehouse-to-facility allocation, so stock-on-hand and stock transactions are not isolated by facility. Plan a separate store/location model before operating independent pharmacies or biomedical stores in one shared instance.
 
-Do not use this feature branch as evidence of a completed security certification. Before hospital use, complete API tests for every special endpoint, dashboard/report totals, attachments, exports, import, audit access, inventory, PM planning, procurement, and AI context.
+Public QR asset lookup and token-based service-request status/feedback remain intentionally public and require their own exposure review. Dashboard and report SQL, attachments, CSV import/export, inventory, PM planning, procurement, and AI-context behavior must still pass endpoint-level acceptance tests against representative multi-facility data. Some less-used routes have not yet been exhaustively exercised in a live Windows server.
+
+Do not use this feature branch as evidence of a completed security certification or production readiness. Before a multi-facility pilot, verify every endpoint with at least two facilities, multiple departments, all roles, restore-tested backups, and a documented administrator setup/migration plan.
 
 ## Regression tests
 
