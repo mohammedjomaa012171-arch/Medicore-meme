@@ -229,7 +229,7 @@ test('AI request rate limit runs before review and knowledge retrieval', async (
     return { results: [], citations: [], search_mode: 'approved-chunk lexical retrieval' };
   };
   const ctx = {
-    user: { id: 9911001, username: 'rate-test', role: 'technician' },
+    user: { id: 9911001, username: 'rate-test', role: 'technician', facility_id: 1, facility_scope_all: 0 },
     db: { prepare() { return { run() {} }; } },
   };
   const item = { asset_id: 96, manufacturer: 'Example Medical', model: 'Monitor Rate',
