@@ -37,7 +37,7 @@ test('viewer is read-only across operational entities', () => {
   }
 });
 
-test('technician can maintain assigned operational records but cannot perform manager-only deletion', () => {
+test('technician can maintain operational records but cannot perform manager-only deletion', () => {
   const technician = user('technician');
   for (const name of ['assets', 'work_orders', 'pm_schedules', 'procedures', 'parts']) {
     assert.equal(can(technician, entities[name], 'read'), true);
