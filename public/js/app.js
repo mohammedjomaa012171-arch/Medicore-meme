@@ -2816,7 +2816,8 @@ async function viewLabelRequests(el) {
         h('div', {}, h('div', { class: 'k' }, 'Priority'), pill(row.priority)),
         h('div', {}, h('div', { class: 'k' }, 'Department(s)'), row.department_summary || '—'),
         h('div', {}, h('div', { class: 'k' }, 'Submitted'), dt(row.created_at)),
-        h('div', {}, h('div', { class: 'k' }, 'Print station'), row.station_name)),
+        h('div', {}, h('div', { class: 'k' }, 'Print station'), row.station_name),
+        h('div', {}, h('div', { class: 'k' }, 'Label material'), row.label_material || '—')),
       row.approved_by_name ? h('div', { class: 'small muted' }, 'Approved by ' + row.approved_by_name) : null,
       row.printed_by_name ? h('div', { class: 'small muted' }, 'Printed by ' + row.printed_by_name + ' · ' + dt(row.printed_at) + ' · Reprints: ' + row.reprint_count) : null,
       h('div', { class: 'actions' }, preview, ...actions));
