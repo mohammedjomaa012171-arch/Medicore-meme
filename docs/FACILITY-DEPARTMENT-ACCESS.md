@@ -10,7 +10,7 @@ MediCore enforces facility and department scope on the server. Hiding a row or f
 - An administrator without the global flag, a supervisor, and a viewer are restricted to their assigned home facility.
 - A technician is restricted to the home facility and the department memberships recorded in `user_departments`.
 - A technician can belong to more than one department. Membership is many-to-many and each authorized department must belong to the user's home facility.
-- A user with no home facility receives no access to facility-scoped operational records. The system does not infer facility or department membership from old work orders.
+- New non-global accounts must be assigned a home facility before they can be created. Existing accounts with no home facility receive no access to facility-scoped operational records until an administrator assigns one; the system does not infer membership from old work orders except for the documented single-facility upgrade backfill.
 
 ## What is scoped in this change
 
