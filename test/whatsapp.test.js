@@ -100,7 +100,8 @@ test('Arabic questions get Arabic replies and unknown text gets the help menu', 
   const db = makeDb();
   assert.match(wa.answer(db, 'الحالة'), /أوامر العمل المفتوحة: 2/);
   assert.match(wa.answer(db, 'أصل RGH-00012'), /الجهاز: RGH-00012/);
-  assert.match(wa.answer(db, 'hello there, how are you?'), /MediCore CMMS on WhatsApp/);
+  assert.equal(wa.answer(db, 'hello there, how are you?'), null, 'free text is conversation, not a command');
+  assert.match(wa.answer(db, ''), /MediCore CMMS on WhatsApp/);
 });
 
 test('replies are read-only: no record is changed by any command', () => {
@@ -176,4 +177,77 @@ test('every listed number is answered, including ones beyond the first', async (
   const r = await wa.handleDelivery({ db, rawBody: body.raw, signature: body.sig, env, send });
   assert.equal(r[0].handled, true);
   assert.deepEqual(sent, ['15550001111']);
+});
+
+const KEYED = { ...env, OPENAI_API_KEY: 'sk-test' };
+
+test('free text goes to the chat model; commands still run locally', async () => {
+  const db = makeDb();
+  const sent = []; const modelCalls = [];
+  const send = async (to, text) => { sent.push(text); return { sent: true }; };
+  const complete = async (messages) => { modelCalls.push(messages); return 'Hello from MediCore AI'; };
+  const chat = (from, text, e) => wa.chatReply(from, text, e, complete);
+  const body = signed(deliveryFrom('249121716831', 'What is calibration?'));
+  await wa.handleDelivery({ db, rawBody: body.raw, signature: body.sig, env: KEYED, send, chat });
+  assert.equal(modelCalls.length, 1);
+  assert.equal(sent[0], 'Hello from MediCore AI');
+  const cmd = signed(deliveryFrom('249121716831', 'status'));
+  await wa.handleDelivery({ db, rawBody: cmd.raw, signature: cmd.sig, env: KEYED, send, chat });
+  assert.equal(modelCalls.length, 1, 'status is answered without the model');
+  assert.match(sent[1], /Open work orders: 2/);
+});
+
+test('conversation remembers earlier turns for the same number only', async () => {
+  const seen = [];
+  const complete = async (messages) => { seen.push(messages); return 'ok ' + seen.length; };
+  const now = Date.now();
+  await wa.chatReply('249121716831', 'first question here', KEYED, complete, now);
+  await wa.chatReply('249121716831', 'second question here', KEYED, complete, now + 1000);
+  await wa.chatReply('15550001111', 'other person question', KEYED, complete, now + 2000);
+  const second = seen[1].map(m => m.content);
+  assert.ok(second.includes('first question here'), 'second call includes the earlier turn');
+  const other = seen[2].map(m => m.content);
+  assert.equal(other.includes('first question here'), false, 'other number has its own history');
+});
+
+test('conversation resets after 30 idle minutes', async () => {
+  const seen = [];
+  const complete = async (messages) => { seen.push(messages); return 'ok'; };
+  const now = Date.now();
+  await wa.chatReply('249121716831', 'first question here', KEYED, complete, now);
+  await wa.chatReply('249121716831', 'later question here', KEYED, complete, now + 31 * 60e3);
+  assert.equal(seen[1].map(m => m.content).includes('first question here'), false);
+});
+
+test('patient identifiers are refused before any model call', async () => {
+  let called = false;
+  const complete = async () => { called = true; return 'x'; };
+  const reply = await wa.chatReply('249121716831', 'Patient MRN 12345678 has a fault, what now?', KEYED, complete);
+  assert.match(reply, /patient/i);
+  assert.equal(called, false);
+});
+
+test('without an AI key, free text gets a clear message and no model call', async () => {
+  let called = false;
+  const complete = async () => { called = true; return 'x'; };
+  const reply = await wa.chatReply('249121716831', 'What is calibration?', env, complete);
+  assert.match(reply, /not enabled/);
+  assert.equal(called, false);
+});
+
+test('model failures produce a polite reply, not a crash', async () => {
+  const complete = async () => { throw new Error('down'); };
+  const reply = await wa.chatReply('249121716831', 'What is calibration?', KEYED, complete);
+  assert.match(reply, /could not answer/);
+});
+
+test('chat is rate limited per number', async () => {
+  let calls = 0;
+  const complete = async () => { calls += 1; return 'ok'; };
+  const now = Date.now();
+  const phone = '15559998877'; // own number: quota state is per phone and module-wide
+  for (let i = 0; i < 31; i++) await wa.chatReply(phone, 'question number ' + i, KEYED, complete, now);
+  assert.equal(calls, 30);
+  const last = await wa.chatReply(phone, 'one more question', KEYED, complete, now);
+  assert.match(last, /limit/);
 });

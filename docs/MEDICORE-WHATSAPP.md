@@ -12,7 +12,8 @@ use the bot until you add numbers.
 | `status` / `الحالة` | Open work orders, high or critical ones, assets out of service |
 | `asset RGH-00012` / `أصل RGH-00012` | Device, status, department, room and its open work orders |
 | `RGH-00012` or a serial number | Same as `asset …` |
-| `help` / `مساعدة` or anything else | The command menu |
+| `help` / `مساعدة` | The command menu |
+| Any other message | A conversation with MediCore AI, in Arabic or English. It remembers the last few turns for 30 minutes |
 
 Replies never change records and never include patient data. Every query is
 written to the audit log as `whatsapp-query`.
@@ -52,6 +53,8 @@ or start script; never commit them to the repository):
 | `WHATSAPP_PHONE_NUMBER_ID` | The sending number's ID from API Setup |
 | `WHATSAPP_ALLOWED_NUMBERS` | Comma-separated numbers allowed to use the bot, with country code, e.g. `249121716831,15550001111`. Empty by default (nobody allowed) |
 | `WHATSAPP_API_VERSION` | Optional. Defaults to `v21.0` |
+| `MEDICORE_AI_API_KEY` or `OPENAI_API_KEY` | Enables free conversation. Without it, free text gets a short notice |
+| `MEDICORE_AI_MODEL` | Optional. Defaults to `gpt-4.1-mini` |
 
 Check the setup as an administrator: `GET /api/whatsapp/status` returns
 `configured: true` once all four required values are present. It never
@@ -69,8 +72,12 @@ returns the secrets.
 
 ## Limits
 
-- It answers commands only. Free-text engineering questions get the menu
-  rather than an AI answer; the in-app AI assistant is still the place for those.
+- Free conversation sends the message and the last few turns to the AI
+  provider (OpenAI) when a key is set. Do not use it for patient information.
+  Messages containing patient identifiers are refused before anything is sent.
+- Each number gets 30 model replies per hour.
+- The bot does not see live records in conversation. Live data comes only
+  from the `status` and `asset` commands.
 - It cannot create, close or edit work orders from WhatsApp.
 - Meta only allows free-form replies within 24 hours of the owner's last
   message. Outside that window Meta requires a pre-approved template, which

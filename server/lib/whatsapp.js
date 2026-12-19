@@ -8,6 +8,7 @@ const https = require('node:https');
 const crud = require('./crud');
 const { HttpError } = crud;
 const logic = require('./logic');
+const ai = require('./medicore-ai-assistant');
 
 const API_VERSION = 'v21.0';
 const MAX_REPLY = 3500;
@@ -142,8 +143,105 @@ function answer(db, text) {
   if (/^(status|الحالة)$/.test(lower)) return statusReply(db, arabic);
   const m = body.match(/^(?:asset|أصل|جهاز)\s+(.+)$/i);
   if (m) return assetReply(db, m[1].trim(), arabic);
-  if (/^[\w\-./]{3,40}$/u.test(body)) return assetReply(db, body, arabic);
-  return helpText(arabic);
+  // A bare token is looked up as an asset only when such an asset exists;
+  // otherwise it is ordinary conversation.
+  if (/^[\w\-./]{3,40}$/u.test(body) && logic.findAssetByText(db, body)) return assetReply(db, body, arabic);
+  return null;
+}
+
+// ---------- conversation (free text) ----------
+const CHAT_TURNS = 8;              // user+assistant pairs kept per number
+const CHAT_TTL_MS = 30 * 60e3;     // conversation resets after 30 idle minutes
+const CHAT_RATE_MAX = 30;          // model calls per number per hour
+const CHAT_RATE_WINDOW_MS = 60 * 60e3;
+const chatSessions = new Map();    // phone -> { turns: [{role, content}], last: ms }
+const chatRate = new Map();        // phone -> { n, reset }
+
+const SYSTEM_PROMPT = [
+  'You are MediCore AI, the WhatsApp assistant of MediCore CMMS, a maintenance system for hospital biomedical engineering teams.',
+  'Be friendly, clear and concise, like a helpful colleague. Reply in the language the user writes in (Arabic or English).',
+  'You can answer general questions about biomedical engineering, equipment maintenance, preventive maintenance, calibration and how to use MediCore.',
+  'You cannot see live hospital records in this chat and cannot change anything. If the user needs live data, tell them to use the commands: status, asset <tag>.',
+  'Never ask for or process patient names, medical record numbers or other patient-identifiable information.',
+  'For device safety questions, say that a qualified biomedical engineer must verify using the manufacturer manual. Never certify a device as safe or authorize return to clinical service.',
+  'Keep replies short unless the user asks for detail. Use plain text, without markdown tables.',
+].join(' ');
+
+function aiKey(env) { return env.MEDICORE_AI_API_KEY || env.OPENAI_API_KEY || ''; }
+function aiModel(env) { return env.MEDICORE_AI_MODEL || 'gpt-4.1-mini'; }
+
+function callModel(messages, env) {
+  const apiKey = aiKey(env);
+  const payload = JSON.stringify({ model: aiModel(env), temperature: 0.3, messages });
+  return new Promise((resolve, reject) => {
+    const req = https.request({
+      hostname: 'api.openai.com',
+      path: '/v1/chat/completions',
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) },
+    }, res => {
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
+      res.on('end', () => {
+        let data;
+        try { data = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { reject(new Error('invalid model response')); return; }
+        const text = data?.choices?.[0]?.message?.content;
+        if (res.statusCode < 200 || res.statusCode >= 300 || typeof text !== 'string' || !text.trim()) {
+          reject(new Error('model request failed with HTTP ' + res.statusCode));
+          return;
+        }
+        resolve(text.trim());
+      });
+    });
+    req.setTimeout(30000, () => req.destroy(new Error('model request timed out')));
+    req.on('error', reject);
+    req.end(payload);
+  });
+}
+
+function withinChatRate(phone, now) {
+  const b = chatRate.get(phone) || { n: 0, reset: now + CHAT_RATE_WINDOW_MS };
+  if (now >= b.reset) { b.n = 0; b.reset = now + CHAT_RATE_WINDOW_MS; }
+  if (b.n >= CHAT_RATE_MAX) { chatRate.set(phone, b); return false; }
+  b.n += 1;
+  chatRate.set(phone, b);
+  return true;
+}
+
+// Free-text conversation with memory of recent turns. Returns the reply text.
+async function chatReply(phone, text, env = process.env, complete = callModel, now = Date.now()) {
+  const body = String(text || '').trim().slice(0, 1500);
+  const arabic = isArabic(body);
+  if (!aiKey(env)) {
+    return arabic
+      ? 'المحادثة الحرة غير مفعّلة بعد على الخادم. استخدم الأوامر: الحالة، أصل <رقم الأصل>، مساعدة.'
+      : 'Free conversation is not enabled on the server yet. Use the commands: status, asset <tag>, help.';
+  }
+  if (ai.questionHasPatientIdentifiers(body)) {
+    return arabic
+      ? 'لا تشارك أسماء المرضى أو أرقام ملفاتهم الطبية أو بيانات التواصل معهم. أعد صياغة السؤال دون هذه البيانات.'
+      : 'Please do not share patient names, medical record numbers or contact details. Rephrase the question without them.';
+  }
+  if (!withinChatRate(phone, now)) {
+    return arabic
+      ? 'وصلت إلى الحد المؤقت للرسائل. حاول بعد ساعة.'
+      : 'You have reached the temporary message limit. Please try again in an hour.';
+  }
+  let session = chatSessions.get(phone);
+  if (!session || now - session.last > CHAT_TTL_MS) session = { turns: [], last: now };
+  const messages = [{ role: 'system', content: SYSTEM_PROMPT }, ...session.turns, { role: 'user', content: body }];
+  let reply;
+  try {
+    reply = await complete(messages, env);
+  } catch (err) {
+    console.error('[whatsapp] chat failed:', err.message);
+    return arabic ? 'تعذر الرد الآن. حاول مرة أخرى بعد قليل.' : 'I could not answer right now. Please try again shortly.';
+  }
+  session.turns.push({ role: 'user', content: body }, { role: 'assistant', content: reply });
+  session.turns = session.turns.slice(-CHAT_TURNS * 2);
+  session.last = now;
+  chatSessions.set(phone, session);
+  return reply.slice(0, MAX_REPLY);
 }
 
 // ---------- outbound ----------
@@ -180,7 +278,7 @@ function sendText(to, text, env = process.env) {
 }
 
 // Handles one signed webhook delivery. Only allow-listed senders get a reply.
-async function handleDelivery({ db, rawBody, signature, env = process.env, send = sendText, ip = 'whatsapp' }) {
+async function handleDelivery({ db, rawBody, signature, env = process.env, send = sendText, chat = chatReply, ip = 'whatsapp' }) {
   const c = config(env);
   if (!verifySignature(rawBody, signature, c.appSecret)) throw new HttpError(401, 'Invalid signature');
   let payload;
@@ -196,9 +294,10 @@ async function handleDelivery({ db, rawBody, signature, env = process.env, send 
       results.push({ from: msg.from, handled: true, kind: 'non-text' });
       continue;
     }
-    const reply = answer(db, msg.text);
+    const command = answer(db, msg.text);
+    const reply = command !== null ? command : await chat(msg.from, msg.text, env);
     const ctx = { db, user: null, ip };
-    crud.audit(ctx, 'whatsapp-query', 'assets', null, 'WhatsApp read-only query', { message_id: msg.id });
+    crud.audit(ctx, 'whatsapp-message', 'assets', null, command !== null ? 'WhatsApp command' : 'WhatsApp conversation', { message_id: msg.id, mode: command !== null ? 'command' : 'chat' });
     try {
       await send(msg.from, reply, env);
       results.push({ from: msg.from, handled: true });
@@ -212,5 +311,5 @@ async function handleDelivery({ db, rawBody, signature, env = process.env, send 
 
 module.exports = {
   config, status, normalizePhone, parseAllowed, verifySignature, verifyChallenge,
-  parseInbound, answer, sendText, handleDelivery,
+  parseInbound, answer, chatReply, sendText, handleDelivery,
 };
