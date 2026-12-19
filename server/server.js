@@ -909,7 +909,7 @@ function start() {
   server.requestTimeout = 5 * 60e3;
   server.listen(config.port, config.host, () => {
     const proto = config.https.enabled ? 'https' : 'http';
-    console.log(`Libre CMMS ${VERSION} - Copyright (C) 2026 CreativeMed LLC - AGPL-3.0`);
+    console.log(`MediCore CMMS ${VERSION} (based on Libre CMMS) - Copyright (C) 2026 CreativeMed LLC - AGPL-3.0`);
     console.log(`Listening on ${proto}://${config.host === '0.0.0.0' ? 'localhost' : config.host}:${config.port}`);
     console.log(`Data directory: ${config.dataDir}`);
     if (db.prepare('SELECT COUNT(*) n FROM users').get().n === 0) console.log('First run: open the address above in a browser to create the administrator account.');
