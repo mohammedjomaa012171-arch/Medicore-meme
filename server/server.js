@@ -132,6 +132,15 @@ function systemStop() {
   return reason ? { reason, since: dbm.getSetting(db, 'system_stop_at', ''), by: dbm.getSetting(db, 'system_stop_by', '') } : null;
 }
 const STOP_EXEMPT = new Set(['/api/auth/logout', '/api/meta', '/api/system/state']);
+// Fleet token: lets the central multi-hospital panel read, stop and resume THIS installation only.
+const FLEET_PATHS = new Set(['/api/system/fleet-status', '/api/system/stop', '/api/system/resume']);
+const FLEET_USER = { id: 0, username: 'fleet-panel', full_name: 'Central fleet panel', role: 'admin', active: 1 };
+function fleetTokenValid(token) {
+  const hash = dbm.getSetting(db, 'fleet_token_hash', '');
+  if (!hash || !token) return false;
+  const got = crypto.createHash('sha256').update(String(token)).digest('hex');
+  return crypto.timingSafeEqual(Buffer.from(got), Buffer.from(hash));
+}
 function meta(user) {
   const ents = {};
   for (const [name, e] of Object.entries(entities)) {
@@ -767,6 +776,28 @@ const SETTING_KEYS = ['org_name', 'portal_enabled', 'portal_message', 'sla_emerg
   'smtp_host', 'smtp_port', 'smtp_security', 'smtp_user', 'smtp_from', 'smtp_from_name', 'smtp_reply_to', 'smtp_allow_self_signed',
   'email_utl_subject', 'email_utl_body', 'email_pm_subject', 'email_pm_body', 'pm_progress_auto', 'pm_progress_day', 'password_reset_enabled', 'po_approval_limit'];
 route('GET', '/api/system/state', () => ({ stop: systemStop() }), { public: true });
+// Status for the central panel. Requires the fleet token (or an administrator session), unlike the public state.
+route('GET', '/api/system/fleet-status', (ctx) => {
+  need(ctx.user.role === 'admin', 'Administrator role required');
+  return { stop: systemStop(), version: VERSION };
+});
+route('GET', '/api/system/fleet-token', (ctx) => {
+  need(ctx.user.role === 'admin' && ctx.user.id !== 0, 'Administrator role required');
+  return { configured: !!dbm.getSetting(db, 'fleet_token_hash', '') };
+});
+route('POST', '/api/system/fleet-token', (ctx) => {
+  need(ctx.user.role === 'admin' && ctx.user.id !== 0, 'Administrator role required');
+  const token = crypto.randomBytes(32).toString('base64url');
+  dbm.setSetting(db, 'fleet_token_hash', crypto.createHash('sha256').update(token).digest('hex'));
+  crud.audit(ctx, 'fleet-token', null, null, 'Central panel access token created (shown once)');
+  return { token };
+});
+route('DELETE', '/api/system/fleet-token', (ctx) => {
+  need(ctx.user.role === 'admin' && ctx.user.id !== 0, 'Administrator role required');
+  dbm.setSetting(db, 'fleet_token_hash', '');
+  crud.audit(ctx, 'fleet-token', null, null, 'Central panel access token revoked');
+  return { ok: true };
+});
 route('POST', '/api/system/stop', async (ctx) => {
   need(ctx.user.role === 'admin', 'Administrator role required');
   const b = await jsonBody(ctx.req);
@@ -879,9 +910,14 @@ async function handle(req, res) {
     // which browsers will not send cross-site without a CORS preflight.
     if (req.method !== 'GET' && !found.opts.webhook && req.headers['x-libre'] !== '1') throw new HttpError(403, 'Missing request header');
     if (!found.opts.public) {
-      ctx.token = auth.parseCookies(req.headers.cookie).libre_session;
-      ctx.user = auth.sessionUser(db, ctx.token);
-      if (!ctx.user) throw new HttpError(401, 'Please sign in');
+      const bearer = String(req.headers.authorization || '');
+      if (bearer.startsWith('Bearer ') && FLEET_PATHS.has(pathname) && fleetTokenValid(bearer.slice(7).trim())) {
+        ctx.user = FLEET_USER;
+      } else {
+        ctx.token = auth.parseCookies(req.headers.cookie).libre_session;
+        ctx.user = auth.sessionUser(db, ctx.token);
+        if (!ctx.user) throw new HttpError(401, 'Please sign in');
+      }
       if (ctx.user.must_change_password && !found.opts.allowPasswordChange) throw new HttpError(428, 'You must change your password before continuing');
       const stop = systemStop();
       if (stop && ctx.user.role !== 'admin' && !STOP_EXEMPT.has(pathname)) throw new HttpError(503, `System stopped / النظام متوقف: ${stop.reason}`);
