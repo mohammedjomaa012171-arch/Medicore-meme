@@ -14,6 +14,10 @@ process.env.LIBRE_CONFIG = path.join(dir, 'none.json');
 const { handle, db } = require('../server/server');
 const adminConsole = require('../server/lib/admin-console');
 
+function addUser(username, role, password) {
+  const hash = require('../server/lib/auth').hashPassword(password);
+  db.prepare("INSERT INTO users (username, full_name, role, active, password_hash, must_change_password, facility_scope_all) VALUES (?, ?, ?, 1, ?, 0, 1)").run(username, username, role, hash);
+}
 let base; let cookie = '';
 async function api(method, url, body) {
   const res = await fetch(base + url, {
@@ -57,7 +61,7 @@ test('system console: admin sees the snapshot, others are refused, no secrets le
   assert.ok(!JSON.stringify(snap).includes('sk-secret-value'));
 
   // A non-admin must be refused.
-  await api('POST', '/api/users', { username: 'viewer1', full_name: 'Viewer One', password: 'Viewer12345', role: 'viewer', active: 1 });
+  addUser('viewer1', 'viewer', 'Viewer12345');
   cookie = '';
   await api('POST', '/api/auth/login', { username: 'viewer1', password: 'Viewer12345' });
   const denied = await api('GET', '/api/admin/console');

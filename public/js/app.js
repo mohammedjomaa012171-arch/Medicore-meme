@@ -48,7 +48,7 @@ const UI_TEXT = {
     'People':'الفريق','Organization':'المؤسسة','Analysis':'التحليلات','Reports & KPIs':'التقارير ومؤشرات الأداء',
     'Audit Trail':'سجل التدقيق','Administration':'الإدارة','Settings & Backups':'الإعدادات والنسخ الاحتياطي',
     'Help':'المساعدة',
-    'Chat with MediCore AI':'الدردشة مع MediCore AI','System owner':'مالك النظام','This equipment is STOPPED (Out of Service). The reason is in Stop History below.':'هذا الجهاز متوقف (خارج الخدمة). سبب التوقف موجود في سجل التوقف أدناه.','This equipment is STOPPED (Out of Service).':'هذا الجهاز متوقف (خارج الخدمة).','Stop device':'إيقاف الجهاز','Restore to service':'إعادة الجهاز للخدمة','Device stopped':'تم إيقاف الجهاز','Device restored to service':'تمت إعادة الجهاز للخدمة','Reason for stopping (write it by hand)':'سبب الإيقاف (اكتبه يدوياً)','Note (optional): what was done before returning it':'ملاحظة (اختيارية): ما الذي تم قبل إعادته للخدمة','Stop History':'سجل التوقف','Equipment Stop':'توقف جهاز','Equipment Stops':'توقفات الأجهزة','System Console':'لوحة النظام','Create backup now':'إنشاء نسخة احتياطية الآن','Send WhatsApp summary now':'إرسال ملخص واتساب الآن','Recent activity':'آخر النشاطات','Overdue PM schedules':'جداول صيانة وقائية متأخرة','Active sessions':'الجلسات النشطة','Database check':'فحص قاعدة البيانات','Stored backups':'النسخ الاحتياطية المحفوظة','Ask questions about your equipment and maintenance, in Arabic or English.':'اسأل عن الأجهزة والصيانة بالعربية أو الإنجليزية.','Ask about open work orders, out-of-service equipment, overdue maintenance…':'اسأل عن أوامر العمل المفتوحة والأجهزة خارج الخدمة والصيانة المتأخرة…','Send':'إرسال','MediCore AI can propose changes. Nothing changes until you confirm each proposed change.':'يمكن لـ MediCore AI اقتراح تغييرات. لا يتغير شيء حتى تؤكد كل تغيير مقترح.','Thinking…':'يفكر…','Confirm':'تأكيد','Dismiss':'تجاهل','Proposed change':'تغيير مقترح','Done: ':'تم: ','Change saved.':'تم حفظ التغيير.','Hello. Ask me about open work orders, out-of-service equipment or overdue maintenance.':'مرحباً. اسألني عن أوامر العمل المفتوحة أو الأجهزة خارج الخدمة أو الصيانة المتأخرة.',
+    'Chat with MediCore AI':'الدردشة مع MediCore AI','System owner':'مالك النظام','System stopped':'النظام متوقف','The system is stopped by the administrator. Try again later or contact the administrator.':'أوقف المدير النظام مؤقتاً. حاول لاحقاً أو تواصل مع المدير.','Try again':'حاول مرة أخرى','Stop the system':'إيقاف النظام','Resume the system':'استئناف تشغيل النظام','Reason for stopping the system (write it by hand)':'سبب إيقاف النظام (اكتبه يدوياً)','The system is running. Stopping it blocks everyone except administrators until you resume.':'النظام يعمل. الإيقاف يمنع الجميع عدا المدير حتى تستأنف التشغيل.','System resumed':'تم استئناف تشغيل النظام','This equipment is STOPPED (Out of Service). The reason is in Stop History below.':'هذا الجهاز متوقف (خارج الخدمة). سبب التوقف موجود في سجل التوقف أدناه.','This equipment is STOPPED (Out of Service).':'هذا الجهاز متوقف (خارج الخدمة).','Stop device':'إيقاف الجهاز','Restore to service':'إعادة الجهاز للخدمة','Device stopped':'تم إيقاف الجهاز','Device restored to service':'تمت إعادة الجهاز للخدمة','Reason for stopping (write it by hand)':'سبب الإيقاف (اكتبه يدوياً)','Note (optional): what was done before returning it':'ملاحظة (اختيارية): ما الذي تم قبل إعادته للخدمة','Stop History':'سجل التوقف','Equipment Stop':'توقف جهاز','Equipment Stops':'توقفات الأجهزة','System Console':'لوحة النظام','Create backup now':'إنشاء نسخة احتياطية الآن','Send WhatsApp summary now':'إرسال ملخص واتساب الآن','Recent activity':'آخر النشاطات','Overdue PM schedules':'جداول صيانة وقائية متأخرة','Active sessions':'الجلسات النشطة','Database check':'فحص قاعدة البيانات','Stored backups':'النسخ الاحتياطية المحفوظة','Ask questions about your equipment and maintenance, in Arabic or English.':'اسأل عن الأجهزة والصيانة بالعربية أو الإنجليزية.','Ask about open work orders, out-of-service equipment, overdue maintenance…':'اسأل عن أوامر العمل المفتوحة والأجهزة خارج الخدمة والصيانة المتأخرة…','Send':'إرسال','MediCore AI can propose changes. Nothing changes until you confirm each proposed change.':'يمكن لـ MediCore AI اقتراح تغييرات. لا يتغير شيء حتى تؤكد كل تغيير مقترح.','Thinking…':'يفكر…','Confirm':'تأكيد','Dismiss':'تجاهل','Proposed change':'تغيير مقترح','Done: ':'تم: ','Change saved.':'تم حفظ التغيير.','Hello. Ask me about open work orders, out-of-service equipment or overdue maintenance.':'مرحباً. اسألني عن أوامر العمل المفتوحة أو الأجهزة خارج الخدمة أو الصيانة المتأخرة.',
     'Rounds':'الجولات','Inspected':'تم فحصها','Completion':'الإنجاز','Follow-ups':'المتابعات','Inspected / Expected':'تم فحصها / المتوقع',
     'Test Records':'سجلات الاختبار','Inventories':'الجرود','Unable To Locate':'غير موجود','Engineering Overview':'النظرة الهندسية العامة','Engineering Reports':'التقارير الهندسية','Generate report':'إنشاء التقرير','From':'من','To':'إلى','Completed rounds':'الجولات المكتملة','In-progress rounds':'جولات قيد التنفيذ','Follow-ups required':'متابعات مطلوبة','Needs attention':'يحتاج متابعة','Operational checks':'فحوصات تشغيلية','Inspection completion':'نسبة اكتمال الفحص','Performance by department':'الأداء حسب القسم','Daily activity':'النشاط اليومي','No round data in this date range.':'لا توجد بيانات جولات في هذه الفترة.','No daily records available.':'لا توجد سجلات يومية.','Biomedical inspection coverage and department trends.':'تغطية الفحص الطبي الحيوي واتجاهات الأقسام.','Reports summarize recorded round observations only. They do not independently confirm equipment safety, regulatory compliance, or return-to-service status.':'تلخص التقارير ملاحظات الجولات المسجلة فقط، ولا تؤكد بشكل مستقل سلامة الأجهزة أو الامتثال التنظيمي أو حالة العودة للخدمة.','Service Request Portal':'بوابة طلب الخدمة','About MediCore CMMS':'حول MediCore CMMS',
     'Search assets, work orders, models, documents…':'ابحث عن الأجهزة وأوامر العمل والطرازات والمستندات…',
@@ -714,8 +714,25 @@ const safeHttpUrl = u => /^https?:\/\//i.test(String(u || ''));
 let appTimers = [];
 function clearAppTimers() { appTimers.forEach(clearInterval); appTimers = []; }
 
+// System-wide stop (set by the administrator in the System Console).
+function renderSystemStopBanner() {
+  document.querySelectorAll('.system-stop-banner').forEach(n => n.remove());
+  const stop = S.meta && S.meta.system_stop;
+  if (!stop) return;
+  document.body.prepend(h('div', { class: 'banner bad system-stop-banner', role: 'alert' },
+    h('strong', {}, translateUiText('System stopped')), ` — ${stop.reason}`));
+}
+function showSystemStopped(stop) {
+  authShell(translateUiText('System stopped'),
+    h('p', {}, stop.reason),
+    h('p', { class: 'muted small' }, translateUiText('The system is stopped by the administrator. Try again later or contact the administrator.')),
+    h('button', { class: 'btn', onclick: () => location.reload() }, translateUiText('Try again')));
+}
+
 async function startApp() {
   S.meta = await api('GET', '/api/meta');
+  if (S.meta.system_stop && S.user.role !== 'admin') return showSystemStopped(S.meta.system_stop);
+  renderSystemStopBanner();
   document.title = `MediCore CMMS - ${S.meta.org_name}`; 
   const groups = {};
   for (const e of Object.values(S.meta.entities)) if (e.group) (groups[e.group] = groups[e.group] || []).push(e);
@@ -936,9 +953,22 @@ function consoleCard(title, rows) {
   return h('div', { class: 'card' }, h('h3', {}, title),
     h('dl', { class: 'kv' }, rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v == null ? '—' : String(v))])));
 }
+function stopCard(stop) {
+  const ask = () => promptBox('Stop the system', [{ name: 'reason', label: 'Reason for stopping the system (write it by hand)', type: 'textarea', required: true }]);
+  return h('div', { class: 'card' }, h('h3', {}, translateUiText('Stop the system')),
+    stop
+      ? h('div', { class: 'banner bad' }, h('strong', {}, translateUiText('System stopped')), ` — ${stop.reason}`,
+          h('div', { class: 'small muted' }, `${stop.since || ''} ${stop.by ? '· ' + stop.by : ''}`))
+      : h('p', { class: 'muted small' }, translateUiText('The system is running. Stopping it blocks everyone except administrators until you resume.')),
+    h('div', { class: 'toolbar' },
+      stop
+        ? h('button', { class: 'btn primary', onclick: () => api('POST', '/api/system/resume').then(() => { toast('System resumed'); location.reload(); }).catch(fail) }, translateUiText('Resume the system'))
+        : h('button', { class: 'btn danger', onclick: async () => { const r = await ask(); if (!r) return; api('POST', '/api/system/stop', r).then(() => { toast('System stopped'); location.reload(); }).catch(fail); } }, translateUiText('Stop the system'))));
+}
 async function viewAdminConsole(el) {
   el.replaceChildren(h('div', { class: 'boot' }, 'Loading system console…'));
-  const d = await api('GET', '/api/admin/console');
+  const [d, st] = await Promise.all([api('GET', '/api/admin/console'), api('GET', '/api/system/state')]);
+  d.system_stop = st.stop;
   const roles = Object.entries(d.people.active_users_by_role).map(([r, n]) => `${r}: ${n}`).join(', ') || '—';
   const sys = d.system;
   const reload = () => viewAdminConsole(el).catch(fail);
@@ -959,6 +989,7 @@ async function viewAdminConsole(el) {
       consoleCard('Work now', [['Open work orders', d.work.open_work_orders], ['Assets out of service', d.work.assets_out_of_service], ['Overdue PM schedules', d.work.overdue_pm]]),
       consoleCard('Integrations', [['AI assistant', d.integrations.ai_assistant_configured ? 'Configured' : 'Not configured (no API key)'], ['AI model', d.integrations.ai_model], ['WhatsApp', d.integrations.whatsapp_configured ? 'Configured' : 'Not configured'], ['WhatsApp allowed numbers', d.integrations.whatsapp_allowed_numbers], ['Last daily summary (day)', d.integrations.whatsapp_last_digest_day]]),
       consoleCard('Backups', [['Stored backups', d.backups.count], ['Latest', d.backups.latest]])),
+    stopCard(d.system_stop),
     h('h2', {}, 'Recent activity'),
     audit);
 }

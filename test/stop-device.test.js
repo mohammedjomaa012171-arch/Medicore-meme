@@ -67,7 +67,7 @@ test('stop and restore a device: reason required, one open stop, role limits', a
   assert.equal((await api('POST', `${url}/restore`, {})).status, 409);
 
   // A viewer cannot stop equipment.
-  await api('POST', '/api/users', { username: 'viewer2', full_name: 'Viewer Two', password: 'Viewer12345', role: 'viewer', active: 1 });
+  db.prepare("INSERT INTO users (username, full_name, role, active, password_hash, must_change_password, facility_scope_all) VALUES ('viewer2', 'Viewer Two', 'viewer', 1, ?, 0, 1)").run(require('../server/lib/auth').hashPassword('Viewer12345'));
   cookie = '';
   await api('POST', '/api/auth/login', { username: 'viewer2', password: 'Viewer12345' });
   assert.ok([401, 403].includes((await api('POST', `${url}/stop`, { reason: 'viewer tries to stop' })).status));

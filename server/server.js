@@ -126,6 +126,12 @@ function rateLimit(key, max, windowMs) {
 }
 
 // ---------------- metadata for the web client ----------------
+// System-wide stop: an administrator writes a reason; everyone except administrators is refused until it is resumed.
+function systemStop() {
+  const reason = dbm.getSetting(db, 'system_stop_reason', '');
+  return reason ? { reason, since: dbm.getSetting(db, 'system_stop_at', ''), by: dbm.getSetting(db, 'system_stop_by', '') } : null;
+}
+const STOP_EXEMPT = new Set(['/api/auth/logout', '/api/meta', '/api/system/state']);
 function meta(user) {
   const ents = {};
   for (const [name, e] of Object.entries(entities)) {
@@ -139,7 +145,7 @@ function meta(user) {
   const lookups = {};
   for (const r of db.prepare('SELECT list, value FROM lookups ORDER BY list, sort, value').all()) (lookups[r.list] = lookups[r.list] || []).push(r.value);
   return {
-    version: VERSION, org_name: dbm.getSetting(db, 'org_name', 'Libre CMMS'), roles: ROLES, entities: ents, lookups,
+    version: VERSION, org_name: dbm.getSetting(db, 'org_name', 'Libre CMMS'), roles: ROLES, entities: ents, lookups, system_stop: systemStop(),
     labels: {
       code: dbm.getSetting(db, 'label_code', 'qr'), qr_content: dbm.getSetting(db, 'label_qr_content', 'url'),
       size: dbm.getSetting(db, 'label_size', 'standard'), public_url: dbm.getSetting(db, 'public_url', ''), printer_station: dbm.getSetting(db, 'label_printer_station', 'MediCore Hospital Print Station'), material_spec: dbm.getSetting(db, 'label_material_spec', 'Industrial PET/polyester + permanent acrylic adhesive + resin thermal-transfer ribbon'),
@@ -263,6 +269,7 @@ route('POST', '/api/auth/login', async (ctx) => {
     crud.audit({ db, user: { id: u.id, username: u.username }, ip: ctx.ip }, 'login-failed', 'users', u.id, 'Failed login');
     fail();
   }
+  if (u.role !== 'admin' && systemStop()) throw new HttpError(503, `System stopped / النظام متوقف: ${systemStop().reason}`);
   db.prepare('UPDATE users SET failed_logins = 0, locked_until = NULL, last_login = ? WHERE id = ?').run(new Date().toISOString(), u.id);
   const token = auth.createSession(db, u.id, config.sessionHours, ctx.ip, ctx.req.headers['user-agent']);
   crud.audit({ db, user: { id: u.id, username: u.username }, ip: ctx.ip }, 'login', 'users', u.id, 'Signed in');
@@ -759,6 +766,25 @@ route('POST', '/api/notifications/read', (ctx) => {
 const SETTING_KEYS = ['org_name', 'portal_enabled', 'portal_message', 'sla_emergency_hours', 'sla_urgent_hours', 'sla_high_hours', 'public_url', 'label_code', 'label_qr_content', 'label_size', 'label_printer_station', 'label_material_spec', 'device_lookup_online',
   'smtp_host', 'smtp_port', 'smtp_security', 'smtp_user', 'smtp_from', 'smtp_from_name', 'smtp_reply_to', 'smtp_allow_self_signed',
   'email_utl_subject', 'email_utl_body', 'email_pm_subject', 'email_pm_body', 'pm_progress_auto', 'pm_progress_day', 'password_reset_enabled', 'po_approval_limit'];
+route('GET', '/api/system/state', () => ({ stop: systemStop() }), { public: true });
+route('POST', '/api/system/stop', async (ctx) => {
+  need(ctx.user.role === 'admin', 'Administrator role required');
+  const b = await jsonBody(ctx.req);
+  const reason = String(b.reason || '').trim();
+  if (reason.length < 3) throw new HttpError(400, 'Write the reason for stopping the system (at least 3 characters).');
+  dbm.setSetting(db, 'system_stop_reason', reason.slice(0, 1000));
+  dbm.setSetting(db, 'system_stop_at', new Date().toISOString());
+  dbm.setSetting(db, 'system_stop_by', ctx.user.full_name || ctx.user.username);
+  crud.audit(ctx, 'system-stop', null, null, `System stopped: ${reason}`);
+  return { stop: systemStop() };
+});
+route('POST', '/api/system/resume', (ctx) => {
+  need(ctx.user.role === 'admin', 'Administrator role required');
+  const before = systemStop();
+  dbm.setSetting(db, 'system_stop_reason', '');
+  crud.audit(ctx, 'system-resume', null, null, `System resumed${before ? ' (was stopped: ' + before.reason + ')' : ''}`);
+  return { stop: null };
+});
 route('GET', '/api/settings', (ctx) => {
   need(dataScope.globalFacilityAdmin(ctx.user), 'Global administrator access required.');
   const s = {}; for (const k of SETTING_KEYS) s[k] = dbm.getSetting(db, k, '') || emailReports.DEFAULT_TEMPLATES[k] || '';
@@ -857,6 +883,8 @@ async function handle(req, res) {
       ctx.user = auth.sessionUser(db, ctx.token);
       if (!ctx.user) throw new HttpError(401, 'Please sign in');
       if (ctx.user.must_change_password && !found.opts.allowPasswordChange) throw new HttpError(428, 'You must change your password before continuing');
+      const stop = systemStop();
+      if (stop && ctx.user.role !== 'admin' && !STOP_EXEMPT.has(pathname)) throw new HttpError(503, `System stopped / النظام متوقف: ${stop.reason}`);
     }
     const result = await found.handler(ctx, params);
     const extra = ctx.setCookie ? { 'Set-Cookie': ctx.setCookie } : {};
