@@ -127,6 +127,7 @@ function scopeSql(user, entity) {
       };
     case 'asset_moves':
     case 'utl_events':
+    case 'asset_stops':
     case 'recall_assets':
       return { sql: `asset_id IN (${assets.sql})`, params: assets.params };
     case 'incidents':

@@ -162,6 +162,7 @@ const entities = {
       { entity: 'test_runs', fk: 'asset_id' },
       { entity: 'asset_moves', fk: 'asset_id' },
       { entity: 'utl_events', fk: 'asset_id', title: 'Unable To Locate History' },
+      { entity: 'asset_stops', fk: 'asset_id', title: 'Stop History' },
       { entity: 'inventory_scans', fk: 'asset_id', title: 'Inventory Scans' },
       { entity: 'assets', fk: 'parent_asset_id', title: 'Components / Accessories' },
       { entity: 'documents', fk: 'asset_id' },
@@ -574,6 +575,20 @@ const entities = {
       { name: 'scanned_by', label: 'Scanned By', type: 'text' },
     ],
     perms: { read: STAFF, write: [], delete: [] },
+  },
+  asset_stops: {
+    label: 'Equipment Stop', plural: 'Equipment Stops', group: null, display: ['asset_id', 'stopped_at'], readonlyApi: true, defaultSort: 'id DESC',
+    note: 'Each time a device is stopped by a biomedical engineer, with the reason written by hand. Restoring the device closes the stop.',
+    fields: [
+      { name: 'asset_id', label: 'Asset', type: 'ref', ref: 'assets', list: true },
+      { name: 'status', label: 'Status', type: 'select', options: ['Stopped', 'Restored'], list: true },
+      { name: 'reason', label: 'Reason for stop', type: 'textarea', required: true, list: true },
+      { name: 'stopped_at', label: 'Stopped at', type: 'datetime', list: true },
+      { name: 'stopped_by', label: 'Stopped by', type: 'text', list: true },
+      { name: 'restored_at', label: 'Restored at', type: 'datetime', list: true },
+      { name: 'restored_by', label: 'Restored by', type: 'text' },
+      { name: 'restore_note', label: 'Restore note', type: 'textarea' },
+    ],
   },
   utl_events: {
     label: 'Unable To Locate', plural: 'Unable To Locate', group: 'Equipment', display: ['asset_id', 'reported_at'], readonlyApi: true, defaultSort: 'id DESC',

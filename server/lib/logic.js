@@ -123,6 +123,32 @@ function markUtl(ctx, assetId, { source, inventory_id = null, work_order_id = nu
   crud.audit(ctx, 'unable-to-locate', 'assets', a.id, `Unable to locate (${source})${notes ? ': ' + notes : ''}`);
 }
 
+// Stop / restore a device with a hand-written reason. One open stop per asset at a time.
+function stopAsset(ctx, assetId, reason) {
+  const db = ctx.db;
+  const a = getRaw(db, 'assets', assetId);
+  if (!a) throw new HttpError(404, 'Asset not found');
+  const text = String(reason || '').trim();
+  if (text.length < 3) throw new HttpError(400, 'Write the reason for stopping this device (at least 3 characters).');
+  if (db.prepare("SELECT id FROM asset_stops WHERE asset_id = ? AND status = 'Stopped'").get(a.id)) throw new HttpError(409, 'This device is already stopped.');
+  crud.insertRow(db, 'asset_stops', {
+    asset_id: a.id, status: 'Stopped', reason: text, stopped_at: nowIso(), stopped_by: ctx.user?.full_name || ctx.user?.username || 'system',
+    created_at: nowIso(), created_by: ctx.user?.username || 'system',
+  });
+  crud.update(sys(ctx), 'assets', a.id, { status: 'Out of Service' });
+  crud.audit(ctx, 'stop', 'assets', a.id, `Stopped: ${text}`);
+}
+function restoreAsset(ctx, assetId, note) {
+  const db = ctx.db;
+  const a = getRaw(db, 'assets', assetId);
+  if (!a) throw new HttpError(404, 'Asset not found');
+  const open = db.prepare("SELECT id FROM asset_stops WHERE asset_id = ? AND status = 'Stopped' ORDER BY id DESC LIMIT 1").get(a.id);
+  if (!open) throw new HttpError(409, 'This device is not stopped.');
+  db.prepare("UPDATE asset_stops SET status = 'Restored', restored_at = ?, restored_by = ?, restore_note = ? WHERE id = ?")
+    .run(nowIso(), ctx.user?.full_name || ctx.user?.username || 'system', String(note || '').trim() || null, open.id);
+  crud.update(sys(ctx), 'assets', a.id, { status: 'In Service' });
+  crud.audit(ctx, 'restore', 'assets', a.id, `Restored to service${note ? ': ' + String(note).trim() : ''}`);
+}
 function resolveUtl(ctx, assetId, resolution, exceptWoId = null) {
   const db = ctx.db;
   const a = getRaw(db, 'assets', assetId);
@@ -1053,7 +1079,7 @@ function runAlerts(ctx) {
 }
 
 module.exports = {
-  markUtl, resolveUtl, managers, managersForFacility, sys,
+  markUtl, resolveUtl, stopAsset, restoreAsset, managers, managersForFacility, sys,
   addMonths, addDays, coverage, woAction, approvePo, poApproval, bulkWorkOrders, workload, generatePMs, approveDeferral, bulkSchedule, procAction, startRun, getRun,
   recordResults, completeRun, discardRun, matchRecall, recallWorkOrders, publicSubmit, publicStatus, publicFeedback,
   convertRequest, adjustStock, receivePo, runAlerts, notify, findAssetByText, limitsFor, serialMatcher,

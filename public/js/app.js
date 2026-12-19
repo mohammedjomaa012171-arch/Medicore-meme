@@ -48,7 +48,7 @@ const UI_TEXT = {
     'People':'الفريق','Organization':'المؤسسة','Analysis':'التحليلات','Reports & KPIs':'التقارير ومؤشرات الأداء',
     'Audit Trail':'سجل التدقيق','Administration':'الإدارة','Settings & Backups':'الإعدادات والنسخ الاحتياطي',
     'Help':'المساعدة',
-    'Chat with MediCore AI':'الدردشة مع MediCore AI','System owner':'مالك النظام','System Console':'لوحة النظام','Create backup now':'إنشاء نسخة احتياطية الآن','Send WhatsApp summary now':'إرسال ملخص واتساب الآن','Recent activity':'آخر النشاطات','Overdue PM schedules':'جداول صيانة وقائية متأخرة','Active sessions':'الجلسات النشطة','Database check':'فحص قاعدة البيانات','Stored backups':'النسخ الاحتياطية المحفوظة','Ask questions about your equipment and maintenance, in Arabic or English.':'اسأل عن الأجهزة والصيانة بالعربية أو الإنجليزية.','Ask about open work orders, out-of-service equipment, overdue maintenance…':'اسأل عن أوامر العمل المفتوحة والأجهزة خارج الخدمة والصيانة المتأخرة…','Send':'إرسال','MediCore AI can propose changes. Nothing changes until you confirm each proposed change.':'يمكن لـ MediCore AI اقتراح تغييرات. لا يتغير شيء حتى تؤكد كل تغيير مقترح.','Thinking…':'يفكر…','Confirm':'تأكيد','Dismiss':'تجاهل','Proposed change':'تغيير مقترح','Done: ':'تم: ','Change saved.':'تم حفظ التغيير.','Hello. Ask me about open work orders, out-of-service equipment or overdue maintenance.':'مرحباً. اسألني عن أوامر العمل المفتوحة أو الأجهزة خارج الخدمة أو الصيانة المتأخرة.',
+    'Chat with MediCore AI':'الدردشة مع MediCore AI','System owner':'مالك النظام','This equipment is STOPPED (Out of Service). The reason is in Stop History below.':'هذا الجهاز متوقف (خارج الخدمة). سبب التوقف موجود في سجل التوقف أدناه.','This equipment is STOPPED (Out of Service).':'هذا الجهاز متوقف (خارج الخدمة).','Stop device':'إيقاف الجهاز','Restore to service':'إعادة الجهاز للخدمة','Device stopped':'تم إيقاف الجهاز','Device restored to service':'تمت إعادة الجهاز للخدمة','Reason for stopping (write it by hand)':'سبب الإيقاف (اكتبه يدوياً)','Note (optional): what was done before returning it':'ملاحظة (اختيارية): ما الذي تم قبل إعادته للخدمة','Stop History':'سجل التوقف','Equipment Stop':'توقف جهاز','Equipment Stops':'توقفات الأجهزة','System Console':'لوحة النظام','Create backup now':'إنشاء نسخة احتياطية الآن','Send WhatsApp summary now':'إرسال ملخص واتساب الآن','Recent activity':'آخر النشاطات','Overdue PM schedules':'جداول صيانة وقائية متأخرة','Active sessions':'الجلسات النشطة','Database check':'فحص قاعدة البيانات','Stored backups':'النسخ الاحتياطية المحفوظة','Ask questions about your equipment and maintenance, in Arabic or English.':'اسأل عن الأجهزة والصيانة بالعربية أو الإنجليزية.','Ask about open work orders, out-of-service equipment, overdue maintenance…':'اسأل عن أوامر العمل المفتوحة والأجهزة خارج الخدمة والصيانة المتأخرة…','Send':'إرسال','MediCore AI can propose changes. Nothing changes until you confirm each proposed change.':'يمكن لـ MediCore AI اقتراح تغييرات. لا يتغير شيء حتى تؤكد كل تغيير مقترح.','Thinking…':'يفكر…','Confirm':'تأكيد','Dismiss':'تجاهل','Proposed change':'تغيير مقترح','Done: ':'تم: ','Change saved.':'تم حفظ التغيير.','Hello. Ask me about open work orders, out-of-service equipment or overdue maintenance.':'مرحباً. اسألني عن أوامر العمل المفتوحة أو الأجهزة خارج الخدمة أو الصيانة المتأخرة.',
     'Rounds':'الجولات','Inspected':'تم فحصها','Completion':'الإنجاز','Follow-ups':'المتابعات','Inspected / Expected':'تم فحصها / المتوقع',
     'Test Records':'سجلات الاختبار','Inventories':'الجرود','Unable To Locate':'غير موجود','Engineering Overview':'النظرة الهندسية العامة','Engineering Reports':'التقارير الهندسية','Generate report':'إنشاء التقرير','From':'من','To':'إلى','Completed rounds':'الجولات المكتملة','In-progress rounds':'جولات قيد التنفيذ','Follow-ups required':'متابعات مطلوبة','Needs attention':'يحتاج متابعة','Operational checks':'فحوصات تشغيلية','Inspection completion':'نسبة اكتمال الفحص','Performance by department':'الأداء حسب القسم','Daily activity':'النشاط اليومي','No round data in this date range.':'لا توجد بيانات جولات في هذه الفترة.','No daily records available.':'لا توجد سجلات يومية.','Biomedical inspection coverage and department trends.':'تغطية الفحص الطبي الحيوي واتجاهات الأقسام.','Reports summarize recorded round observations only. They do not independently confirm equipment safety, regulatory compliance, or return-to-service status.':'تلخص التقارير ملاحظات الجولات المسجلة فقط، ولا تؤكد بشكل مستقل سلامة الأجهزة أو الامتثال التنظيمي أو حالة العودة للخدمة.','Service Request Portal':'بوابة طلب الخدمة','About MediCore CMMS':'حول MediCore CMMS',
     'Search assets, work orders, models, documents…':'ابحث عن الأجهزة وأوامر العمل والطرازات والمستندات…',
@@ -1817,7 +1817,13 @@ async function viewDetail(el, name, id) {
   // ---- entity-specific actions ----
   if (name === 'work_orders') woActions(row, actions, extraTop, reload);
   if (name === 'assets') {
-    if (row.status === 'Out of Service') extraTop.push(h('div', { class: 'banner bad' }, 'This equipment is OUT OF SERVICE.'));
+    if (row.status === 'Out of Service') {
+      const st = await api('GET', `/api/assets/${id}/stop-status`).catch(() => ({ open: null }));
+      const o = st.open;
+      extraTop.push(h('div', { class: 'banner bad' },
+        translateUiText('This equipment is STOPPED (Out of Service).'), o ? h('div', { class: 'small' }, `${translateUiText('Reason for stopping (write it by hand)')}: ${o.reason}`) : null,
+        o ? h('div', { class: 'small muted' }, `${o.stopped_at || ''} ${o.stopped_by ? '· ' + o.stopped_by : ''}`) : null));
+    }
     if (row.utl_since) extraTop.push(h('div', { class: 'banner bad' }, `UNABLE TO LOCATE since ${row.utl_since}. Scanning it in an inventory or completing work on it marks it located.`));
     const fl = await api('GET', `/api/assets/${id}/flags`).catch(() => ({ flags: [] }));
     const shown = fl.flags.filter(f => f.level !== 'info' && f.code !== 'utl');
@@ -1837,6 +1843,18 @@ async function viewDetail(el, name, id) {
     actions.push(h('a', { class: 'btn primary', href: `#/work_orders/new?asset_id=${row.id}` }, '+ Work Order'),
       h('a', { class: 'btn', href: `#/pm_schedules/new?asset_id=${row.id}` }, '+ PM Schedule'),
       h('a', { class: 'btn', href: `#/labels?ids=${row.id}` }, 'Print Label'));
+    if (e.canWrite && row.status !== 'Out of Service') {
+      actions.push(h('button', { class: 'btn danger', onclick: async () => {
+        const r = await promptBox('Stop device', [{ name: 'reason', label: 'Reason for stopping (write it by hand)', type: 'textarea', required: true }]); if (!r) return;
+        await api('POST', `/api/assets/${id}/stop`, r).then(() => { toast('Device stopped'); reload(); }).catch(fail);
+      } }, 'Stop device'));
+    }
+    if (e.canWrite && row.status === 'Out of Service') {
+      actions.push(h('button', { class: 'btn primary', onclick: async () => {
+        const r = await promptBox('Restore to service', [{ name: 'note', label: 'Note (optional): what was done before returning it', type: 'textarea' }]); if (!r) return;
+        await api('POST', `/api/assets/${id}/restore`, r).then(() => { toast('Device restored to service'); reload(); }).catch(fail);
+      } }, 'Restore to service'));
+    }
     if (e.canWrite) actions.push(h('a', { class: 'btn', href: `#/assets/new?similar=${row.id}` }, '+ Add Similar'));
   }
   if (name === 'procedures') {

@@ -611,6 +611,25 @@ route('POST', '/api/assets/:id/utl', async (ctx, p) => {
   dbm.tx(db, () => logic.markUtl(ctx, Number(p.id), { source: 'Manual', notes: b.notes }));
   return { row: crud.getRaw(db, 'assets', Number(p.id)) };
 });
+route('GET', '/api/assets/:id/stop-status', (ctx, p) => {
+  crud.get(ctx, 'assets', Number(p.id));
+  const open = db.prepare("SELECT id, reason, stopped_at, stopped_by FROM asset_stops WHERE asset_id = ? AND status = 'Stopped' ORDER BY id DESC LIMIT 1").get(Number(p.id));
+  return { open: open || null };
+});
+route('POST', '/api/assets/:id/stop', async (ctx, p) => {
+  need(['admin', 'supervisor', 'technician'].includes(ctx.user.role));
+  crud.get(ctx, 'assets', Number(p.id));
+  const b = await jsonBody(ctx.req);
+  dbm.tx(db, () => logic.stopAsset(ctx, Number(p.id), b.reason));
+  return { row: crud.getRaw(db, 'assets', Number(p.id)) };
+});
+route('POST', '/api/assets/:id/restore', async (ctx, p) => {
+  need(['admin', 'supervisor', 'technician'].includes(ctx.user.role));
+  crud.get(ctx, 'assets', Number(p.id));
+  const b = await jsonBody(ctx.req);
+  dbm.tx(db, () => logic.restoreAsset(ctx, Number(p.id), b.note));
+  return { row: crud.getRaw(db, 'assets', Number(p.id)) };
+});
 route('POST', '/api/assets/:id/located', async (ctx, p) => {
   need(['admin', 'supervisor', 'technician'].includes(ctx.user.role));
   crud.get(ctx, 'assets', Number(p.id));
