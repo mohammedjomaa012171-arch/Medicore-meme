@@ -60,6 +60,28 @@ Check the setup as an administrator: `GET /api/whatsapp/status` returns
 `configured: true` once all four required values are present. It never
 returns the secrets.
 
+## Proactive messages (daily summary)
+
+WhatsApp only lets a business start a conversation with a **pre-approved
+template**. MediCore sends a daily summary this way to every allowed number:
+
+1. In WhatsApp Manager, create a **Utility** template, for example `medicore_daily`,
+   in your chosen language, with this body (three variables, in this order):
+
+   `MediCore daily summary: open work orders {{1}}, high or critical {{2}}, assets out of service {{3}}.`
+
+   Meta must approve it before it can be sent.
+2. Set on the server:
+
+| Variable | Purpose |
+| --- | --- |
+| `WHATSAPP_DIGEST_TEMPLATE` | The approved template name, e.g. `medicore_daily`. Without it, no summary is sent |
+| `WHATSAPP_TEMPLATE_LANG` | Template language code, e.g. `en` or `ar`. Defaults to `en` |
+| `WHATSAPP_DIGEST_HOUR` | Local hour (0–23) after which the summary is sent once per day. Defaults to `8` |
+
+Administrators can also send the summary now from the API:
+`POST /api/whatsapp/digest`. Each send is written to the audit log.
+
 ## Security notes
 
 - Requests without a valid `X-Hub-Signature-256` header are rejected with 401.
@@ -79,6 +101,6 @@ returns the secrets.
 - The bot does not see live records in conversation. Live data comes only
   from the `status` and `asset` commands.
 - It cannot create, close or edit work orders from WhatsApp.
-- Meta only allows free-form replies within 24 hours of the owner's last
-  message. Outside that window Meta requires a pre-approved template, which
-  this version does not send.
+- Free-form replies are allowed only within 24 hours of the person's last
+  message. Outside that window, the bot can only send the approved summary template.
+- The bot does not send alerts for individual events yet; only the daily summary and manual sends.

@@ -524,6 +524,10 @@ route('POST', '/api/whatsapp/webhook', async (ctx) => {
   return { ok: true, processed: results.length };
 }, { public: true, webhook: true });
 route('GET', '/api/whatsapp/status', (ctx) => { need(ctx.user.role === 'admin', 'Administrator role required'); return whatsapp.status(); });
+route('POST', '/api/whatsapp/digest', async (ctx) => {
+  need(ctx.user.role === 'admin', 'Administrator role required');
+  return whatsapp.sendDigest({ db, source: 'user:' + ctx.user.username });
+});
 
 const pdfResult = (r) => ({ __raw: r.buf, type: 'application/pdf', filename: r.name });
 route('GET', '/api/utl/open', (ctx) => emailReports.utlList(ctx, ctx.query));
@@ -853,6 +857,11 @@ function jobs() {
     logic.runAlerts(ctx);
     emailReports.autoMonthly(db).then(r => { if (r) console.log(`[email] monthly PM progress: ${r.sent} sent, ${r.failed} failed`); }).catch(e => console.error('[email]', e.message));
     db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(new Date().toISOString());
+    if (whatsapp.digestDue(db)) {
+      // Mark the day first so a failing send cannot repeat every hour.
+      dbm.setSetting(db, 'whatsapp_digest_day', new Date().toISOString().slice(0, 10));
+      whatsapp.sendDigest({ db, source: 'scheduled' }).then(r => console.log(`[whatsapp] daily summary: ${r.sent} sent, ${r.failed} failed`)).catch(e => console.error('[whatsapp]', e.message));
+    }
     passwordReset.cleanup(db);
     if (config.backup.enabled && new Date().getHours() >= config.backup.hour) {
       const last = dbm.getSetting(db, 'last_auto_backup', '');

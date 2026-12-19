@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { DatabaseSync } = require('node:sqlite');
 const wa = require('../server/lib/whatsapp');
+const dbm = require('../server/db');
 
 const SECRET = 'test-app-secret';
 const VERIFY = 'verify-me-123';
@@ -26,6 +27,7 @@ function makeDb() {
     CREATE TABLE assets (id INTEGER PRIMARY KEY, asset_tag TEXT, control_number TEXT, serial_number TEXT,
       description TEXT, status TEXT, room TEXT, model_id INTEGER, department_id INTEGER);
     CREATE TABLE work_orders (id INTEGER PRIMARY KEY, wo_number TEXT, status TEXT, priority TEXT, asset_id INTEGER);
+    CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT);
     CREATE TABLE audit_log (id INTEGER PRIMARY KEY, ts TEXT, user_id INTEGER, user_name TEXT, action TEXT,
       entity TEXT, entity_id INTEGER, summary TEXT, changes TEXT, ip TEXT);
     INSERT INTO models VALUES (1, 'AirLife', 'AL-900');
@@ -250,4 +252,52 @@ test('chat is rate limited per number', async () => {
   assert.equal(calls, 30);
   const last = await wa.chatReply(phone, 'one more question', KEYED, complete, now);
   assert.match(last, /limit/);
+});
+
+const DIGEST_ENV = { ...env, WHATSAPP_DIGEST_TEMPLATE: 'medicore_daily', WHATSAPP_TEMPLATE_LANG: 'ar', WHATSAPP_DIGEST_HOUR: '8' };
+
+test('daily summary sends the approved template with the three counts to each allowed number', async () => {
+  const db = makeDb();
+  const calls = [];
+  const send = async (to, name, lang, params) => { calls.push({ to, name, lang, params }); return { sent: true }; };
+  const r = await wa.sendDigest({ db, env: DIGEST_ENV, send, source: 'test' });
+  assert.equal(r.sent, 2);
+  assert.equal(r.failed, 0);
+  assert.deepEqual(calls.map(c => c.to).sort(), ['15550001111', '249121716831']);
+  assert.equal(calls[0].name, 'medicore_daily');
+  assert.equal(calls[0].lang, 'ar');
+  assert.deepEqual(calls[0].params, [2, 2, 1]);
+});
+
+test('daily summary does nothing without a template name', async () => {
+  const db = makeDb();
+  let called = false;
+  const r = await wa.sendDigest({ db, env, send: async () => { called = true; } });
+  assert.equal(r.reason, 'no-template');
+  assert.equal(called, false);
+});
+
+test('one failed recipient does not stop the others', async () => {
+  const db = makeDb();
+  const send = async (to) => { if (to === '15550001111') throw new Error('rate limited'); return { sent: true }; };
+  const r = await wa.sendDigest({ db, env: DIGEST_ENV, send });
+  assert.equal(r.sent, 1);
+  assert.equal(r.failed, 1);
+});
+
+test('digest is due once per day, only at or after the set hour', () => {
+  const db = makeDb();
+  const at = (h) => { const d = new Date(); d.setHours(h, 0, 0, 0); return d; };
+  assert.equal(wa.digestDue(db, DIGEST_ENV, at(7)), false, 'before the hour');
+  assert.equal(wa.digestDue(db, DIGEST_ENV, at(9)), true, 'after the hour, not yet sent today');
+  assert.equal(wa.digestDue(db, { ...env }, at(9)), false, 'never due without a template');
+  dbm.setSetting(db, 'whatsapp_digest_day', new Date().toISOString().slice(0, 10));
+  assert.equal(wa.digestDue(db, DIGEST_ENV, at(9)), false, 'already sent today');
+});
+
+test('digest settings default to hour 8 and use the configured template and language', () => {
+  assert.equal(wa.digestSettings(DIGEST_ENV).template, 'medicore_daily');
+  assert.equal(wa.digestSettings(DIGEST_ENV).lang, 'ar');
+  assert.equal(wa.digestSettings({}).hour, 8);
+  assert.equal(wa.digestSettings({}).template, '');
 });

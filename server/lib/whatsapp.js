@@ -9,6 +9,7 @@ const crud = require('./crud');
 const { HttpError } = crud;
 const logic = require('./logic');
 const ai = require('./medicore-ai-assistant');
+const dbm = require('../db');
 
 const API_VERSION = 'v21.0';
 const MAX_REPLY = 3500;
@@ -64,6 +65,55 @@ function verifyChallenge(query, verifyToken) {
     && crypto.timingSafeEqual(Buffer.from(token), Buffer.from(verifyToken));
   if (!ok) throw new HttpError(403, 'Webhook verification failed');
   return String(query['hub.challenge'] || '');
+}
+
+// ---------- proactive daily summary ----------
+// Requires a Meta-approved template with three body variables, in this order:
+// open work orders, high/critical work orders, assets out of service.
+function digestSettings(env = process.env) {
+  return {
+    template: env.WHATSAPP_DIGEST_TEMPLATE || '',
+    lang: env.WHATSAPP_TEMPLATE_LANG || 'en',
+    hour: Number.isInteger(Number(env.WHATSAPP_DIGEST_HOUR)) && env.WHATSAPP_DIGEST_HOUR !== '' ? Number(env.WHATSAPP_DIGEST_HOUR) : 8,
+  };
+}
+
+function digestCounts(db) {
+  return {
+    open: db.prepare(`SELECT COUNT(*) n FROM work_orders WHERE ${OPEN_WO_SQL}`).get().n,
+    urgent: db.prepare(`SELECT COUNT(*) n FROM work_orders WHERE ${OPEN_WO_SQL} AND priority IN ('Critical','High')`).get().n,
+    outOfService: db.prepare("SELECT COUNT(*) n FROM assets WHERE status = 'Out of Service'").get().n,
+  };
+}
+
+// Sends the summary to every allowed number. Returns counts; never throws per recipient.
+async function sendDigest({ db, env = process.env, send = sendTemplate, source = 'manual' }) {
+  const t = digestSettings(env);
+  if (!t.template) return { sent: 0, failed: 0, reason: 'no-template' };
+  const c = config(env);
+  const counts = digestCounts(db);
+  const params = [counts.open, counts.urgent, counts.outOfService];
+  let sent = 0; let failed = 0;
+  for (const to of c.allowed) {
+    try {
+      await send(to, t.template, t.lang, params, env);
+      sent += 1;
+    } catch (err) {
+      failed += 1;
+      console.error('[whatsapp] digest failed:', err.message);
+    }
+  }
+  crud.audit({ db, user: null, ip: source }, 'whatsapp-digest', 'assets', null,
+    `WhatsApp daily summary (${source}): ${sent} sent, ${failed} failed`, { counts });
+  return { sent, failed, recipients: c.allowed.size, counts };
+}
+
+// True once per local day, at or after the configured hour.
+function digestDue(db, env = process.env, now = new Date()) {
+  const t = digestSettings(env);
+  if (!t.template || now.getHours() < t.hour) return false;
+  const day = now.toISOString().slice(0, 10);
+  return dbm.getSetting(db, 'whatsapp_digest_day', '') !== day;
 }
 
 // ---------- inbound parsing ----------
@@ -245,16 +295,10 @@ async function chatReply(phone, text, env = process.env, complete = callModel, n
 }
 
 // ---------- outbound ----------
-function sendText(to, text, env = process.env) {
+function postMessage(payloadObj, env) {
   const c = config(env);
   if (!c.accessToken || !c.phoneNumberId) return Promise.resolve({ sent: false, reason: 'not-configured' });
-  const payload = JSON.stringify({
-    messaging_product: 'whatsapp',
-    recipient_type: 'individual',
-    to,
-    type: 'text',
-    text: { preview_url: false, body: String(text).slice(0, MAX_REPLY) },
-  });
+  const payload = JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', ...payloadObj });
   return new Promise((resolve, reject) => {
     const req = https.request({
       hostname: 'graph.facebook.com',
@@ -275,6 +319,23 @@ function sendText(to, text, env = process.env) {
     req.on('error', reject);
     req.end(payload);
   });
+}
+
+function sendText(to, text, env = process.env) {
+  return postMessage({ to, type: 'text', text: { preview_url: false, body: String(text).slice(0, MAX_REPLY) } }, env);
+}
+
+// Business-initiated messages (outside the 24-hour window) must use an approved template.
+function sendTemplate(to, name, lang, params, env = process.env) {
+  return postMessage({
+    to,
+    type: 'template',
+    template: {
+      name,
+      language: { code: lang },
+      components: [{ type: 'body', parameters: params.map(text => ({ type: 'text', text: String(text).slice(0, 1000) })) }],
+    },
+  }, env);
 }
 
 // Handles one signed webhook delivery. Only allow-listed senders get a reply.
@@ -311,5 +372,6 @@ async function handleDelivery({ db, rawBody, signature, env = process.env, send 
 
 module.exports = {
   config, status, normalizePhone, parseAllowed, verifySignature, verifyChallenge,
-  parseInbound, answer, chatReply, sendText, handleDelivery,
+  parseInbound, answer, chatReply, sendText, sendTemplate, handleDelivery,
+  digestSettings, digestCounts, sendDigest, digestDue,
 };
