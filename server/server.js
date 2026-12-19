@@ -27,9 +27,12 @@ const emailReports = require('./lib/email-reports');
 const mailer = require('./lib/mailer');
 const passwordReset = require('./lib/password-reset');
 const whatsapp = require('./lib/whatsapp');
+const assistantChat = require('./lib/assistant-chat');
+const adminConsole = require('./lib/admin-console');
 const { HttpError } = crud;
 
 const VERSION = require('../package.json').version;
+const STARTED_AT = new Date().toISOString();
 const ROOT = path.resolve(__dirname, '..');
 
 // ---------------- configuration ----------------
@@ -527,6 +530,12 @@ route('POST', '/api/whatsapp/webhook', async (ctx) => {
   const results = await whatsapp.handleDelivery({ db, rawBody: raw, signature: ctx.req.headers['x-hub-signature-256'], ip: ctx.ip });
   return { ok: true, processed: results.length };
 }, { public: true, webhook: true });
+route('POST', '/api/assistant/chat', async (ctx) => assistantChat.chat(ctx, await jsonBody(ctx.req)));
+route('POST', '/api/assistant/execute', async (ctx) => assistantChat.execute(ctx, await jsonBody(ctx.req)));
+route('GET', '/api/admin/console', (ctx) => {
+  need(ctx.user.role === 'admin', 'Administrator role required');
+  return adminConsole.snapshot({ db, dataDir: config.dataDir, backupDir: config.backup.dir, startedAt: STARTED_AT, version: VERSION });
+});
 route('GET', '/api/whatsapp/status', (ctx) => { need(ctx.user.role === 'admin', 'Administrator role required'); return whatsapp.status(); });
 route('POST', '/api/whatsapp/digest', async (ctx) => {
   need(ctx.user.role === 'admin', 'Administrator role required');

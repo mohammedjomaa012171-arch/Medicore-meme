@@ -554,3 +554,24 @@ html[dir="rtl"] #portal details summary { cursor:pointer; }
   .quick-actions { grid-template-columns: 1fr 1fr; gap: .5rem; }
   .qa { min-height: 46px; font-size: .9rem; padding: .4rem; text-align: center; }
 }
+
+/* MediCore AI chat */
+.chat-card { display: flex; flex-direction: column; gap: 0.75rem; }
+.chat-log { min-height: 260px; max-height: 60vh; overflow-y: auto; display: flex; flex-direction: column; gap: 0.5rem; padding: 0.25rem; }
+.bubble { max-width: 78%; padding: 0.55rem 0.8rem; border-radius: 12px; white-space: pre-wrap; line-height: 1.5; }
+.bubble.user { align-self: flex-end; background: var(--blue, #0070ff); color: #fff; }
+.bubble.assistant { align-self: flex-start; background: #f1f5fb; border: 1px solid var(--line); }
+.bubble.error { align-self: center; background: #fdecea; color: #8a1c1c; border: 1px solid #f5b7b1; }
+.bubble.muted { color: var(--muted); font-style: italic; }
+.chat-compose { display: flex; gap: 0.5rem; align-items: flex-end; }
+.chat-input { flex: 1; resize: vertical; }
+.action-card { align-self: flex-start; max-width: 78%; border: 1px solid #f0a040; border-radius: 10px; padding: 0.6rem 0.8rem; background: #fff8ef; display: flex; flex-direction: column; gap: 0.4rem; }
+.action-title { font-weight: 700; color: #a85a00; }
+.action-card .row { display: flex; gap: 0.5rem; }
+@media (max-width: 480px) { .bubble, .action-card { max-width: 92%; } }
+
+/* System Console (administrator overview) */
+.admin-console-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin: 1rem 0; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: .3rem .8rem; margin: 0; }
+.kv dt { color: var(--muted, #666); }
+.kv dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }

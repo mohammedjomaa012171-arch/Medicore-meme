@@ -48,6 +48,7 @@ const UI_TEXT = {
     'People':'الفريق','Organization':'المؤسسة','Analysis':'التحليلات','Reports & KPIs':'التقارير ومؤشرات الأداء',
     'Audit Trail':'سجل التدقيق','Administration':'الإدارة','Settings & Backups':'الإعدادات والنسخ الاحتياطي',
     'Help':'المساعدة',
+    'Chat with MediCore AI':'الدردشة مع MediCore AI','Ask questions about your equipment and maintenance, in Arabic or English.':'اسأل عن الأجهزة والصيانة بالعربية أو الإنجليزية.','Ask about open work orders, out-of-service equipment, overdue maintenance…':'اسأل عن أوامر العمل المفتوحة والأجهزة خارج الخدمة والصيانة المتأخرة…','Send':'إرسال','MediCore AI can propose changes. Nothing changes until you confirm each proposed change.':'يمكن لـ MediCore AI اقتراح تغييرات. لا يتغير شيء حتى تؤكد كل تغيير مقترح.','Thinking…':'يفكر…','Confirm':'تأكيد','Dismiss':'تجاهل','Proposed change':'تغيير مقترح','Done: ':'تم: ','Change saved.':'تم حفظ التغيير.','Hello. Ask me about open work orders, out-of-service equipment or overdue maintenance.':'مرحباً. اسألني عن أوامر العمل المفتوحة أو الأجهزة خارج الخدمة أو الصيانة المتأخرة.',
     'Rounds':'الجولات','Inspected':'تم فحصها','Completion':'الإنجاز','Follow-ups':'المتابعات','Inspected / Expected':'تم فحصها / المتوقع',
     'Test Records':'سجلات الاختبار','Inventories':'الجرود','Unable To Locate':'غير موجود','Engineering Overview':'النظرة الهندسية العامة','Engineering Reports':'التقارير الهندسية','Generate report':'إنشاء التقرير','From':'من','To':'إلى','Completed rounds':'الجولات المكتملة','In-progress rounds':'جولات قيد التنفيذ','Follow-ups required':'متابعات مطلوبة','Needs attention':'يحتاج متابعة','Operational checks':'فحوصات تشغيلية','Inspection completion':'نسبة اكتمال الفحص','Performance by department':'الأداء حسب القسم','Daily activity':'النشاط اليومي','No round data in this date range.':'لا توجد بيانات جولات في هذه الفترة.','No daily records available.':'لا توجد سجلات يومية.','Biomedical inspection coverage and department trends.':'تغطية الفحص الطبي الحيوي واتجاهات الأقسام.','Reports summarize recorded round observations only. They do not independently confirm equipment safety, regulatory compliance, or return-to-service status.':'تلخص التقارير ملاحظات الجولات المسجلة فقط، ولا تؤكد بشكل مستقل سلامة الأجهزة أو الامتثال التنظيمي أو حالة العودة للخدمة.','Service Request Portal':'بوابة طلب الخدمة','About MediCore CMMS':'حول MediCore CMMS',
     'Search assets, work orders, models, documents…':'ابحث عن الأجهزة وأوامر العمل والطرازات والمستندات…',
@@ -746,6 +747,9 @@ async function startApp() {
       staff ? navLink('#/label-requests', 'QR label print requests') : null,
     ], true, 'nav-sec nav-primary'),
     ...entityGroups,
+    section('System owner', [
+      role === 'admin' ? navLink('#/admin-console', 'System Console') : null,
+    ], role === 'admin'),
     section('Engineering tools', [
       staff ? navLink('#/medicore-rounds', 'Daily Biomedical Rounds') : null,
       staff ? navLink('#/medicore-alerts', 'Biomedical Alerts') : null,
@@ -754,6 +758,7 @@ async function startApp() {
       staff ? navLink('#/medicore-overview', 'Engineering Overview') : null,
       staff ? navLink('#/medicore-reports', 'Engineering Reports') : null,
       staff ? navLink('#/medicore-ai', 'MediCore AI Assistant') : null,
+      staff ? navLink('#/medicore-chat', 'Chat with MediCore AI') : null,
       notReq ? navLink('#/lookup', 'Device Lookup') : null,
     ], false),
     section('Reports & audit', [
@@ -902,11 +907,14 @@ async function route() {
     if (parts[0] === 'medicore-engineering-review') return await viewEngineeringReview(content);
     if (parts[0] === 'medicore-decisions') return await viewEngineeringDecisionLog(content);
     if (parts[0] === 'medicore-ai') return await viewMediCoreAiAssistant(content, params);
+    if (parts[0] === 'medicore-chat') return viewMediCoreChat(content);
+    if (parts[0] === 'admin-console') return await viewAdminConsole(content);
     if (parts[0] === 'run') return await viewRun(content, Number(parts[1]));
     if (parts[0] === 'labels') return await viewLabels(content, params);
     if (parts[0] === 'label-requests') return await viewLabelRequests(content);
     if (parts[0] === 'about') return viewAbout(content);
     if (parts[0] && ent(parts[0])) {
+      if (parts.length === 1) return await viewList(content, parts[0], params);
       if (parts[1] === 'new') return viewForm(content, parts[0], null, params);
       if (parts[2] === 'edit') return await viewForm(content, parts[0], Number(parts[1]));
       return await viewDetail(content, parts[0], Number(parts[1]));
@@ -915,6 +923,44 @@ async function route() {
   } catch (e) {
     if (e.status !== 401 && e.status !== 428) content.replaceChildren(h('div', { class: 'banner bad' }, e.message));
   }
+}
+
+// System Console: administrator overview of the whole system (read-only snapshot + a few safe actions).
+function fmtBytes(n) {
+  if (n == null) return '—';
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+  return (n / 1048576).toFixed(1) + ' MB';
+}
+function consoleCard(title, rows) {
+  return h('div', { class: 'card' }, h('h3', {}, title),
+    h('dl', { class: 'kv' }, rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v == null ? '—' : String(v))])));
+}
+async function viewAdminConsole(el) {
+  el.replaceChildren(h('div', { class: 'boot' }, 'Loading system console…'));
+  const d = await api('GET', '/api/admin/console');
+  const roles = Object.entries(d.people.active_users_by_role).map(([r, n]) => `${r}: ${n}`).join(', ') || '—';
+  const sys = d.system;
+  const reload = () => viewAdminConsole(el).catch(fail);
+  const actions = h('div', { class: 'toolbar' },
+    h('button', { class: 'btn', onclick: () => api('POST', '/api/backups').then(r => { toast('Backup created: ' + r.file); reload(); }).catch(fail) }, 'Create backup now'),
+    d.integrations.whatsapp_configured
+      ? h('button', { class: 'btn', onclick: () => api('POST', '/api/whatsapp/digest').then(() => { toast('Daily summary sent'); reload(); }).catch(fail) }, 'Send WhatsApp summary now')
+      : null);
+  const audit = h('table', { class: 'table' },
+    h('thead', {}, h('tr', {}, h('th', {}, 'When'), h('th', {}, 'User'), h('th', {}, 'Action'), h('th', {}, 'Summary'))),
+    h('tbody', {}, d.recent_activity.map(a => h('tr', {}, h('td', {}, a.ts), h('td', {}, a.user_name || '—'), h('td', {}, a.action), h('td', {}, a.summary || '')))));
+  el.replaceChildren(
+    h('div', { class: 'page-head' }, h('h1', {}, 'System Console'), h('p', { class: 'muted' }, 'Overview of the whole system for the administrator. Secrets are never shown; only whether they are set.')),
+    actions,
+    h('div', { class: 'admin-console-grid' },
+      consoleCard('System', [['Version', sys.version], ['Node', sys.node], ['Running since', sys.started_at], ['Uptime (min)', sys.uptime_minutes], ['Database size', fmtBytes(sys.database_bytes)], ['Database check', sys.database_integrity]]),
+      consoleCard('People', [['Active users by role', roles], ['Active sessions', d.people.active_sessions]]),
+      consoleCard('Work now', [['Open work orders', d.work.open_work_orders], ['Assets out of service', d.work.assets_out_of_service], ['Overdue PM schedules', d.work.overdue_pm]]),
+      consoleCard('Integrations', [['AI assistant', d.integrations.ai_assistant_configured ? 'Configured' : 'Not configured (no API key)'], ['AI model', d.integrations.ai_model], ['WhatsApp', d.integrations.whatsapp_configured ? 'Configured' : 'Not configured'], ['WhatsApp allowed numbers', d.integrations.whatsapp_allowed_numbers], ['Last daily summary (day)', d.integrations.whatsapp_last_digest_day]]),
+      consoleCard('Backups', [['Stored backups', d.backups.count], ['Latest', d.backups.latest]])),
+    h('h2', {}, 'Recent activity'),
+    audit);
 }
 
 // MediCore CMMS - Daily Biomedical Rounds
@@ -3429,6 +3475,75 @@ async function viewEngineeringDecisionLog(el) {
 
 
  
+// Conversational assistant. Replies come from the server; proposed changes are shown as
+// cards and change nothing until the user presses Confirm on each one.
+function viewMediCoreChat(el) {
+  const history = [];
+  const log = h('div', { class: 'chat-log', role: 'log', 'aria-live': 'polite' });
+  const input = h('textarea', { class: 'input chat-input', rows: 3, maxlength: 1500, placeholder: translateUiText('Ask about open work orders, out-of-service equipment, overdue maintenance…') });
+  const send = h('button', { class: 'btn primary' }, translateUiText('Send'));
+  const note = h('div', { class: 'muted small' }, translateUiText('MediCore AI can propose changes. Nothing changes until you confirm each proposed change.'));
+  const bubble = (role, text) => {
+    const node = h('div', { class: 'bubble ' + role }, text);
+    log.append(node);
+    log.scrollTop = log.scrollHeight;
+    return node;
+  };
+  const actionCard = (action) => {
+    const status = h('div', { class: 'muted small' });
+    const confirm = h('button', { class: 'btn primary small' }, translateUiText('Confirm'));
+    const dismiss = h('button', { class: 'btn small' }, translateUiText('Dismiss'));
+    confirm.onclick = async () => {
+      confirm.disabled = dismiss.disabled = true;
+      try {
+        const r = await api('POST', '/api/assistant/execute', { action: { type: action.type, params: action.params } });
+        status.textContent = translateUiText('Done: ') + (r.summary || action.summary);
+        toast(translateUiText('Change saved.'));
+      } catch (e) {
+        status.textContent = e.message;
+        confirm.disabled = dismiss.disabled = false;
+      }
+    };
+    dismiss.onclick = () => { card.remove(); };
+    const card = h('div', { class: 'action-card' },
+      h('div', { class: 'action-title' }, translateUiText('Proposed change')),
+      h('div', {}, action.summary),
+      h('div', { class: 'row' }, confirm, dismiss),
+      status);
+    return card;
+  };
+  const ask = async () => {
+    const text = input.value.trim();
+    if (text.length < 2) return;
+    bubble('user', text);
+    input.value = '';
+    send.disabled = true;
+    const thinking = bubble('assistant muted', translateUiText('Thinking…'));
+    try {
+      const r = await api('POST', '/api/assistant/chat', { message: text, history: history.slice(-16) });
+      thinking.remove();
+      bubble('assistant', r.reply);
+      for (const a of r.actions || []) log.append(actionCard(a));
+      history.push({ role: 'user', content: text }, { role: 'assistant', content: r.reply });
+    } catch (e) {
+      thinking.remove();
+      bubble('error', e.message);
+    } finally {
+      send.disabled = false;
+      input.focus();
+    }
+  };
+  send.onclick = ask;
+  input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(); } });
+  el.replaceChildren(
+    h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, translateUiText('Chat with MediCore AI')),
+      h('div', { class: 'muted small' }, translateUiText('Ask questions about your equipment and maintenance, in Arabic or English.')))),
+    h('div', { class: 'card chat-card' }, log,
+      h('div', { class: 'chat-compose' }, input, send),
+      note));
+  bubble('assistant', translateUiText('Hello. Ask me about open work orders, out-of-service equipment or overdue maintenance.'));
+}
+
 async function viewMediCoreAiAssistant(el, params = {}) {
   el.replaceChildren(h('div', { class: 'boot' }, 'Loading MediCore AI assistant…'));
   try {
