@@ -507,3 +507,28 @@ html[dir="rtl"] #portal details summary { cursor:pointer; }
 .kpi .v { font-size: 1.5rem; font-weight: 800; color: var(--navy); line-height: 1.1; }
 .kpi .l { color: var(--muted); font-size: .8rem; }
 .side .grp:first-child { padding-top: .25rem; }
+
+/* Employee QR flow: scan, asset card, fault report */
+.scan-layout { display: grid; grid-template-columns: minmax(260px, 380px) 1fr; gap: 1rem; align-items: start; }
+.scan-input { max-width: none; }
+.scan-cam { justify-content: center; min-height: 46px; font-weight: 700; }
+.asset-found { border-top: 3px solid var(--orange); }
+.af-head { display: flex; align-items: center; gap: .7rem; margin-bottom: .75rem; }
+.af-ic { display: inline-grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; background: #e8f2ff; font-size: 1.3rem; }
+.af-head strong { font-size: 1.05rem; color: var(--navy); }
+.af-grid { display: grid; grid-template-columns: max-content 1fr; gap: .45rem 1rem; margin: 0 0 1rem; }
+.af-grid dt { color: var(--muted); }
+.af-grid dd { margin: 0; font-weight: 600; }
+.af-actions { display: flex; gap: .6rem; flex-wrap: wrap; }
+.report-layout { display: grid; grid-template-columns: minmax(260px, 360px) 1fr; gap: 1rem; align-items: start; }
+.report-form { max-width: 640px; }
+.report-form label { display: flex; flex-direction: column; gap: .3rem; font-weight: 600; color: var(--navy); }
+.report-form label input, .report-form label select, .report-form label textarea { font-weight: 400; }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.report-submit { min-height: 48px; justify-content: center; font-size: 1rem; }
+.report-sent { max-width: 560px; text-align: center; border-top: 3px solid var(--ok); }
+.rs-ic { display: inline-grid; place-items: center; width: 64px; height: 64px; margin: 0 auto .5rem; border-radius: 50%; background: var(--ok-bg); color: var(--ok); font-size: 2rem; font-weight: 800; }
+.report-sent .af-actions { justify-content: center; }
+@media (max-width: 760px) {
+  .scan-layout, .report-layout, .two-col { grid-template-columns: 1fr; }
+}
