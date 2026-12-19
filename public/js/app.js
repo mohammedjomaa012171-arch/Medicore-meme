@@ -747,6 +747,9 @@ async function startApp() {
       staff ? navLink('#/label-requests', 'QR label print requests') : null,
     ], true, 'nav-sec nav-primary'),
     ...entityGroups,
+    section('System owner', [
+      role === 'admin' ? navLink('#/admin-console', 'System Console') : null,
+    ], role === 'admin'),
     section('Engineering tools', [
       staff ? navLink('#/medicore-rounds', 'Daily Biomedical Rounds') : null,
       staff ? navLink('#/medicore-alerts', 'Biomedical Alerts') : null,
@@ -905,6 +908,7 @@ async function route() {
     if (parts[0] === 'medicore-decisions') return await viewEngineeringDecisionLog(content);
     if (parts[0] === 'medicore-ai') return await viewMediCoreAiAssistant(content, params);
     if (parts[0] === 'medicore-chat') return viewMediCoreChat(content);
+    if (parts[0] === 'admin-console') return await viewAdminConsole(content);
     if (parts[0] === 'run') return await viewRun(content, Number(parts[1]));
     if (parts[0] === 'labels') return await viewLabels(content, params);
     if (parts[0] === 'label-requests') return await viewLabelRequests(content);
@@ -919,6 +923,44 @@ async function route() {
   } catch (e) {
     if (e.status !== 401 && e.status !== 428) content.replaceChildren(h('div', { class: 'banner bad' }, e.message));
   }
+}
+
+// System Console: administrator overview of the whole system (read-only snapshot + a few safe actions).
+function fmtBytes(n) {
+  if (n == null) return '—';
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+  return (n / 1048576).toFixed(1) + ' MB';
+}
+function consoleCard(title, rows) {
+  return h('div', { class: 'card' }, h('h3', {}, title),
+    h('dl', { class: 'kv' }, rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v == null ? '—' : String(v))])));
+}
+async function viewAdminConsole(el) {
+  el.replaceChildren(h('div', { class: 'boot' }, 'Loading system console…'));
+  const d = await api('GET', '/api/admin/console');
+  const roles = Object.entries(d.people.active_users_by_role).map(([r, n]) => `${r}: ${n}`).join(', ') || '—';
+  const sys = d.system;
+  const reload = () => viewAdminConsole(el).catch(fail);
+  const actions = h('div', { class: 'toolbar' },
+    h('button', { class: 'btn', onclick: () => api('POST', '/api/backups').then(r => { toast('Backup created: ' + r.file); reload(); }).catch(fail) }, 'Create backup now'),
+    d.integrations.whatsapp_configured
+      ? h('button', { class: 'btn', onclick: () => api('POST', '/api/whatsapp/digest').then(() => { toast('Daily summary sent'); reload(); }).catch(fail) }, 'Send WhatsApp summary now')
+      : null);
+  const audit = h('table', { class: 'table' },
+    h('thead', {}, h('tr', {}, h('th', {}, 'When'), h('th', {}, 'User'), h('th', {}, 'Action'), h('th', {}, 'Summary'))),
+    h('tbody', {}, d.recent_activity.map(a => h('tr', {}, h('td', {}, a.ts), h('td', {}, a.user_name || '—'), h('td', {}, a.action), h('td', {}, a.summary || '')))));
+  el.replaceChildren(
+    h('div', { class: 'page-head' }, h('h1', {}, 'System Console'), h('p', { class: 'muted' }, 'Overview of the whole system for the administrator. Secrets are never shown; only whether they are set.')),
+    actions,
+    h('div', { class: 'admin-console-grid' },
+      consoleCard('System', [['Version', sys.version], ['Node', sys.node], ['Running since', sys.started_at], ['Uptime (min)', sys.uptime_minutes], ['Database size', fmtBytes(sys.database_bytes)], ['Database check', sys.database_integrity]]),
+      consoleCard('People', [['Active users by role', roles], ['Active sessions', d.people.active_sessions]]),
+      consoleCard('Work now', [['Open work orders', d.work.open_work_orders], ['Assets out of service', d.work.assets_out_of_service], ['Overdue PM schedules', d.work.overdue_pm]]),
+      consoleCard('Integrations', [['AI assistant', d.integrations.ai_assistant_configured ? 'Configured' : 'Not configured (no API key)'], ['AI model', d.integrations.ai_model], ['WhatsApp', d.integrations.whatsapp_configured ? 'Configured' : 'Not configured'], ['WhatsApp allowed numbers', d.integrations.whatsapp_allowed_numbers], ['Last daily summary (day)', d.integrations.whatsapp_last_digest_day]]),
+      consoleCard('Backups', [['Stored backups', d.backups.count], ['Latest', d.backups.latest]])),
+    h('h2', {}, 'Recent activity'),
+    audit);
 }
 
 // MediCore CMMS - Daily Biomedical Rounds
