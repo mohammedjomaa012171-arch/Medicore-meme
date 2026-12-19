@@ -26,6 +26,7 @@ const pmPlanner = require('./lib/pm-planner');
 const emailReports = require('./lib/email-reports');
 const mailer = require('./lib/mailer');
 const passwordReset = require('./lib/password-reset');
+const whatsapp = require('./lib/whatsapp');
 const { HttpError } = crud;
 
 const VERSION = require('../package.json').version;
@@ -510,6 +511,20 @@ route('POST', '/api/import/:entity', async (ctx, p) => {
 
 // Workflows
 // Email: Unable To Locate reports to department managers, PM progress reports
+// WhatsApp Cloud API webhook (Meta cannot send the x-libre header; authenticity is
+// proven by the HMAC signature over the raw body instead).
+route('GET', '/api/whatsapp/webhook', (ctx) => {
+  rateLimit('wa:' + ctx.ip, 60, 60e3);
+  return { __text: whatsapp.verifyChallenge(ctx.query, whatsapp.config().verifyToken) };
+}, { public: true, webhook: true });
+route('POST', '/api/whatsapp/webhook', async (ctx) => {
+  rateLimit('wa:' + ctx.ip, 600, 60e3);
+  const raw = await readBody(ctx.req, 1024 * 1024);
+  const results = await whatsapp.handleDelivery({ db, rawBody: raw, signature: ctx.req.headers['x-hub-signature-256'], ip: ctx.ip });
+  return { ok: true, processed: results.length };
+}, { public: true, webhook: true });
+route('GET', '/api/whatsapp/status', (ctx) => { need(ctx.user.role === 'admin', 'Administrator role required'); return whatsapp.status(); });
+
 const pdfResult = (r) => ({ __raw: r.buf, type: 'application/pdf', filename: r.name });
 route('GET', '/api/utl/open', (ctx) => emailReports.utlList(ctx, ctx.query));
 route('GET', '/api/utl/report.pdf', (ctx) => pdfResult(emailReports.utlPdfDownload(ctx, ctx.query)));
@@ -800,7 +815,7 @@ async function handle(req, res) {
     if (!found) throw new HttpError(404, 'Not found');
     // CSRF defence: state-changing API calls must carry a custom header,
     // which browsers will not send cross-site without a CORS preflight.
-    if (req.method !== 'GET' && req.headers['x-libre'] !== '1') throw new HttpError(403, 'Missing request header');
+    if (req.method !== 'GET' && !found.opts.webhook && req.headers['x-libre'] !== '1') throw new HttpError(403, 'Missing request header');
     if (!found.opts.public) {
       ctx.token = auth.parseCookies(req.headers.cookie).libre_session;
       ctx.user = auth.sessionUser(db, ctx.token);
@@ -811,6 +826,9 @@ async function handle(req, res) {
     const extra = ctx.setCookie ? { 'Set-Cookie': ctx.setCookie } : {};
     if (result && result.__raw !== undefined) {
       return send(res, 200, result.__raw, result.type, { ...extra, 'Content-Disposition': `attachment; filename="${result.filename}"` });
+    }
+    if (result && result.__text !== undefined) {
+      return send(res, 200, result.__text, 'text/plain; charset=utf-8');
     }
     if (result && result.__file) {
       if (!fs.existsSync(result.__file)) throw new HttpError(404, 'File missing on server');

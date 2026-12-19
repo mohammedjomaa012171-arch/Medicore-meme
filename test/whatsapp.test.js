@@ -1,0 +1,157 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const { DatabaseSync } = require('node:sqlite');
+const wa = require('../server/lib/whatsapp');
+
+const SECRET = 'test-app-secret';
+const VERIFY = 'verify-me-123';
+const OWNER = '+249 12 171 6831';
+const env = {
+  WHATSAPP_VERIFY_TOKEN: VERIFY,
+  WHATSAPP_APP_SECRET: SECRET,
+  WHATSAPP_ACCESS_TOKEN: 'token',
+  WHATSAPP_PHONE_NUMBER_ID: '1234567890',
+  WHATSAPP_ALLOWED_NUMBERS: OWNER,
+};
+
+function makeDb() {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`
+    CREATE TABLE models (id INTEGER PRIMARY KEY, manufacturer TEXT, model TEXT);
+    CREATE TABLE departments (id INTEGER PRIMARY KEY, name TEXT);
+    CREATE TABLE assets (id INTEGER PRIMARY KEY, asset_tag TEXT, control_number TEXT, serial_number TEXT,
+      description TEXT, status TEXT, room TEXT, model_id INTEGER, department_id INTEGER);
+    CREATE TABLE work_orders (id INTEGER PRIMARY KEY, wo_number TEXT, status TEXT, priority TEXT, asset_id INTEGER);
+    CREATE TABLE audit_log (id INTEGER PRIMARY KEY, ts TEXT, user_id INTEGER, user_name TEXT, action TEXT,
+      entity TEXT, entity_id INTEGER, summary TEXT, changes TEXT, ip TEXT);
+    INSERT INTO models VALUES (1, 'AirLife', 'AL-900');
+    INSERT INTO departments VALUES (1, 'ICU');
+    INSERT INTO assets VALUES (1, 'RGH-00012', 'C-1', 'SN100481', NULL, 'Active', 'Bed 6', 1, 1);
+    INSERT INTO assets VALUES (2, 'RGH-00013', NULL, NULL, 'Monitor', 'Out of Service', 'Bed 7', NULL, 1);
+    INSERT INTO work_orders VALUES (1, 'WO-000001', 'Open', 'High', 1);
+    INSERT INTO work_orders VALUES (2, 'WO-000002', 'Closed', 'Normal', 1);
+    INSERT INTO work_orders VALUES (3, 'WO-000003', 'In Progress', 'Critical', 2);
+  `);
+  return db;
+}
+
+function signed(obj) {
+  const raw = Buffer.from(JSON.stringify(obj));
+  const sig = 'sha256=' + crypto.createHmac('sha256', SECRET).update(raw).digest('hex');
+  return { raw, sig };
+}
+
+function deliveryFrom(from, text) {
+  return {
+    entry: [{ changes: [{ value: { messages: [{ id: 'wamid.1', from, type: 'text', text: { body: text } }] } }] }],
+  };
+}
+
+test('phone numbers are normalised to digits so the owner number matches in any format', () => {
+  assert.equal(wa.normalizePhone('+249 12 171 6831'), '249121716831');
+  assert.equal(wa.normalizePhone('00249121716831'), '249121716831');
+  assert.equal(wa.normalizePhone('12'), '');
+  const allowed = wa.parseAllowed(OWNER + ', +1 555 000 1111');
+  assert.ok(allowed.has('249121716831'));
+  assert.ok(allowed.has('15550001111'));
+});
+
+test('webhook signature must match the raw body and the app secret', () => {
+  const { raw, sig } = signed(deliveryFrom('249121716831', 'status'));
+  assert.equal(wa.verifySignature(raw, sig, SECRET), true);
+  assert.equal(wa.verifySignature(raw, sig, 'wrong-secret'), false);
+  assert.equal(wa.verifySignature(Buffer.from('tampered'), sig, SECRET), false);
+  assert.equal(wa.verifySignature(raw, undefined, SECRET), false);
+  assert.equal(wa.verifySignature(raw, 'sha256=abc', SECRET), false);
+});
+
+test('GET handshake returns the challenge only with the right verify token', () => {
+  const ok = wa.verifyChallenge({ 'hub.mode': 'subscribe', 'hub.verify_token': VERIFY, 'hub.challenge': '4242' }, VERIFY);
+  assert.equal(ok, '4242');
+  assert.throws(() => wa.verifyChallenge({ 'hub.mode': 'subscribe', 'hub.verify_token': 'nope', 'hub.challenge': '1' }, VERIFY), { status: 403 });
+  assert.throws(() => wa.verifyChallenge({ 'hub.mode': 'unsubscribe', 'hub.verify_token': VERIFY, 'hub.challenge': '1' }, VERIFY), { status: 403 });
+  assert.throws(() => wa.verifyChallenge({ 'hub.mode': 'subscribe', 'hub.verify_token': VERIFY, 'hub.challenge': '1' }, ''), { status: 403 });
+});
+
+test('status command reports open and urgent work orders', () => {
+  const reply = wa.answer(makeDb(), 'status');
+  assert.match(reply, /Open work orders: 2/);
+  assert.match(reply, /High or critical priority: 2/);
+  assert.match(reply, /out of service: 1/);
+});
+
+test('asset lookup shows details and only open work orders', () => {
+  const db = makeDb();
+  const reply = wa.answer(db, 'asset RGH-00012');
+  assert.match(reply, /RGH-00012/);
+  assert.match(reply, /AirLife AL-900/);
+  assert.match(reply, /ICU/);
+  assert.match(reply, /WO-000001/);
+  assert.doesNotMatch(reply, /WO-000002/);
+  assert.equal(wa.answer(db, 'SN100481').includes('RGH-00012'), true);
+  assert.match(wa.answer(db, 'asset NOPE-1'), /No asset found/);
+});
+
+test('Arabic questions get Arabic replies and unknown text gets the help menu', () => {
+  const db = makeDb();
+  assert.match(wa.answer(db, 'الحالة'), /أوامر العمل المفتوحة: 2/);
+  assert.match(wa.answer(db, 'أصل RGH-00012'), /الجهاز: RGH-00012/);
+  assert.match(wa.answer(db, 'hello there, how are you?'), /MediCore CMMS on WhatsApp/);
+});
+
+test('replies are read-only: no record is changed by any command', () => {
+  const db = makeDb();
+  const snapshot = () => JSON.stringify(db.prepare('SELECT id, status, priority FROM work_orders ORDER BY id').all().map(r => ({ ...r })));
+  const before = snapshot();
+  for (const text of ['status', 'asset RGH-00012', 'help']) wa.answer(db, text);
+  assert.equal(snapshot(), before);
+});
+
+test('owner message gets a reply, stranger gets none, bad signature is rejected', async () => {
+  const db = makeDb();
+  const sent = [];
+  const send = async (to, text) => { sent.push({ to, text }); return { sent: true }; };
+
+  const ownerBody = signed(deliveryFrom('249121716831', 'status'));
+  const r1 = await wa.handleDelivery({ db, rawBody: ownerBody.raw, signature: ownerBody.sig, env, send });
+  assert.equal(r1[0].handled, true);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].to, '249121716831');
+  assert.match(sent[0].text, /Open work orders/);
+
+  const strangerBody = signed(deliveryFrom('15550009999', 'status'));
+  const r2 = await wa.handleDelivery({ db, rawBody: strangerBody.raw, signature: strangerBody.sig, env, send });
+  assert.equal(r2[0].handled, false);
+  assert.equal(sent.length, 1, 'no reply to a number that is not allow-listed');
+
+  await assert.rejects(
+    wa.handleDelivery({ db, rawBody: ownerBody.raw, signature: 'sha256=00', env, send }),
+    { status: 401 },
+  );
+  assert.equal(sent.length, 1);
+});
+
+test('send failures are reported without throwing away the other messages', async () => {
+  const db = makeDb();
+  const body = signed({ entry: [{ changes: [{ value: { messages: [
+    { id: 'a', from: '249121716831', type: 'text', text: { body: 'status' } },
+    { id: 'b', from: '249121716831', type: 'text', text: { body: 'help' } },
+  ] } }] }] });
+  let calls = 0;
+  const send = async () => { calls += 1; if (calls === 1) throw new Error('down'); return { sent: true }; };
+  const results = await wa.handleDelivery({ db, rawBody: body.raw, signature: body.sig, env, send });
+  assert.equal(results.length, 2);
+  assert.equal(results[0].handled, false);
+  assert.equal(results[1].handled, true);
+});
+
+test('status endpoint info reports configured state without exposing secrets', () => {
+  const s = wa.status(env);
+  assert.equal(s.configured, true);
+  assert.equal(s.allowed_numbers, 1);
+  assert.equal(JSON.stringify(s).includes(SECRET), false);
+  assert.equal(wa.status({}).configured, false);
+});
