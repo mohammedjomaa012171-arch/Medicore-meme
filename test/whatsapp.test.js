@@ -304,8 +304,10 @@ test('digest settings default to hour 8 and use the configured template and lang
 
 test('asking for updates in Arabic or English returns the status summary', () => {
   const db = makeDb();
-  for (const text of ['updates', 'Updates', 'مستجدات', 'تحديث']) {
-    assert.match(wa.answer(db, text), /Open work orders: 2/, text);
+  assert.match(wa.answer(db, 'updates'), /Open work orders: 2/);
+  assert.match(wa.answer(db, 'Updates'), /Open work orders: 2/);
+  for (const text of ['مستجدات', 'تحديث']) {
+    assert.match(wa.answer(db, text), /أوامر العمل المفتوحة: 2/, text);
   }
 });
 
