@@ -718,27 +718,48 @@ async function startApp() {
   for (const e of Object.values(S.meta.entities)) if (e.group) (groups[e.group] = groups[e.group] || []).push(e);
   const order = ['Maintenance', 'Equipment', 'Help Desk', 'Inventory', 'Vendors & Contracts', 'Compliance', 'Knowledge', 'People', 'Organization'];
   const isMgr = ['admin', 'supervisor'].includes(S.user.role);
+  // Sidebar: a few collapsible sections instead of one long list. Routes are unchanged.
+  const role = S.user.role;
+  const staff = ['admin', 'supervisor', 'technician'].includes(role);
+  const notReq = role !== 'requester';
+  const navLink = (href, text, target) => h('a', target ? { href, target } : { href }, text);
+  const section = (title, kids, open = false, cls = 'nav-sec') => {
+    const items = kids.filter(Boolean);
+    if (!items.length) return null;
+    const d = h('details', { class: cls }, h('summary', {}, title), ...items);
+    d.open = open;
+    return d;
+  };
+  const entityGroups = order.filter(g => groups[g]).map(g => section(g,
+    groups[g].flatMap(e => [navLink(`#/list/${e.name}`, e.plural),
+      e.name === 'pm_schedules' && notReq ? navLink('#/pm-planner', 'PM Planner') : null]),
+    ['Maintenance', 'Equipment', 'Help Desk'].includes(g)));
   const side = h('nav', { class: 'side', id: 'main-nav', 'aria-label': 'Main navigation' },
     h('div', { class: 'brand' }, h('img', { src: '/medicore-logo-light.svg', alt: 'MediCore CMMS — Healthcare Technology Management' })),
-    S.user.role !== 'requester' ? h('a', { href: '#/dashboard' }, 'Dashboard') : null,
-    S.user.role !== 'requester' ? h('a', { href: '#/my-work' }, 'My Work') : null,
-    S.user.role !== 'requester' ? h('a', { href: '#/scan' }, 'Scan / Find Asset') : null,
-    S.user.role !== 'requester' ? h('a', { href: '#/inventory' }, 'Inventory Mode') : null,
-    ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/label-requests' }, 'QR label print requests') : null,
-    ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-rounds' }, 'Daily Biomedical Rounds') : null,
-    ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-overview' }, 'MediCore MEME Overview') : null,
-    ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-alerts' }, 'Biomedical Alerts') : null,
-    ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-reports' }, 'MEME Reports') : null,
-    ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-engineering-review' }, 'Engineering Review') : null,
-    ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-decisions' }, 'Engineering Decision Log') : null,
-    ['admin', 'supervisor', 'technician'].includes(S.user.role) ? h('a', { href: '#/medicore-ai' }, 'MediCore AI Assistant') : null,
-    S.user.role !== 'requester' ? h('a', { href: '#/lookup' }, 'Device Lookup') : null,
-    ...order.filter(g => groups[g]).flatMap(g => [h('div', { class: 'grp' }, g), ...groups[g].flatMap(e => [h('a', { href: `#/list/${e.name}` }, e.plural),
-      e.name === 'pm_schedules' && S.user.role !== 'requester' ? h('a', { href: '#/pm-planner' }, 'PM Planner') : null])]),
-    S.user.role !== 'requester' ? [h('div', { class: 'grp' }, 'Analysis'), h('a', { href: '#/reports' }, 'Reports & KPIs')] : null,
-    isMgr ? h('a', { href: '#/audit' }, 'Audit Trail') : null,
-    S.user.role === 'admin' ? [h('div', { class: 'grp' }, 'Administration'), h('a', { href: '#/settings' }, 'Settings & Backups')] : null,
-    h('div', { class: 'grp' }, 'Help'), h('a', { href: '/portal', target: '_blank' }, 'Service Request Portal'), h('a', { href: '#/about' }, 'About MediCore'));
+    section('Daily work', [
+      notReq ? navLink('#/dashboard', 'Dashboard') : null,
+      notReq ? navLink('#/my-work', 'My Work') : null,
+      notReq ? navLink('#/scan', 'Scan / Find Asset') : null,
+      notReq ? navLink('#/inventory', 'Inventory Mode') : null,
+      staff ? navLink('#/label-requests', 'QR label print requests') : null,
+    ], true, 'nav-sec nav-primary'),
+    ...entityGroups,
+    section('Engineering tools', [
+      staff ? navLink('#/medicore-rounds', 'Daily Biomedical Rounds') : null,
+      staff ? navLink('#/medicore-alerts', 'Biomedical Alerts') : null,
+      staff ? navLink('#/medicore-engineering-review', 'Engineering Review') : null,
+      staff ? navLink('#/medicore-decisions', 'Engineering Decision Log') : null,
+      staff ? navLink('#/medicore-overview', 'Engineering Overview') : null,
+      staff ? navLink('#/medicore-reports', 'Engineering Reports') : null,
+      staff ? navLink('#/medicore-ai', 'MediCore AI Assistant') : null,
+      notReq ? navLink('#/lookup', 'Device Lookup') : null,
+    ], false),
+    section('Reports & audit', [
+      notReq ? navLink('#/reports', 'Reports & KPIs') : null,
+      isMgr ? navLink('#/audit', 'Audit Trail') : null,
+    ], false),
+    S.user.role === 'admin' ? section('Administration', [navLink('#/settings', 'Settings & Backups')], false) : null,
+    section('Help', [navLink('/portal', 'Service Request Portal', '_blank'), navLink('#/about', 'About MediCore')], false));
   const searchBox = h('input', { type: 'search', placeholder: 'Search assets, work orders, models, documents…' });
   const results = h('div', { class: 'dropdown', style: 'display:none; left:0; right:auto; width:100%' });
   searchBox.addEventListener('input', debounce(async () => {
@@ -850,7 +871,8 @@ async function route() {
   const [path, query] = location.hash.slice(1).split('?');
   const parts = path.split('/').filter(Boolean);
   const params = Object.fromEntries(new URLSearchParams(query || ''));
-  $('.side a, .mobile-nav a').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + path || (parts[0] !== 'list' && a.getAttribute('href') === `#/list/${parts[0]}`)));
+  $$('.side a, .mobile-nav a').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + path || (parts[0] !== 'list' && a.getAttribute('href') === `#/list/${parts[0]}`)));
+  $$('.side a.active').forEach(a => { const d = a.closest('details'); if (d) d.open = true; });
   content.replaceChildren(h('div', { class: 'muted' }, 'Loading…'));
   window.scrollTo(0, 0);
   try {

@@ -537,3 +537,20 @@ html[dir="rtl"] #portal details summary { cursor:pointer; }
 @media (max-width: 400px) {
   .hospital-id, .clock { display: none; }
 }
+
+/* Sidebar sections: collapsible groups keep the navigation short */
+.side details.nav-sec { margin: .15rem 0; }
+.side details.nav-sec > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; text-transform: uppercase; font-size: .68rem; letter-spacing: .08em; color: #8ca6c2; padding: .75rem .85rem .35rem; user-select: none; }
+.side details.nav-sec > summary::-webkit-details-marker { display: none; }
+.side details.nav-sec > summary::after { content: '▾'; font-size: .8rem; transition: transform .15s ease; }
+.side details.nav-sec:not([open]) > summary::after { transform: rotate(-90deg); }
+.side details.nav-sec > summary:hover { color: #fff; }
+.side details.nav-primary > summary { display: none; }
+.side details.nav-sec > a { padding-inline-start: 1.1rem; }
+
+/* Phones: avatar-only user button and a compact two-column action grid */
+@media (max-width: 480px) {
+  .user-name { display: none; }
+  .quick-actions { grid-template-columns: 1fr 1fr; gap: .5rem; }
+  .qa { min-height: 46px; font-size: .9rem; padding: .4rem; text-align: center; }
+}
