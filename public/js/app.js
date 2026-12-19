@@ -47,20 +47,22 @@ const UI_TEXT = {
     'Inventory':'المخزون','Vendors & Contracts':'الموردون والعقود','Compliance':'الامتثال','Knowledge':'المعرفة',
     'People':'الفريق','Organization':'المؤسسة','Analysis':'التحليلات','Reports & KPIs':'التقارير ومؤشرات الأداء',
     'Audit Trail':'سجل التدقيق','Administration':'الإدارة','Settings & Backups':'الإعدادات والنسخ الاحتياطي',
-    'Help':'المساعدة','Service Request Portal':'بوابة طلب الخدمة','About MediCore MEME':'حول MediCore MEME',
+    'Help':'المساعدة',
+    'Rounds':'الجولات','Inspected':'تم فحصها','Completion':'الإنجاز','Follow-ups':'المتابعات','Inspected / Expected':'تم فحصها / المتوقع',
+    'Test Records':'سجلات الاختبار','Inventories':'الجرود','Unable To Locate':'غير موجود','Engineering Overview':'النظرة الهندسية العامة','Engineering Reports':'التقارير الهندسية','Generate report':'إنشاء التقرير','From':'من','To':'إلى','Completed rounds':'الجولات المكتملة','In-progress rounds':'جولات قيد التنفيذ','Follow-ups required':'متابعات مطلوبة','Needs attention':'يحتاج متابعة','Operational checks':'فحوصات تشغيلية','Inspection completion':'نسبة اكتمال الفحص','Performance by department':'الأداء حسب القسم','Daily activity':'النشاط اليومي','No round data in this date range.':'لا توجد بيانات جولات في هذه الفترة.','No daily records available.':'لا توجد سجلات يومية.','Biomedical inspection coverage and department trends.':'تغطية الفحص الطبي الحيوي واتجاهات الأقسام.','Reports summarize recorded round observations only. They do not independently confirm equipment safety, regulatory compliance, or return-to-service status.':'تلخص التقارير ملاحظات الجولات المسجلة فقط، ولا تؤكد بشكل مستقل سلامة الأجهزة أو الامتثال التنظيمي أو حالة العودة للخدمة.','Service Request Portal':'بوابة طلب الخدمة','About MediCore CMMS':'حول MediCore CMMS',
     'Search assets, work orders, models, documents…':'ابحث عن الأجهزة وأوامر العمل والطرازات والمستندات…',
     'Notifications':'الإشعارات','Switch language to Arabic':'التبديل إلى العربية','Switch language to English':'التبديل إلى الإنجليزية',
     'Username':'اسم المستخدم','Password':'كلمة المرور','Sign in':'تسجيل الدخول','Forgot password?':'نسيت كلمة المرور؟',
     'Request equipment service without an account →':'طلب صيانة جهاز دون حساب ←','Back to sign in':'العودة إلى تسجيل الدخول',
     'Forgot password':'استعادة كلمة المرور','Reset password':'إعادة تعيين كلمة المرور',
-    'Please contact your Libre administrator (or Clinical Engineering) to reset your password.':'يرجى التواصل مع مسؤول النظام أو قسم الهندسة الطبية لإعادة تعيين كلمة المرور.',
+    'Please contact your MediCore administrator (or Clinical Engineering) to reset your password.':'يرجى التواصل مع مسؤول النظام أو قسم الهندسة الطبية لإعادة تعيين كلمة المرور.',
     'Resetting a password by email is not available on this server. An administrator can turn it on by setting up email and the Public URL under Settings.':'إعادة التعيين عبر البريد غير مفعّلة على هذا الخادم. يمكن للمسؤول تفعيلها من إعدادات البريد والرابط العام.',
     'Email me a reset link':'أرسل رابط إعادة التعيين','User name or email':'اسم المستخدم أو البريد الإلكتروني',
     'Enter your user name or the email address on your account. We will email you a link to choose a new password.':'أدخل اسم المستخدم أو البريد المرتبط بالحساب لإرسال رابط اختيار كلمة مرور جديدة.',
     'Request a new link':'طلب رابط جديد','New password':'كلمة المرور الجديدة','Confirm new password':'تأكيد كلمة المرور الجديدة',
     'Set new password':'حفظ كلمة المرور الجديدة','Passwords do not match':'كلمتا المرور غير متطابقتين',
     'At least 10 characters with letters and numbers.':'يجب أن تتكون من 10 أحرف على الأقل وتحتوي على حروف وأرقام.',
-    'First-time setup':'الإعداد لأول مرة','Create the administrator account for this Libre server.':'أنشئ حساب المسؤول لهذا النظام.',
+    'First-time setup':'الإعداد لأول مرة','Create the administrator account for this MediCore server.':'أنشئ حساب المسؤول لهذا النظام.',
     'Organization name':'اسم المؤسسة','Your full name':'الاسم الكامل','Administrator username':'اسم مستخدم المسؤول',
     'Email':'البريد الإلكتروني','Required. Used for Unable To Locate and PM progress emails.':'مطلوب لإشعارات الأجهزة غير الموجودة وتقارير الصيانة الوقائية.',
     'Confirm password':'تأكيد كلمة المرور','Load demonstration data (fictional hospital, equipment and procedures)':'تحميل بيانات تجريبية (مستشفى وأجهزة وإجراءات افتراضية)',
@@ -102,7 +104,7 @@ const UI_TEXT = {
     'Request equipment service':'طلب صيانة جهاز','Save & add asset':'حفظ وإضافة جهاز',
     'Save to equipment models':'حفظ في طرازات الأجهزة'
 ,
-    "About MediCore MEME": "حول MediCore MEME",
+    "About MediCore CMMS": "حول MediCore CMMS",
     "PM Planner": "مخطط الصيانة الوقائية",
     "Analysis": "التحليلات",
     "Administration": "الإدارة",
@@ -272,7 +274,7 @@ Object.assign(UI_TEXT.ar, {
   ' pending checks.': ' فحوصات معلّقة.',
   'No biomedical rounds recorded yet.': 'لم تُسجل جولات هندسة طبية بعد.',
   'Maintenance control': 'متابعة الصيانة',
-  'Libre CMMS remains the source of truth for assets, work orders, preventive maintenance, parts and service history.': 'يظل Libre CMMS المصدر الأساسي لسجلات الأجهزة وأوامر العمل والصيانة الوقائية وقطع الغيار وتاريخ الخدمة.',
+  'MediCore CMMS remains the source of truth for assets, work orders, preventive maintenance, parts and service history.': 'يظل MediCore CMMS المصدر الأساسي لسجلات الأجهزة وأوامر العمل والصيانة الوقائية وقطع الغيار وتاريخ الخدمة.',
   'Open maintenance queue': 'فتح قائمة أعمال الصيانة',
   'Biomedical inspection': 'الفحص الهندسي الطبي',
   'Rounds capture observed condition. Inspection findings do not automatically change asset status or close maintenance work.': 'تسجل الجولات الحالة التي تمت ملاحظتها. ولا تغيّر نتائج الفحص حالة الجهاز تلقائياً أو تغلق أعمال الصيانة.',
@@ -598,7 +600,7 @@ function showForgotPassword(org, st = {}, typed = '') {
   const back = h('div', { class: 'small' }, h('a', { href: '#', onclick: ev => { ev.preventDefault(); showLogin(org, st); } }, '\u2190 Back to sign in'));
   if (!st.password_reset) {
     authShell('Forgot password', h('div', { class: 'stack' },
-      h('p', {}, 'Please contact your Libre administrator (or Clinical Engineering) to reset your password.'),
+      h('p', {}, 'Please contact your MediCore administrator (or Clinical Engineering) to reset your password.'),
       h('p', { class: 'muted small' }, 'Resetting a password by email is not available on this server. An administrator can turn it on by setting up email and the Public URL under Settings.'), back));
     return;
   }
@@ -664,7 +666,7 @@ function showSetup() {
       boot();
     } catch (ex) { err.textContent = ex.message; err.style.display = ''; }
   };
-  authShell('First-time setup', h('p', { class: 'muted' }, 'Create the administrator account for this Libre server.'),
+  authShell('First-time setup', h('p', { class: 'muted' }, 'Create the administrator account for this MediCore server.'),
     h('form', { class: 'form stack', onsubmit: submit }, err,
       h('div', {}, h('label', {}, 'Organization name'), f.org),
       h('div', {}, h('label', { class: 'req' }, 'Your full name'), f.name),
@@ -848,16 +850,22 @@ async function pollNotifications(bell) {
   if (r.unread) bell.append(h('span', { class: 'badge-dot' }, r.unread));
   bell._rows = r.rows;
 }
+// Removes the dropdown and its outside-click listener together, so no listener outlives it.
+function closeNotifications(dd) {
+  if (dd._onOutside) document.removeEventListener('click', dd._onOutside);
+  dd.remove();
+}
 function toggleNotifications(bell) {
   const existing = $('.dropdown.notif');
-  if (existing) { existing.remove(); return; }
+  if (existing) { closeNotifications(existing); return; }
   const rows = bell._rows || [];
   const dd = h('div', { class: 'dropdown notif' }, rows.length ? rows.map(n => h('a', { class: 'item' + (n.read_at ? '' : ' unread'), href: n.link || '#/dashboard' },
     h('div', {}, n.message), h('div', { class: 'muted small' }, dt(n.created_at)))) : h('div', { class: 'item muted' }, 'No notifications'));
   bell.parentElement.style.position = 'relative';
   bell.after(dd);
-  const close = e => { if (!dd.contains(e.target)) { dd.remove(); document.removeEventListener('click', close); } };
-  setTimeout(() => document.addEventListener('click', close));
+  const onOutside = e => { if (!dd.contains(e.target)) closeNotifications(dd); };
+  dd._onOutside = onOutside;
+  setTimeout(() => document.addEventListener('click', onOutside));
   api('POST', '/api/notifications/read', {}).then(() => pollNotifications(bell)).catch(() => {});
 }
 
@@ -1565,7 +1573,7 @@ async function afterAssetCreated(asset) {
 }
 
 // ======================================================================
-// Device Lookup (FDA GUDID / classification / recalls + Libre reference)
+// Device Lookup (FDA GUDID / classification / recalls + MediCore reference)
 // ======================================================================
 const LOOKUP_FIELDS = [
   ['manufacturer', 'Manufacturer'], ['model', 'Model / Model Number'], ['common_name', 'Common Name / Brand'], ['description', 'Description'],
@@ -1640,7 +1648,7 @@ function deviceLookupPanel({ initial = {}, mode = 'page', model_id = null, onDon
       recallsHost.replaceChildren(h('h3', {}, `FDA recalls mentioning ${f.model || c.model}`), h('div', { class: 'table-wrap' }, h('table', {}, h('thead', {}, h('tr', {}, ['Recall #', 'Class', 'Initiated', 'Status', 'Reason', ''].map(x => h('th', {}, x)))),
         h('tbody', {}, r.rows.map(x => h('tr', {}, h('td', { class: 'nowrap' }, x.recall_number), h('td', {}, pill(x.classification)), h('td', { class: 'nowrap' }, x.initiated), h('td', {}, x.status),
           h('td', { class: 'small' }, String(x.reason || '').slice(0, 220)),
-          h('td', {}, x.already_imported ? h('span', { class: 'pill ok' }, 'In Libre') : writer ? h('button', { class: 'btn small', onclick: async ev => {
+          h('td', {}, x.already_imported ? h('span', { class: 'pill ok' }, 'In MediCore') : writer ? h('button', { class: 'btn small', onclick: async ev => {
             const m = model_id ? { model_id } : {};
             const ir = await api('POST', '/api/device-lookup/recall', { ...x, ...m, model: f.model || c.model }).catch(fail);
             if (ir) { ev.target.replaceWith(h('a', { class: 'pill ok', href: `#/recalls/${ir.row.id}`, target: '_blank' }, 'Imported')); toast(`Recall ${x.recall_number} imported - use "Find Affected Assets" on it`); }
@@ -1699,7 +1707,7 @@ function deviceLookupPanel({ initial = {}, mode = 'page', model_id = null, onDon
 
 function viewDeviceLookup(el, params) {
   el.replaceChildren(h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Device Lookup'),
-    h('div', { class: 'muted' }, 'Type a model or model number (and optionally the manufacturer). Libre checks your catalog and the FDA device database (GUDID, product classification, recalls) and suggests device type, FDA class, criticality, PM interval and service life.'))),
+    h('div', { class: 'muted' }, 'Type a model or model number (and optionally the manufacturer). MediCore checks your catalog and the FDA device database (GUDID, product classification, recalls) and suggests device type, FDA class, criticality, PM interval and service life.'))),
   deviceLookupPanel({ initial: { model: params.model || '', manufacturer: params.manufacturer || '' }, mode: 'page' }));
 }
 
@@ -3364,7 +3372,7 @@ async function viewEngineeringReview(el) {
           h('div', { class: 'muted' }, 'Evidence-based equipment prioritization from existing CMMS records.')),
         h('div', { class: 'actions' },
           h('a', { class: 'btn', href: '#/medicore-decisions' }, 'Decision history'),
-          h('a', { class: 'btn', href: '#/medicore-overview' }, 'MEME Overview'))),
+          h('a', { class: 'btn', href: '#/medicore-overview' }, 'Engineering Overview'))),
       h('div', { class: 'card toolbar' },
         h('div', {}, h('label', {}, 'Facility'), facility),
         h('div', {}, h('label', {}, 'Department'), department),
@@ -3516,7 +3524,7 @@ async function viewMediCoreAiAssistant(el, params = {}) {
       h('div', { class: 'banner bad' }, e.message || 'Unable to load the AI assistant.')));
   }
 }
-// MEME Reports: read-only summaries of completed and in-progress inspection rounds.
+// Engineering Reports: read-only summaries of completed and in-progress inspection rounds.
 async function viewMemeReports(el) {
   const toDate = new Date();
   const fromDate = new Date(Date.now() - 29 * 86400000);
@@ -3562,14 +3570,14 @@ async function viewMemeReports(el) {
         h('p', { class: 'muted small' }, 'Reports summarize recorded round observations only. They do not independently confirm equipment safety, regulatory compliance, or return-to-service status.')
       );
     } catch (e) {
-      host.replaceChildren(h('div', { class: 'banner warn' }, e.message || 'Unable to load MEME reports.'));
+      host.replaceChildren(h('div', { class: 'banner warn' }, e.message || 'Unable to load engineering reports.'));
     }
   };
   el.replaceChildren(
     h('div', { class: 'page-head' },
-      h('div', {}, h('h1', {}, 'MediCore MEME Reports'),
+      h('div', {}, h('h1', {}, 'Engineering Reports'),
         h('div', { class: 'muted' }, 'Biomedical inspection coverage and department trends.')),
-      h('a', { class: 'btn', href: '#/medicore-overview' }, 'MEME Overview')),
+      h('a', { class: 'btn', href: '#/medicore-overview' }, 'Engineering Overview')),
     h('div', { class: 'card toolbar' },
       h('div', {}, h('label', {}, 'From'), fromInput),
       h('div', {}, h('label', {}, 'To'), toInput),
@@ -3620,7 +3628,7 @@ async function viewBiomedicalAlerts(el) {
           h('div', { class: 'muted' }, 'Actionable findings derived from Daily Biomedical Rounds.')),
         h('div', { class: 'actions' },
           h('button', { class: 'btn', onclick: () => viewBiomedicalAlerts(el) }, 'Refresh'),
-          h('a', { class: 'btn', href: '#/medicore-overview' }, 'MEME Overview'))),
+          h('a', { class: 'btn', href: '#/medicore-overview' }, 'Engineering Overview'))),
       h('div', { class: 'kpis' },
         h('div', { class: 'kpi bad' }, h('div', { class: 'v' }, outOfService), h('div', { class: 'l' }, 'Out of service observations')),
         h('div', { class: 'kpi warn' }, h('div', { class: 'v' }, needsAttention), h('div', { class: 'l' }, 'Needs attention')),
@@ -3635,7 +3643,7 @@ async function viewBiomedicalAlerts(el) {
   }
 }
 
-// MediCore MEME Overview: combines native Libre KPIs with biomedical round history.
+// Engineering Overview: combines native MediCore KPIs with biomedical round history.
 async function viewMemeOverview(el) {
   el.replaceChildren(h('div', { class: 'boot' }, 'Loading MediCore engineering dashboard…'));
   try {
@@ -3684,7 +3692,7 @@ async function viewMemeOverview(el) {
           h('a', { class: 'btn primary', href: '#/medicore-rounds' }, 'Start / View Rounds'),
           h('a', { class: 'btn', href: '#/work_orders/new' }, 'Create Work Order'),
           h('a', { class: 'btn', href: '#/medicore-engineering-review' }, 'Engineering Review'),
-          h('a', { class: 'btn', href: '#/medicore-reports' }, 'MEME Reports'))),
+          h('a', { class: 'btn', href: '#/medicore-reports' }, 'Engineering Reports'))),
       h('div', { class: 'kpis' },
         tile(Number(k.active_assets || 0).toLocaleString(), 'Active medical assets', '#/list/assets?view=active'),
         tile(k.open_wos ?? 0, 'Open maintenance work orders', '#/list/work_orders?view=open'),
@@ -3727,7 +3735,7 @@ async function viewMemeOverview(el) {
           h('tbody', {}, rows)))),
       h('div', { class: 'grid g2' },
         h('div', { class: 'card' }, h('h2', {}, 'Maintenance control'),
-          h('p', {}, 'Libre CMMS remains the source of truth for assets, work orders, preventive maintenance, parts and service history.'),
+          h('p', {}, 'MediCore CMMS remains the source of truth for assets, work orders, preventive maintenance, parts and service history.'),
           h('a', { class: 'btn', href: '#/list/work_orders?view=open' }, 'Open maintenance queue')),
         h('div', { class: 'card' }, h('h2', {}, 'Biomedical inspection'),
           h('p', {}, 'Rounds capture observed condition. Inspection findings do not automatically change asset status or close maintenance work.'),
