@@ -1,0 +1,9 @@
+# MediCore CMMS - HTTPS reverse proxy (Caddy obtains and renews the certificate).
+# Replace the host name with your own domain (or a free DuckDNS name such as
+# medicore-example.duckdns.org). Ports 80 and 443 must be open to the internet.
+medicore-example.duckdns.org {
+    encode gzip zstd
+    reverse_proxy 127.0.0.1:8080
+    # Caddy sets X-Forwarded-For; the app trusts it because trustProxy is true
+    # and only listens on 127.0.0.1.
+}

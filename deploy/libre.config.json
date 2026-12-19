@@ -1,0 +1,11 @@
+{
+  "host": "127.0.0.1",
+  "port": 8080,
+  "dataDir": "/var/lib/medicore/data",
+  "trustProxy": true,
+  "sessionHours": 12,
+  "maxUploadMB": 50,
+  "https": { "enabled": false },
+  "backup": { "enabled": true, "hour": 2, "keep": 14, "dir": "" },
+  "lookup": { "openFdaApiKey": "" }
+}
