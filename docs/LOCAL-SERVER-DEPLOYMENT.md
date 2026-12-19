@@ -77,8 +77,11 @@ a network share works. Test a restore before you need one.
 ## Limits of this setup
 
 - If the computer or its internet link goes down, WhatsApp replies stop until it returns.
-- Staff outside the network cannot open the app unless you add a VPN; the tunnel only serves the webhook path.
-  The tunnel forwards all paths, so restrict remote access with the app's own login and do not publish the full address widely.
+- The tunnel forwards **every** path of the app, not only the webhook, so the
+  app's login is the only protection for the public address. Use strong passwords,
+  keep the address private, and add Cloudflare Access (a free login gate in front of
+  the site) if you want staff-only access. To expose only the webhook, edit
+  `C:\ProgramData\cloudflared\config.yml` and add a path rule for `/api/whatsapp/`.
 - AI replies use an external provider when an OpenAI key is set. A fully offline AI would need a local model server; that is a separate change.
 - Meta's rules still apply: free replies within 24 hours of a person's message, and approved templates for daily summaries.
 
