@@ -759,6 +759,12 @@ function evaluate(r, value) {
   }
 }
 
+// A test record cannot change once its work order is closed, however the record was started.
+function assertWorkOrderOpen(db, run) {
+  const wo = run.work_order_id ? getRaw(db, 'work_orders', run.work_order_id) : null;
+  if (wo && ['Completed', 'Closed', 'Cancelled'].includes(wo.status)) throw new HttpError(409, 'The work order is closed; this test record can no longer change.');
+}
+
 function recordResults(ctx, runId, entries) {
   const db = ctx.db;
   const scopedRun = crud.get(ctx, 'test_runs', runId);
@@ -766,6 +772,7 @@ function recordResults(ctx, runId, entries) {
   if (!run) throw new HttpError(404, 'Test record not found');
   if (run.status !== 'In Progress') throw new HttpError(409, 'Test record is already completed.');
   if (!WRITER(ctx.user)) throw new HttpError(403, 'Not permitted');
+  assertWorkOrderOpen(db, run);
   return tx(db, () => {
     for (const e of [].concat(entries || [])) {
       const r = e.id ? db.prepare('SELECT * FROM test_results WHERE id = ? AND run_id = ?').get(e.id, runId)
@@ -783,6 +790,7 @@ function completeRun(ctx, runId, body) {
   const db = ctx.db;
   const { run, results } = getRun(ctx, runId);
   if (run.status !== 'In Progress') throw new HttpError(409, 'Already completed.');
+  assertWorkOrderOpen(db, run);
   const failed = new Set(results.filter(r => r.result === 'Fail').map(r => r.seq));
   const visible = results.filter(r => r.only_if_step == null || failed.has(r.only_if_step));
   const missing = visible.filter(r => r.required && !r.result);
@@ -997,6 +1005,14 @@ on('afterSave', 'users', (ctx, row, old) => {
 });
 
 // PM intervals must be at least one month, otherwise next_due can move backwards.
+// Links shown in the UI are rendered only when they are http(s); reject anything else at save time.
+function requireHttpLink(value, label) {
+  if (value == null || value === '') return;
+  if (!/^https?:\/\/\S+$/i.test(String(value).trim())) throw new HttpError(400, `${label} must start with http:// or https://`);
+}
+on('beforeSave', 'procedure_steps', (ctx, data) => requireHttpLink(data.media_url, 'Image / video / manual link'));
+on('beforeSave', 'documents', (ctx, data) => requireHttpLink(data.url, 'External link'));
+
 on('beforeSave', 'pm_schedules', (ctx, data) => {
   if (data.interval_months != null && !(Number(data.interval_months) >= 1)) throw new HttpError(400, 'PM interval must be at least 1 month.');
 });

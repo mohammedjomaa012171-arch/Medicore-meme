@@ -106,6 +106,10 @@ function cookie(name, value, maxAgeSec) {
 }
 
 const isManager = u => ['admin', 'supervisor'].includes(u.role);
+// Malformed percent-encoding in a URL is a client error, not a server fault.
+function decodeParam(value) {
+  try { return decodeURIComponent(value); } catch { throw new HttpError(400, 'Malformed URL encoding'); }
+}
 function need(cond, msg = 'Not permitted') { if (!cond) throw new HttpError(403, msg); }
 
 // Simple in-memory rate limiter for login and the public portal.
@@ -284,7 +288,7 @@ route('GET', '/api/public/info', () => ({
 }), { public: true });
 route('GET', '/api/public/asset/:tag', (ctx, p) => {
   rateLimit('portal:' + ctx.ip, 120, 60e3);
-  const a = logic.findAssetByText(db, decodeURIComponent(p.tag));
+  const a = logic.findAssetByText(db, decodeParam(p.tag));
   if (!a) throw new HttpError(404, 'Equipment not found');
   const m = a.model_id ? crud.getRaw(db, 'models', a.model_id) : null;
   return { asset_tag: a.asset_tag, description: a.description || (m ? `${m.manufacturer} ${m.model}` : ''), department_id: a.department_id, room: a.room };
@@ -295,11 +299,11 @@ route('POST', '/api/public/requests', async (ctx) => {
 }, { public: true });
 route('GET', '/api/public/requests/:num', (ctx, p) => {
   rateLimit('portal:' + ctx.ip, 120, 60e3);
-  return logic.publicStatus(db, decodeURIComponent(p.num), ctx.query.token);
+  return logic.publicStatus(db, decodeParam(p.num), ctx.query.token);
 }, { public: true });
 route('POST', '/api/public/requests/:num/feedback', async (ctx, p) => {
   rateLimit('portal:' + ctx.ip, 10, 10 * 60e3);
-  return logic.publicFeedback(ctx, decodeURIComponent(p.num), ctx.query.token, await jsonBody(ctx.req));
+  return logic.publicFeedback(ctx, decodeParam(p.num), ctx.query.token, await jsonBody(ctx.req));
 }, { public: true });
 
 // Authenticated
@@ -775,7 +779,7 @@ route('POST', '/api/backups', (ctx) => {
 });
 route('GET', '/api/backups/:name', (ctx, p) => {
   need(dataScope.globalFacilityAdmin(ctx.user), 'Global administrator access required.');
-  const name = path.basename(decodeURIComponent(p.name));
+  const name = path.basename(decodeParam(p.name));
   if (!/^libre-[\w-]+\.db$/.test(name)) throw new HttpError(400, 'Bad name');
   crud.audit(ctx, 'backup-download', null, null, `Downloaded backup ${name}`);
   return { __file: path.join(config.backup.dir, name), type: 'application/octet-stream', filename: name };
@@ -787,7 +791,7 @@ const PUBLIC_DIR = path.join(ROOT, 'public');
 function serveStatic(req, res, pathname) {
   if (pathname === '/' || pathname === '') pathname = '/index.html';
   if (pathname === '/portal' || pathname === '/request') pathname = '/portal.html';
-  const file = path.normalize(path.join(PUBLIC_DIR, decodeURIComponent(pathname)));
+  const file = path.normalize(path.join(PUBLIC_DIR, decodeParam(pathname)));
   if (!file.startsWith(PUBLIC_DIR + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
     return send(res, 404, 'Not found', 'text/plain');
   }
@@ -814,7 +818,7 @@ async function handle(req, res) {
     for (const r of routes) {
       if (r.method !== req.method) continue;
       const m = pathname.match(r.re);
-      if (m) { found = r; r.keys.forEach((k, i) => { params[k] = decodeURIComponent(m[i + 1]); }); break; }
+      if (m) { found = r; r.keys.forEach((k, i) => { params[k] = decodeParam(m[i + 1]); }); break; }
     }
     if (!found) throw new HttpError(404, 'Not found');
     // CSRF defence: state-changing API calls must carry a custom header,
