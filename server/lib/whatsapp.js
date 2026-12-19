@@ -9,7 +9,6 @@ const crud = require('./crud');
 const { HttpError } = crud;
 const logic = require('./logic');
 
-const DEFAULT_ALLOWED = '249121716831';
 const API_VERSION = 'v21.0';
 const MAX_REPLY = 3500;
 const OPEN_WO_SQL = "status NOT IN ('Completed','Closed','Cancelled')";
@@ -22,7 +21,8 @@ function config(env = process.env) {
     accessToken: env.WHATSAPP_ACCESS_TOKEN || '',
     phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID || '',
     apiVersion: env.WHATSAPP_API_VERSION || API_VERSION,
-    allowed: parseAllowed(env.WHATSAPP_ALLOWED_NUMBERS || DEFAULT_ALLOWED),
+    // Empty by default: nobody can talk to the bot until numbers are listed.
+    allowed: parseAllowed(env.WHATSAPP_ALLOWED_NUMBERS || ''),
   };
 }
 

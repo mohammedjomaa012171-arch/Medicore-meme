@@ -9,12 +9,13 @@ const wa = require('../server/lib/whatsapp');
 const SECRET = 'test-app-secret';
 const VERIFY = 'verify-me-123';
 const OWNER = '+249 12 171 6831';
+const OTHER = '+1 555 000 1111';
 const env = {
   WHATSAPP_VERIFY_TOKEN: VERIFY,
   WHATSAPP_APP_SECRET: SECRET,
   WHATSAPP_ACCESS_TOKEN: 'token',
   WHATSAPP_PHONE_NUMBER_ID: '1234567890',
-  WHATSAPP_ALLOWED_NUMBERS: OWNER,
+  WHATSAPP_ALLOWED_NUMBERS: OWNER + ',' + OTHER,
 };
 
 function makeDb() {
@@ -151,7 +152,28 @@ test('send failures are reported without throwing away the other messages', asyn
 test('status endpoint info reports configured state without exposing secrets', () => {
   const s = wa.status(env);
   assert.equal(s.configured, true);
-  assert.equal(s.allowed_numbers, 1);
+  assert.equal(s.allowed_numbers, 2);
   assert.equal(JSON.stringify(s).includes(SECRET), false);
   assert.equal(wa.status({}).configured, false);
+});
+
+test('with no allow-list configured, nobody gets a reply', async () => {
+  const db = makeDb();
+  const sent = [];
+  const send = async (to) => { sent.push(to); return { sent: true }; };
+  const noList = { ...env, WHATSAPP_ALLOWED_NUMBERS: '' };
+  const body = signed(deliveryFrom('249121716831', 'status'));
+  const r = await wa.handleDelivery({ db, rawBody: body.raw, signature: body.sig, env: noList, send });
+  assert.equal(r[0].handled, false);
+  assert.equal(sent.length, 0);
+});
+
+test('every listed number is answered, including ones beyond the first', async () => {
+  const db = makeDb();
+  const sent = [];
+  const send = async (to) => { sent.push(to); return { sent: true }; };
+  const body = signed(deliveryFrom('15550001111', 'help'));
+  const r = await wa.handleDelivery({ db, rawBody: body.raw, signature: body.sig, env, send });
+  assert.equal(r[0].handled, true);
+  assert.deepEqual(sent, ['15550001111']);
 });

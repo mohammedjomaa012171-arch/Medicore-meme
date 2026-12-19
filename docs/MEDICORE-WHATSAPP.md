@@ -1,8 +1,9 @@
 # MediCore CMMS on WhatsApp
 
 MediCore can answer read-only questions over WhatsApp through the official
-WhatsApp Cloud API (Meta). Only one phone number is allowed to talk to it by
-default: **+249 12 171 6831**. Messages from any other number get no reply.
+WhatsApp Cloud API (Meta). Only the phone numbers you list in `WHATSAPP_ALLOWED_NUMBERS` can talk to it.
+All other numbers get no reply. The list is empty by default, so nobody can
+use the bot until you add numbers.
 
 ## What it can do
 
@@ -31,7 +32,7 @@ These steps need your own Meta account. The server cannot do them for you.
    - Callback URL: `https://<your-server>/api/whatsapp/webhook`
    - Verify token: any long random string you choose (this becomes `WHATSAPP_VERIFY_TOKEN`)
    - Subscribe to the **messages** field.
-6. Under WhatsApp → API Setup, add **+249121716831** as a recipient number and
+6. Under WhatsApp → API Setup, add each allowed number as a recipient and
    verify it with the code Meta sends. In development mode only verified
    recipients can receive replies.
 
@@ -49,7 +50,7 @@ or start script; never commit them to the repository):
 | `WHATSAPP_APP_SECRET` | Used to check the signature of every delivery |
 | `WHATSAPP_ACCESS_TOKEN` | System-user token used to send replies |
 | `WHATSAPP_PHONE_NUMBER_ID` | The sending number's ID from API Setup |
-| `WHATSAPP_ALLOWED_NUMBERS` | Optional. Comma-separated. Defaults to `249121716831` |
+| `WHATSAPP_ALLOWED_NUMBERS` | Comma-separated numbers allowed to use the bot, with country code, e.g. `249121716831,15550001111`. Empty by default (nobody allowed) |
 | `WHATSAPP_API_VERSION` | Optional. Defaults to `v21.0` |
 
 Check the setup as an administrator: `GET /api/whatsapp/status` returns
