@@ -13,13 +13,13 @@ maintenance, guided test procedures with automatic pass/fail, calibration tracea
 recalls, parts, vendors and contracts, compliance evidence and reporting. It runs on **one
 Windows server in your facility** and everyone uses it through a web browser, on site or remotely.
 
-* **Zero dependencies:** Node.js 24 and nothing else. No database server, no npm packages. The database is one SQLite file.
+* **Zero dependencies:** Node.js 22.13 or later (24 LTS recommended) and nothing else. No database server, no npm packages. The database is one SQLite file.
 * **Traceable:** every test record ties together the asset, the approved procedure version, the technician, the test equipment and its calibration status, every measurement against its limits, and electronic signatures, in one auditable record.
 * **Simple to own:** daily automatic backups, automatic database upgrades, one folder to back up.
 
 ## Quick start
 
-1. Install Node.js 24 LTS from https://nodejs.org.
+1. Install Node.js 24 LTS (22.13 or later also works) from https://nodejs.org.
 2. Open PowerShell in the project folder.
 3. Run `node server/server.js`.
 4. Open http://localhost:8080, create the administrator, and optionally load the demonstration data.
@@ -56,7 +56,7 @@ On Windows you can double-click `start-libre.cmd`. To install as a Windows start
 * Parts inventory, purchase orders with a supervisor e-signature above an admin-set approval limit, vendors, contracts
 * Public service-request portal with status tracking and satisfaction surveys
 * Email through your own mail server: Unable To Locate reports to department managers, monthly PM progress to technicians and teams, and self-service Forgot Password
-* Dashboard plus 15 reports (PM compliance, MTBF/MTTR, cost, replacement priority, cybersecurity, and more) exporting to CSV/Excel and PDF
+* Dashboard plus 19 reports (PM compliance, MTBF/MTTR, cost, replacement priority, cybersecurity, Unable To Locate and inventory reports, and more), exported as CSV or printed to PDF from the browser; monthly PM progress and Unable To Locate emails use server-generated PDFs
 * Roles: admin, supervisor, technician, requester, viewer. Full audit trail.
 
 ## Building a release

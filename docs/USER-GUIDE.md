@@ -7,9 +7,9 @@ Copyright © 2026 CreativeMed LLC — AGPL-3.0-or-later
 | Role | Can do |
 |---|---|
 | **Administrator** | Everything, plus users, passwords, settings, code lists and backups |
-| **Supervisor** | Everything except administration: approve procedures and PM deferrals, sign off and close work orders, delete records, import CSV |
+| **Supervisor** | Everything except administration: approve procedures and PM deferrals, sign off and close work orders, override an overdue test-equipment calibration, delete most operational records (not facilities, departments, users, inventories or test runs), import CSV |
 | **Technician** | Create and edit assets, work orders, PM schedules, parts, documents. Perform tests and sign their own work. |
-| **Viewer** | Read-only access to everything except administration |
+| **Viewer** | Read-only access to everything except administration, MediCore Rounds, Biomedical Alerts, Engineering Review and the AI assistant (limited to admin, supervisor and technician) |
 | **Requester** | Submit and follow their own service requests (anyone can also use the public portal without an account) |
 
 ## First steps for a new site (administrator)
@@ -117,7 +117,7 @@ Email addresses are required for every user and on every service request, so rep
 
 In the **PM Planner**, supervisors choose **Email PM progress…**, pick a month and tick technicians and/or teams. Each technician gets their own report; a team's report goes to every team member. The email states how many PMs are due in the month, completed, remaining and overdue, and attaches a PDF listing the PMs still open. **Preview PDF** shows a report before sending.
 
-To send these automatically, turn on **Automatic monthly PM progress** under Settings → Email and choose the day of the month. Every active technician with open PM work then receives their report once a month.
+To send these automatically, turn on **Automatic monthly PM progress** under Settings → Email and choose the day of the month. Every active technician and supervisor who has an email address and open PM work then receives their report once a month.
 
 ### Forgot password
 

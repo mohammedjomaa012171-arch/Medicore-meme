@@ -41,7 +41,8 @@ function coerce(f, v) {
     }
     case 'date': {
       const s = String(v).slice(0, 10);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new HttpError(400, `${f.label}: use YYYY-MM-DD`);
+      const parsed = new Date(s + 'T00:00:00Z');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== s) throw new HttpError(400, `${f.label}: enter a real date as YYYY-MM-DD`);
       return s;
     }
     case 'datetime': {
@@ -208,7 +209,7 @@ function list(ctx, ename, q = {}) {
   }
   let order = e.defaultSort || 'id DESC';
   if (q.sort && (q.sort === 'id' || e.columns.find(c => c.name === q.sort))) order = `"${q.sort}" ${q.dir === 'desc' ? 'DESC' : 'ASC'}`;
-  const limit = Math.min(Number.parseInt(q.limit, 10) || 100, q.export ? 100000 : 1000);
+  const limit = Math.max(1, Math.min(Number.parseInt(q.limit, 10) || 100, q.export ? 100000 : 1000));
   const offset = Math.max(Number.parseInt(q.offset, 10) || 0, 0);
   const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const total = ctx.db.prepare(`SELECT COUNT(*) AS n FROM "${ename}" ${w}`).get(...params).n;
@@ -244,6 +245,7 @@ function audit(ctx, action, ename, id, summary, changes) {
 }
 
 function prepareData(ctx, e, input, isNew) {
+  input = input && typeof input === 'object' ? input : {};
   const data = {};
   for (const f of e.columns) {
     if (!(f.name in input) || input[f.name] === undefined) continue;

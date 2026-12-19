@@ -25,9 +25,9 @@ if ($Uninstall) {
 
 # 1. Node.js
 $node = (Get-Command node -ErrorAction SilentlyContinue).Source
-if (-not $node) { Write-Host 'Node.js is not installed. Install Node.js 24 LTS from https://nodejs.org and run this again.' -ForegroundColor Red; exit 1 }
+if (-not $node) { Write-Host 'Node.js is not installed. Install Node.js 24 LTS (22.13 or later also works) from https://nodejs.org and run this again.' -ForegroundColor Red; exit 1 }
 $ver = (& $node -v).TrimStart('v').Split('.')
-if ([int]$ver[0] -lt 22 -or ([int]$ver[0] -eq 22 -and [int]$ver[1] -lt 13)) { Write-Host "Node.js $(& $node -v) is too old. Install Node.js 24 LTS." -ForegroundColor Red; exit 1 }
+if ([int]$ver[0] -lt 22 -or ([int]$ver[0] -eq 22 -and [int]$ver[1] -lt 13)) { Write-Host "Node.js $(& $node -v) is too old. Install Node.js 24 LTS (22.13 or later)." -ForegroundColor Red; exit 1 }
 Write-Host "Node.js $(& $node -v) found at $node"
 
 # 2. Configuration

@@ -11,7 +11,7 @@ populated database, for demonstrating the MediCore medical-equipment management 
 
 ## Start the demo
 
-1. Requires **Node.js 24** (https://nodejs.org).
+1. Requires **Node.js 22.13 or later**, 24 LTS recommended (https://nodejs.org).
 2. Double-click **`start-demo.cmd`**. It opens **http://localhost:8090** in your browser.
 3. Sign in with one of the demo accounts below.
 

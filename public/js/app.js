@@ -94,13 +94,13 @@ const UI_TEXT = {
     'Service Request':'طلب خدمة','Service Requests':'طلبات الخدمة','Recall':'استدعاء','Recalls':'الاستدعاءات',
     'Report':'تقرير','Reports':'التقارير','Documents':'المستندات','Document':'مستند',
     'Scan Asset':'مسح جهاز','Print labels':'طباعة الملصقات','Generate due PMs':'إنشاء الصيانة المستحقة',
-    'QR label print requests':'طلبات طباعة ملصقات QR','Hospital print station':'محطة الطباعة داخل المستشفى','Request hospital printing':'طلب الطباعة من محطة المستشفى','Copies per asset':'عدد النسخ لكل جهاز','Submit print request':'إرسال طلب الطباعة','Print station queue':'قائمة انتظار الطباعة','Requested by':'مقدم الطلب','Assets':'الأجهزة','Quantity':'الكمية','Requested':'تاريخ الطلب','Print preview':'معاينة الطباعة','Confirm printed':'تأكيد الطباعة','Approve':'اعتماد','Reject':'رفض','Start printing':'بدء الطباعة','Printed':'تمت الطباعة','Pending':'بانتظار الاعتماد','Approved':'معتمد للطباعة','Printing':'جارٍ الطباعة','Label material':'مادة الملصق','Printer station name':'اسم محطة الطباعة','PET/polyester label stock':'ملصق PET/Polyester صناعي','Permanent acrylic adhesive':'لاصق أكريليك دائم','Resin thermal-transfer ribbon':'شريط طباعة Resin حراري','Validate with hospital disinfectants':'اختبر مقاومة الملصق لمطهرات المستشفى قبل الشراء.','Print from the Windows workstation connected to the hospital label printer.':'اطبع من محطة Windows داخل المستشفى والمتصلة بطابعة الملصقات.','The requester name is taken from the signed-in account.':'يُسجل اسم مقدم الطلب تلقائياً من حسابه.','No print requests yet.':'لا توجد طلبات طباعة حتى الآن.','Copies':'نسخ','Urgent':'عاجل','Normal':'عادي','High':'مرتفع',
+    'QR label print requests':'طلبات طباعة ملصقات QR','Hospital print station':'محطة الطباعة داخل المستشفى','Request hospital printing':'طلب الطباعة من محطة المستشفى','Copies per asset':'عدد النسخ لكل جهاز','Submit print request':'إرسال طلب الطباعة','Print station queue':'قائمة انتظار الطباعة','Requested by':'مقدم الطلب','Assets':'الأجهزة','Quantity':'الكمية','Requested':'تاريخ الطلب','Print preview':'معاينة الطباعة','Confirm printed':'تأكيد الطباعة','Approve':'اعتماد','Reject':'رفض','Start printing':'بدء الطباعة','Printed':'تمت الطباعة','Pending':'بانتظار الاعتماد','Printing':'جارٍ الطباعة','Label material':'مادة الملصق','Printer station name':'اسم محطة الطباعة','PET/polyester label stock':'ملصق PET/Polyester صناعي','Permanent acrylic adhesive':'لاصق أكريليك دائم','Resin thermal-transfer ribbon':'شريط طباعة Resin حراري','Validate with hospital disinfectants':'اختبر مقاومة الملصق لمطهرات المستشفى قبل الشراء.','Print from the Windows workstation connected to the hospital label printer.':'اطبع من محطة Windows داخل المستشفى والمتصلة بطابعة الملصقات.','The requester name is taken from the signed-in account.':'يُسجل اسم مقدم الطلب تلقائياً من حسابه.','No print requests yet.':'لا توجد طلبات طباعة حتى الآن.','Copies':'نسخ','Urgent':'عاجل','Normal':'عادي','High':'مرتفع',
     'Choose a facility…':'اختر المنشأة…','Choose a department…':'اختر القسم…','Choose a department':'اختر القسم',
     'New ':'جديد ','Edit ':'تعديل ','Add ':'إضافة ','Select':'اختيار',
     'WO #':'رقم أمر العمل','Type':'النوع','Asset':'الجهاز','Priority':'الأولوية','Status':'الحالة','Due':'تاريخ الاستحقاق',
     'My teams\' queue':'قائمة فريقي','All records':'كل السجلات','No matches':'لا توجد نتائج',
     'Request equipment service':'طلب صيانة جهاز','Save & add asset':'حفظ وإضافة جهاز',
-    'Save to equipment models':'حفظ في طرازات الأجهزة','About Libre':'حول MediCore MEME'
+    'Save to equipment models':'حفظ في طرازات الأجهزة'
 ,
     "About MediCore MEME": "حول MediCore MEME",
     "PM Planner": "مخطط الصيانة الوقائية",
@@ -698,6 +698,7 @@ function showChangePassword(forced) {
 
 async function logout() {
   await api('POST', '/api/auth/logout', {}).catch(() => {});
+  clearAppTimers();
   S.user = null; location.hash = '';
   boot();
 }
@@ -705,6 +706,11 @@ async function logout() {
 // ======================================================================
 // App shell
 // ======================================================================
+// Only http(s) links are rendered from data entered by users or loaded from outside.
+const safeHttpUrl = u => /^https?:\/\//i.test(String(u || ''));
+let appTimers = [];
+function clearAppTimers() { appTimers.forEach(clearInterval); appTimers = []; }
+
 async function startApp() {
   S.meta = await api('GET', '/api/meta');
   document.title = `MediCore CMMS - ${S.meta.org_name}`; 
@@ -753,7 +759,7 @@ async function startApp() {
   const clock = h('span', { class: 'clock' });
   const tickClock = () => { clock.textContent = new Date().toLocaleString(currentUiLanguage() === 'ar' ? 'ar' : undefined,
     { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
-  tickClock(); setInterval(tickClock, 30000);
+  tickClock(); clearAppTimers(); appTimers.push(setInterval(tickClock, 30000));
   const avatar = h('span', { class: 'avatar', 'aria-hidden': 'true' }, (S.user.full_name || S.user.username || '?').trim().charAt(0).toUpperCase());
   const userBtn = h('button', { class: 'btn user-btn', onclick: async e => {
     e.stopPropagation();
@@ -808,12 +814,13 @@ async function startApp() {
   window.onkeydown = e => { if (e.key === 'Escape') closeMobileNav(); };
   window.onhashchange = () => { closeMobileNav(); route(); };
   pollNotifications(bell);
-  setInterval(() => pollNotifications(bell), 60000);
-  if (!location.hash || location.hash === '#/') location.hash = S.user.role === 'requester' ? '#/list/service_requests' : '#/dashboard';
+  appTimers.push(setInterval(() => pollNotifications(bell), 60000));
+  if (!location.hash || location.hash === '#/') { location.hash = S.user.role === 'requester' ? '#/list/service_requests' : '#/dashboard'; return; }
   route();
 }
 
 async function pollNotifications(bell) {
+  if (!S.user) return;
   const r = await api('GET', '/api/notifications').catch(() => null);
   if (!r) return;
   $('.badge-dot', bell)?.remove();
@@ -1101,7 +1108,7 @@ async function viewList(el, name, params) {
       h('div', { class: 'actions' }, ...extra,
         h('button', { class: 'btn', onclick: () => { location.href = `/api/e/${name}?` + qs({ q: state.q, view: state.view, format: 'csv', export: 1 }); } }, 'Export CSV'),
         isMgr && e.canWrite ? h('button', { class: 'btn', onclick: () => importDialog(name, load) }, 'Import CSV') : null,
-        e.canWrite ? h('a', { class: 'btn primary', href: `#/${name}/new` }, `+ New ${e.label}`) : null)),
+        e.canWrite ? h('a', { class: 'btn primary', href: `#/${name}/new` }, `+ ${translateUiText('New ')}${translateUiText(e.label)}`) : null)),
     h('div', { class: 'toolbar' }, searchInp, viewSel), tableHost);
   await load();
 }
@@ -1470,7 +1477,7 @@ async function viewForm(el, name, id, params = {}) {
       `(copied from ${similarOf.asset_tag}). Model, manufacturer, device class and lifecycle details are filled in. Enter the asset tag and serial number, and choose the owning account for this unit.`));
   }
   el.replaceChildren(
-    h('div', { class: 'page-head' }, h('h1', {}, id ? `Edit ${e.label}: ${row._label}` : similarOf ? 'Add Similar Asset' : `New ${e.label}`),
+    h('div', { class: 'page-head' }, h('h1', {}, id ? `${translateUiText('Edit ')}${translateUiText(e.label)}: ${row._label}` : similarOf ? translateUiText('Add Similar Asset') : `${translateUiText('New ')}${translateUiText(e.label)}`),
       h('div', { class: 'actions' }, headActions)),
     ...top,
     h('div', { class: 'card' }, form),
@@ -1571,7 +1578,7 @@ function deviceLookupPanel({ initial = {}, mode = 'page', model_id = null, onDon
 
   function renderLinks(list) {
     linksHost.replaceChildren(h('h3', {}, 'More references'), h('div', { class: 'small muted' }, 'ECRI and AAMI resources require a membership or purchase; OEM manuals are on the manufacturer\'s site.'),
-      h('ul', { class: 'linklist' }, (list || []).map(l => h('li', {}, h('a', { href: l.url, target: '_blank', rel: 'noopener' }, l.name, ' ↗')))));
+      h('ul', { class: 'linklist' }, (list || []).map(l => h('li', {}, h('a', { href: safeHttpUrl(l.url) ? l.url : '#', target: '_blank', rel: 'noopener' }, l.name, ' ↗')))));
   }
 
   async function review(c) {
@@ -2080,7 +2087,7 @@ async function viewRun(el, id) {
         h('div', {}, h('div', {}, r.prompt, r.required ? '' : h('span', { class: 'muted small' }, ' (optional)')),
           r.only_if_step != null ? h('div', { class: 'small', style: 'color:var(--warn)' }, `Shown because step ${r.only_if_step} failed`) : null,
           lim ? h('div', { class: 'lim' }, `Limits: ${lim}${r.nominal != null ? ` · nominal ${r.nominal}` : ''}`) : null,
-          r.media_url ? h('a', { class: 'small', href: r.media_url, target: '_blank', rel: 'noopener' }, 'Reference / image') : null,
+          safeHttpUrl(r.media_url) ? h('a', { class: 'small', href: r.media_url, target: '_blank', rel: 'noopener' }, 'Reference / image') : null,
           r.error_pct != null ? h('div', { class: 'lim' }, `Error: ${r.error_pct}%`) : null,
           editable ? h('input', { type: 'text', 'data-k': `${r.id}:note`, placeholder: 'Note', value: r.note ?? '', style: 'margin-top:.35rem', oninput: ev => set(r, { note: ev.target.value }) }) : (r.note ? h('div', { class: 'small muted' }, r.note) : null)),
         input, h('div', {}, pill(r.result)));
@@ -3653,7 +3660,7 @@ async function viewMemeOverview(el) {
           h('div', { class: 'muted' }, 'Equipment status, maintenance delivery, rounds and explainable review indicators · ' + new Date().toLocaleDateString())),
         h('div', { class: 'actions' },
           h('a', { class: 'btn primary', href: '#/medicore-rounds' }, 'Start / View Rounds'),
-          h('a', { class: 'btn', href: '#/list/work_orders/new' }, 'Create Work Order'),
+          h('a', { class: 'btn', href: '#/work_orders/new' }, 'Create Work Order'),
           h('a', { class: 'btn', href: '#/medicore-engineering-review' }, 'Engineering Review'),
           h('a', { class: 'btn', href: '#/medicore-reports' }, 'MEME Reports'))),
       h('div', { class: 'kpis' },
