@@ -79,4 +79,11 @@ test('hardening: malformed input, closed work orders and link validation', async
     const done = await api('POST', `/api/runs/${runId}/complete`, { password: 'Password123' });
     assert.equal(done.status, 409, JSON.stringify(done.data));
   });
+
+  await t.test('child records posted without their parent are a validation error, not a server error', async () => {
+    for (const entity of ['wo_labor', 'wo_parts', 'procedure_steps']) {
+      const r = await api('POST', `/api/e/${entity}`, {});
+      assert.equal(r.status, 400, `${entity}: ${JSON.stringify(r.data)}`);
+    }
+  });
 });

@@ -10,6 +10,7 @@ const { HttpError } = crud;
 const logic = require('./logic');
 const ai = require('./medicore-ai-assistant');
 const dbm = require('../db');
+const { aiKey, aiModel, callModel } = require('./ai-client');
 
 const API_VERSION = 'v21.0';
 const MAX_REPLY = 3500;
@@ -216,38 +217,6 @@ const SYSTEM_PROMPT = [
   'For device safety questions, say that a qualified biomedical engineer must verify using the manufacturer manual. Never certify a device as safe or authorize return to clinical service.',
   'Keep replies short unless the user asks for detail. Use plain text, without markdown tables.',
 ].join(' ');
-
-function aiKey(env) { return env.MEDICORE_AI_API_KEY || env.OPENAI_API_KEY || ''; }
-function aiModel(env) { return env.MEDICORE_AI_MODEL || 'gpt-4.1-mini'; }
-
-function callModel(messages, env) {
-  const apiKey = aiKey(env);
-  const payload = JSON.stringify({ model: aiModel(env), temperature: 0.3, messages });
-  return new Promise((resolve, reject) => {
-    const req = https.request({
-      hostname: 'api.openai.com',
-      path: '/v1/chat/completions',
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) },
-    }, res => {
-      const chunks = [];
-      res.on('data', c => chunks.push(c));
-      res.on('end', () => {
-        let data;
-        try { data = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { reject(new Error('invalid model response')); return; }
-        const text = data?.choices?.[0]?.message?.content;
-        if (res.statusCode < 200 || res.statusCode >= 300 || typeof text !== 'string' || !text.trim()) {
-          reject(new Error('model request failed with HTTP ' + res.statusCode));
-          return;
-        }
-        resolve(text.trim());
-      });
-    });
-    req.setTimeout(30000, () => req.destroy(new Error('model request timed out')));
-    req.on('error', reject);
-    req.end(payload);
-  });
-}
 
 function withinChatRate(phone, now) {
   const b = chatRate.get(phone) || { n: 0, reset: now + CHAT_RATE_WINDOW_MS };

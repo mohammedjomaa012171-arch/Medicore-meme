@@ -226,6 +226,8 @@ const clean = e => r => {
 };
 
 function getRaw(db, ename, id) {
+  // A missing id (for example a form that omitted its parent) finds nothing; validation reports it.
+  if (id === undefined || id === null || id === '') return undefined;
   return db.prepare(`SELECT * FROM "${ename}" WHERE id = ?`).get(id);
 }
 
