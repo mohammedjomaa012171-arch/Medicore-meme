@@ -910,6 +910,7 @@ async function route() {
     if (parts[0] === 'label-requests') return await viewLabelRequests(content);
     if (parts[0] === 'about') return viewAbout(content);
     if (parts[0] && ent(parts[0])) {
+      if (parts.length === 1) return await viewList(content, parts[0], params);
       if (parts[1] === 'new') return viewForm(content, parts[0], null, params);
       if (parts[2] === 'edit') return await viewForm(content, parts[0], Number(parts[1]));
       return await viewDetail(content, parts[0], Number(parts[1]));
