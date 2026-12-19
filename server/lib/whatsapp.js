@@ -141,13 +141,13 @@ function helpText(arabic) {
   return arabic
     ? [
       'مساعد MediCore CMMS على واتساب (قراءة فقط):',
-      '• الحالة — عدد أوامر العمل المفتوحة',
+      '• الحالة أو مستجدات — ملخص أوامر العمل والأجهزة',
       '• أصل <رقم الأصل> — بيانات الجهاز وأوامر عمله المفتوحة',
       '• أو أرسل رقم الأصل أو الرقم التسلسلي مباشرة',
     ].join('\n')
     : [
       'MediCore CMMS on WhatsApp (read-only):',
-      '• status — open work order count',
+      '• status or updates — summary of work orders and assets',
       '• asset <tag> — device details and its open work orders',
       '• or send an asset tag / serial number directly',
     ].join('\n');
@@ -190,7 +190,7 @@ function answer(db, text) {
   if (!body) return helpText(arabic);
   const lower = body.toLowerCase();
   if (/^(help|menu|\?|مساعدة|القائمة)$/.test(lower)) return helpText(arabic);
-  if (/^(status|الحالة)$/.test(lower)) return statusReply(db, arabic);
+  if (/^(status|updates|update|الحالة|المستجدات|مستجدات|تحديث)$/.test(lower)) return statusReply(db, arabic);
   const m = body.match(/^(?:asset|أصل|جهاز)\s+(.+)$/i);
   if (m) return assetReply(db, m[1].trim(), arabic);
   // A bare token is looked up as an asset only when such an asset exists;

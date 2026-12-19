@@ -301,3 +301,11 @@ test('digest settings default to hour 8 and use the configured template and lang
   assert.equal(wa.digestSettings({}).hour, 8);
   assert.equal(wa.digestSettings({}).template, '');
 });
+
+test('asking for updates in Arabic or English returns the status summary', () => {
+  const db = makeDb();
+  for (const text of ['updates', 'Updates', 'مستجدات', 'تحديث']) {
+    assert.match(wa.answer(db, text), /Open work orders: 2/, text);
+  }
+});
+
