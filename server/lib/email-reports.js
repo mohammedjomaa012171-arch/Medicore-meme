@@ -313,6 +313,7 @@ async function autoMonthly(db) {
 // Open UTL list for the Unable To Locate page (with department manager details).
 function utlList(ctx, q = {}) {
   if (!ctx.user) throw new HttpError(401, 'Please sign in');
+  if (!['admin', 'supervisor', 'technician', 'viewer'].includes(ctx.user.role)) throw new HttpError(403, 'Not permitted');
   const rows = utlRows(ctx.db, q, ctx.user);
   const mgrs = new Map();
   return { rows: rows.map(r => {

@@ -10,7 +10,7 @@ Windows 10/11 or Windows Server 2016 and later. MediCore is maintained and deplo
 
 ## Installation
 
-1. **Install Node.js 24 LTS** from https://nodejs.org (Windows Installer `.msi`, default options).
+1. **Install Node.js 24 LTS** (22.13 or later also works) from https://nodejs.org (Windows Installer `.msi`, default options).
 2. **Unzip** the release archive to a permanent folder, for example `C:\\MediCore`.
 3. **Run the installer** in an *Administrator* PowerShell window:
    ```powershell
@@ -61,7 +61,7 @@ Environment variables `LIBRE_PORT`, `LIBRE_HOST`, `LIBRE_DATA_DIR` and `LIBRE_CO
 
 | Symptom | Fix |
 |---|---|
-| `node is not recognized` | Install Node.js 24 and open a new PowerShell window. |
+| `node is not recognized` | Install Node.js 24 LTS (22.13 or later) and open a new PowerShell window. |
 | `EADDRINUSE` | Another program uses the port. Change `port` in the config. |
 | Other PCs cannot connect | Check Windows Firewall and that `host` is `0.0.0.0`. Use the server's IP address or DNS name. |
 | Camera scanning does not work on phones | Phones require HTTPS for camera access. Enable HTTPS or use a barcode scanner. |

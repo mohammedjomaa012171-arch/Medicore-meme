@@ -149,6 +149,9 @@ on('beforeSave', 'work_orders', (ctx, data, old) => {
   if (old && old.status === 'Closed' && !ctx.internal) {
     throw new HttpError(409, 'Closed work orders are locked. A supervisor can reopen it.');
   }
+  if (data.status === 'Completed' && old?.status !== 'Completed' && !ctx.internal) {
+    throw new HttpError(409, 'Complete the work order with the Complete action and your e-signature.');
+  }
   if (!old) {
     data.requested_at = data.requested_at || nowIso();
     if (data.asset_id && !data.department_id) data.department_id = getRaw(ctx.db, 'assets', data.asset_id)?.department_id ?? null;
@@ -165,6 +168,14 @@ on('beforeSave', 'work_orders', (ctx, data, old) => {
     if (data.status === 'Closed' && !MANAGER(ctx.user) && !ctx.internal) throw new HttpError(403, 'Only a supervisor can close work orders.');
   }
 });
+
+// Labor and parts belong to the work order; they cannot be removed once it is locked.
+function guardWoChild(ctx, old) {
+  const wo = old && getRaw(ctx.db, 'work_orders', old.work_order_id);
+  if (wo && wo.status === 'Closed' && !ctx.internal) throw new HttpError(409, 'Closed work orders are locked. A supervisor can reopen it.');
+}
+on('beforeDelete', 'wo_labor', guardWoChild);
+on('beforeDelete', 'wo_parts', guardWoChild);
 
 on('afterSave', 'work_orders', (ctx, row, old) => {
   if (!row) return;
@@ -348,6 +359,7 @@ function receivePo(ctx, poId) {
   if (!WRITER(ctx.user)) throw new HttpError(403, 'Not permitted');
   const po = getRaw(ctx.db, 'purchase_orders', poId);
   if (!po) throw new HttpError(404, 'PO not found');
+  if (!['Ordered', 'Partially Received'].includes(po.status)) throw new HttpError(409, 'Only ordered purchase orders can be received.');
   const needs = poNeedsApprovalError(ctx.db, po);
   if (needs) throw needs;
   return tx(ctx.db, () => {
@@ -370,6 +382,7 @@ function woAction(ctx, id, action, body = {}) {
   const scoped = crud.get(ctx, 'work_orders', id);
   const wo = getRaw(db, 'work_orders', scoped.id);
   if (!wo) throw new HttpError(404, 'Work order not found');
+  if (wo.status === 'Closed' && action !== 'reopen') throw new HttpError(409, 'Closed work orders are locked. A supervisor can reopen it.');
   return tx(db, () => {
     switch (action) {
       case 'start':
@@ -680,7 +693,7 @@ function startRun(ctx, body) {
   crud.get(ctx, 'work_orders', Number(body.work_order_id));
   const wo = getRaw(db, 'work_orders', body.work_order_id);
   if (!wo) throw new HttpError(404, 'Work order not found');
-  if (['Closed', 'Cancelled'].includes(wo.status)) throw new HttpError(409, 'Work order is closed.');
+  if (['Completed', 'Closed', 'Cancelled'].includes(wo.status)) throw new HttpError(409, 'Work order is closed.');
   const p = getRaw(db, 'procedures', body.procedure_id);
   if (!p) throw new HttpError(404, 'Procedure not found');
   if (p.status !== 'Approved') throw new HttpError(409, 'Only approved procedures can be used for testing.');
@@ -691,6 +704,7 @@ function startRun(ctx, body) {
     return getRaw(db, 'assets', row.id);
   });
   const overdue = te.filter(t => !t.cal_due_date || t.cal_due_date < today());
+  if (overdue.length && body.override_cal && !MANAGER(ctx.user)) throw new HttpError(403, 'Only a supervisor can override an overdue calibration.');
   if (overdue.length && !body.override_cal) {
     throw new HttpError(409, `Test equipment calibration overdue or missing: ${overdue.map(t => t.asset_tag).join(', ')}`);
   }
@@ -932,6 +946,7 @@ function publicSubmit(ctx, body) {
 }
 
 function publicStatus(db, number, token) {
+  if (!token) throw new HttpError(400, 'Access token is required');
   const r = db.prepare('SELECT * FROM service_requests WHERE request_number = ? AND public_token = ?').get(number, token);
   if (!r) throw new HttpError(404, 'Request not found');
   const wo = r.work_order_id ? getRaw(db, 'work_orders', r.work_order_id) : null;
@@ -945,6 +960,7 @@ function publicStatus(db, number, token) {
 function publicFeedback(ctx, number, token, body) {
   const r = ctx.db.prepare('SELECT * FROM service_requests WHERE request_number = ? AND public_token = ?').get(number, token);
   if (!r) throw new HttpError(404, 'Request not found');
+  if (r.status !== 'Closed' || r.satisfaction) throw new HttpError(409, 'Feedback can be given once, after the request is closed.');
   const s = Number.parseInt(body.satisfaction, 10);
   if (!(s >= 1 && s <= 5)) throw new HttpError(400, 'Rating must be 1-5');
   crud.update(sys(ctx), 'service_requests', r.id, { satisfaction: s, feedback: String(body.feedback || '').slice(0, 2000) });
@@ -980,11 +996,17 @@ on('afterSave', 'users', (ctx, row, old) => {
   if (row && old && (row.role !== old.role || (old.active && !row.active))) ctx.db.prepare('DELETE FROM sessions WHERE user_id = ?').run(row.id);
 });
 
+// PM intervals must be at least one month, otherwise next_due can move backwards.
+on('beforeSave', 'pm_schedules', (ctx, data) => {
+  if (data.interval_months != null && !(Number(data.interval_months) >= 1)) throw new HttpError(400, 'PM interval must be at least 1 month.');
+});
+
 // ======================= Scheduled jobs / notifications =======================
 function runAlerts(ctx) {
   const db = ctx.db;
   const t = today();
-  const sla = { Emergency: Number(getSetting(db, 'sla_emergency_hours', 1)), Urgent: Number(getSetting(db, 'sla_urgent_hours', 4)), High: Number(getSetting(db, 'sla_high_hours', 24)) };
+  const slaHours = (key, fallback) => { const n = Number(getSetting(db, key, fallback)); return Number.isFinite(n) && n > 0 ? n : fallback; };
+  const sla = { Emergency: slaHours('sla_emergency_hours', 1), Urgent: slaHours('sla_urgent_hours', 4), High: slaHours('sla_high_hours', 24) };
   for (const [prio, hours] of Object.entries(sla)) {
     const cutoff = new Date(Date.now() - hours * 3600e3).toISOString();
     for (const wo of db.prepare(`SELECT w.id, w.wo_number, w.assigned_to,

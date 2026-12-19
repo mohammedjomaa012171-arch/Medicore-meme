@@ -44,7 +44,7 @@
       'Comments (optional)':'ملاحظات (اختياري)','Send feedback':'إرسال التقييم',
       'Submit another request':'إرسال طلب آخر','Back':'رجوع','Staff sign in':'دخول الموظفين',
       'Cannot reach server:':'تعذر الاتصال بالخادم:',
-      'Powered by MediCore · Based on Libre CMMS · © 2026 CreativeMed LLC ·':'بواسطة MediCore · مبني على Libre CMMS · © 2026 CreativeMed LLC',
+      'Powered by MediCore · Based on Libre CMMS · © 2026 CreativeMed LLC ·':'بواسطة MediCore · مبني على Libre CMMS · © 2026 CreativeMed LLC ·',
       'New':'جديد','Triaged':'تم الفرز','Converted to WO':'تم التحويل إلى أمر عمل',
       'Assigned':'تم الإسناد','In Progress':'قيد التنفيذ','Awaiting Parts':'بانتظار قطع الغيار',
       'On Hold':'معلّق','Completed':'مكتمل','Closed':'مغلق','Cancelled':'ملغي',
@@ -99,7 +99,7 @@
       <form class="form stack" id="f">
         <div><label>Equipment tag / control # / serial #</label><input type="text" name="asset_text" id="asset" placeholder="Scan or type the number on the asset label"><div class="hint" id="assetinfo"></div></div>
         <div><label class="req">Describe the problem</label><textarea name="problem" required rows="4"></textarea></div>
-        <div><label>Urgency</label><select name="urgency"><option>Normal</option><option>Low</option><option>High</option><option>Patient Care Impacted</option></select></div>
+        <div><label>Urgency</label><select name="urgency"><option value="Normal">Normal</option><option value="Low">Low</option><option value="High">High</option><option value="Patient Care Impacted">Patient Care Impacted</option></select></div>
         <div class="grid g2"><div><label class="req">Your name</label><input type="text" name="requester_name" required></div>
           <div><label>Phone / extension</label><input type="text" name="requester_phone"></div></div>
         <div><label class="req">Email</label><input type="email" name="requester_email" required autocomplete="email"><div class="hint">Required so Clinical Engineering can update you on your request.</div></div>

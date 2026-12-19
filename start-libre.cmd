@@ -4,7 +4,7 @@ rem Starts Libre in this window. Close the window or press Ctrl+C to stop.
 cd /d "%~dp0"
 where node >nul 2>nul
 if errorlevel 1 (
-  echo Node.js 24 or later is required. Download it from https://nodejs.org
+  echo Node.js 22.13 or later is required (24 LTS recommended). Download it from https://nodejs.org
   pause
   exit /b 1
 )

@@ -281,7 +281,7 @@ function scheduleAssets(ctx, body = {}) {
   let ids = Array.isArray(body.asset_ids) ? body.asset_ids.map(Number).filter(Boolean) : [];
   if (!ids.length && body.filter) ids = unscheduled(ctx, { ...body.filter, limit: 5000 }).rows.map(r => r.asset_id);
   if (!ids.length) throw new HttpError(400, 'Select at least one asset.');
-  const assets = ids.map(id => getRaw(db, 'assets', id)).filter(Boolean);
+  const assets = ids.map(id => getRaw(db, 'assets', id)).filter(Boolean).filter(a => dataScope.canAccessAsset(ctx, a.id));
   const dates = targetDates(assets.map(a => ({ from: `${ym}-15` })), ym, body.day_mode === 'date' ? 'date' : 'spread', body.date);
   const result = { created: 0, skipped: [] };
   const run = () => assets.forEach((a, i) => {

@@ -25,19 +25,19 @@ Legend: **✔** implemented · **◐** partial · **○** roadmap
 | 11 | Recalls & safety alerts | ✔ | Recall/alert records, affected model and serial matching (lists, ranges, wildcards), automatic flagging of affected assets, bulk recall WO generation, per-asset status, closure, compliance report. ○ automatic FDA feed import. |
 | 12 | Lifecycle & capital planning | ✔ | Age, expected life, end of support, lifetime maintenance cost vs acquisition, failures in 12 months, criticality → **replacement priority score** with recommendation. |
 | 13 | Financial | ✔ | Labor, parts, external, contract costs, cost per asset/department/cost center, billable flag. ○ ERP export connectors, depreciation schedules, invoicing. |
-| 14 | Reporting & KPIs | ✔ | Dashboard (PM completion trend, open/overdue WOs, MTTR, down equipment, recalls, etc.) plus 15 reports (inventory, PM compliance, overdue PM, WO history, cost by asset/department, MTBF/MTTR/availability by model, repeat repairs, replacement planning, technician productivity, cybersecurity, recalls, test records, contracts, parts, service requests) with filters, CSV/Excel export and print-to-PDF. |
+| 14 | Reporting & KPIs | ✔ | Dashboard (PM completion trend, open/overdue WOs, MTTR, down equipment, recalls, etc.) plus 19 reports (inventory, PM compliance, overdue PM, WO history, cost by asset/department, MTBF/MTTR/availability by model, repeat repairs, replacement planning, technician productivity, cybersecurity, recalls, test records, contracts, parts, service requests) with filters, CSV/Excel export and print-to-PDF. |
 | 15 | Mobile | ◐ | Responsive web app, installable to the home screen, camera barcode scanning (Android Chrome over HTTPS), photo capture, checklists, e-signatures. ○ offline mode with sync, push notifications. |
 | 16 | Documents & knowledge | ✔ | Document library (manuals, schematics, certificates, bulletins, knowledge articles) linked to models/assets, attachments, revision field, full-text search. |
 | 17 | Cybersecurity | ✔ | IP/MAC/hostname/VLAN, OS/software/firmware, cyber risk, patch status, SBOM reference, vulnerabilities, networked device report, cybersecurity WO type. ○ vulnerability scanner integration. |
-| 18 | Multi-facility | ◐ | Multiple facilities and departments, filtering and reports per facility. ○ per-facility permissions. |
+| 18 | Multi-facility | ◐ | Multiple facilities and departments, filtering and reports per facility. Per-facility permissions are enforced; endpoint-level acceptance testing is still pending. |
 | 19 | ISO / field service | ◐ | Customers linked to facilities, labor/mileage rates, customer contracts, billable WOs, travel miles. ○ quotes, invoicing, per-customer data isolation (multi-tenant) and customer portal logins. |
-| 20 | AI & automation | ○ | Planned as optional, reviewable suggestions (WO classification, troubleshooting search, anomaly detection on test results). |
+| 20 | AI & automation | ◐ | Optional assistant, disabled unless configured with a server-side key and consent per request; reviewable suggestions (WO classification, troubleshooting search, anomaly detection on test results). |
 | 21 | Administration & security | ◐ | Role-based access (admin, supervisor, technician, requester, viewer), scrypt password hashing, lockout, session expiry, CSRF protection, security headers, HTTPS, audit trail, daily backups, editable code lists, CSV import/export, JSON REST API. SMTP email (SSL/STARTTLS, editable templates, email log): Unable To Locate reports to department managers with PDF attachments, PM progress reports to technicians and teams (on demand or monthly). Self-service "Forgot password" with a one-time emailed link (60 minutes, signs out all sessions). ○ SSO/LDAP, MFA, custom fields UI, email for every notification type. |
 | 22 | End-to-end lifecycle | ✔ | Acquisition → acceptance test WO → PM/repairs/recalls → analytics → decommission WO (sets asset Retired). |
 
 ## Roadmap (proposed priority)
 
-1. Email (SMTP) notifications and daily digests
+1. Daily email digests (monthly PM progress and Unable To Locate emails already ship)
 2. Offline-capable mobile mode (service worker plus sync queue)
 3. LDAP / Active Directory and SAML/OIDC single sign-on, and TOTP multi-factor authentication
 4. Test-instrument integration (serial/USB bridge, starting with electrical safety analyzers)

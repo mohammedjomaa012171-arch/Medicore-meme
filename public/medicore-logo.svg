@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 230" role="img" aria-labelledby="title desc">
   <title id="title">MediCore CMMS</title>
-  <desc id="desc">Computerized Maintenance Management System</desc>
+  <desc id="desc">Maintenance Management System</desc>
   <g transform="translate(80,4)"><path d="M50 84 C20 62 6 46 10 30 C14 14 34 10 50 28 C66 10 86 14 90 30 C94 46 80 62 50 84 Z" fill="none" stroke="#ff8000" stroke-width="7" stroke-linejoin="round"/><path d="M12 50 H34 L40 38 L50 64 L58 42 L63 50 H88" fill="none" stroke="#ff8000" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="90" cy="14" r="12" fill="none" stroke="#03142a" stroke-width="6" stroke-dasharray="5 4"/><circle cx="90" cy="14" r="5" fill="none" stroke="#03142a" stroke-width="3"/></g>
   <text x="130" y="158" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="40" font-weight="800" fill="#03142a">MediCore</text>
   <text x="130" y="196" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="36" font-weight="800" letter-spacing="2" fill="#ff8000">CMMS</text>
-  <text x="130" y="220" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="600" fill="#5d6b82">Computerized Maintenance Management System</text>
+  <text x="130" y="220" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="600" fill="#5d6b82">Maintenance Management System</text>
 </svg>

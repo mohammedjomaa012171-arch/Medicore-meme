@@ -642,7 +642,7 @@ route('GET', '/api/audit', (ctx) => {
   if (q.action) { w.push('action = ?'); p.push(q.action); }
   if (q.from) { w.push('ts >= ?'); p.push(q.from); }
   if (q.to) { w.push('ts <= ?'); p.push(q.to + 'T23:59:59'); }
-  const limit = Math.min(Number(q.limit) || 200, q.format === 'csv' ? 1e6 : 1000);
+  const limit = Math.max(1, Math.min(Number(q.limit) || 200, q.format === 'csv' ? 1e6 : 1000));
   const rows = db.prepare(`SELECT * FROM audit_log ${w.length ? 'WHERE ' + w.join(' AND ') : ''} ORDER BY id DESC LIMIT ?`).all(...p, limit);
   if (q.format === 'csv') {
     const cols = ['id', 'ts', 'user_name', 'action', 'entity', 'entity_id', 'summary', 'changes', 'ip'].map(k => ({ key: k, label: k }));
@@ -720,6 +720,9 @@ route('GET', '/api/settings', (ctx) => {
 route('PUT', '/api/settings', async (ctx) => {
   need(dataScope.globalFacilityAdmin(ctx.user), 'Global administrator access required.');
   const b = await jsonBody(ctx.req);
+  for (const k of ['sla_emergency_hours', 'sla_urgent_hours', 'sla_high_hours']) {
+    if (k in b && !(Number(b[k]) > 0)) throw new HttpError(400, 'Response times must be a positive number of hours.');
+  }
   for (const k of SETTING_KEYS) if (k in b) dbm.setSetting(db, k, String(b[k] ?? '').slice(0, 5000));
   if (typeof b.smtp_pass === 'string' && b.smtp_pass !== '') dbm.setSetting(db, 'smtp_pass', b.smtp_pass);
   if (b.smtp_pass_clear) dbm.setSetting(db, 'smtp_pass', '');
