@@ -854,6 +854,7 @@ async function route() {
     if (parts[0] === 'audit') return await viewAudit(content, params);
     if (parts[0] === 'settings') return await viewSettings(content);
     if (parts[0] === 'scan') return viewScan(content);
+    if (parts[0] === 'report' && parts[1]) return viewReportFault(content, parts[1]);
     if (parts[0] === 'lookup') return viewDeviceLookup(content, params);
     if (parts[0] === 'pm-planner') return await viewPmPlanner(content, params);
     if (parts[0] === 'inventory') return parts[1] ? await viewInventory(content, Number(parts[1])) : await viewInventoryStart(content);
@@ -2922,10 +2923,20 @@ function viewScan(el) {
   const inp = h('input', { type: 'text', placeholder: 'Asset tag, control # or serial #', autofocus: true });
   const video = h('video', { playsinline: true, muted: true, style: 'width:100%;max-width:480px;border-radius:8px;display:none;background:#000' });
   const msg = h('div', { class: 'muted small' });
+  const result = h('div', { class: 'stack' });
+  let busy = false;
   const find = async code => {
+    if (busy) return;
     const m = String(code).match(/[?&]asset=([^&#]+)/);
     if (m) code = decodeURIComponent(m[1]); // a scanned label QR link
-    try { const r = await api('GET', '/api/lookup/asset?' + qs({ code })); stop(); go(`#/assets/${r.id}`); } catch (e) { msg.textContent = e.message; }
+    busy = true;
+    try {
+      const r = await api('GET', '/api/lookup/asset?' + qs({ code }));
+      stop();
+      const { row } = await api('GET', `/api/e/assets/${r.id}`);
+      msg.textContent = '';
+      result.replaceChildren(assetSummaryCard(row));
+    } catch (e) { msg.textContent = e.message; } finally { busy = false; }
   };
   let stream = null; let timer = null;
   const stop = () => { if (stream) stream.getTracks().forEach(t => t.stop()); clearInterval(timer); stream = null; };
@@ -2947,10 +2958,75 @@ function viewScan(el) {
     } catch (e) { msg.textContent = `Camera unavailable: ${e.message}. Camera access requires HTTPS on remote devices.`; }
   };
   window.addEventListener('hashchange', stop, { once: true });
-  el.replaceChildren(h('div', { class: 'page-head' }, h('h1', {}, 'Scan / Find Asset')),
-    h('div', { class: 'card stack', style: 'max-width:560px' },
-      h('form', { class: 'toolbar', onsubmit: e => { e.preventDefault(); find(inp.value.trim()); } }, inp, h('button', { class: 'btn primary' }, 'Find')),
-      h('button', { class: 'btn', onclick: camera }, '\u{1F4F7} Scan with camera'), video, msg));
+  el.replaceChildren(h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Scan / Find Asset'),
+      h('div', { class: 'muted small' }, 'Scan the equipment QR code, then report a fault or open its record.'))),
+    h('div', { class: 'scan-layout' },
+      h('div', { class: 'card stack scan-input' },
+        h('form', { class: 'toolbar', onsubmit: e => { e.preventDefault(); find(inp.value.trim()); } }, inp, h('button', { class: 'btn primary' }, 'Find')),
+        h('button', { class: 'btn scan-cam', onclick: camera }, '\u{1F4F7} Scan with camera'), video, msg),
+      result));
+}
+
+// Asset card shown after a scan: identifies the equipment and gives the two employee actions.
+function assetSummaryCard(row) {
+  const L = row._labels || {};
+  return h('div', { class: 'card asset-found' },
+    h('div', { class: 'af-head' }, h('span', { class: 'af-ic', 'aria-hidden': 'true' }, '\u{1F3E5}'),
+      h('div', {}, h('strong', {}, row.asset_tag || `#${row.id}`), h('div', { class: 'muted small' }, row.description || ''))),
+    h('dl', { class: 'af-grid' },
+      h('dt', {}, translateUiText('Status')), h('dd', {}, pill(row.status || '–')),
+      h('dt', {}, translateUiText('Department')), h('dd', {}, L.department_id || '–'),
+      h('dt', {}, translateUiText('Location')), h('dd', {}, row.room || '–'),
+      h('dt', {}, 'Serial #'), h('dd', {}, row.serial_number || '–')),
+    h('div', { class: 'af-actions' },
+      h('a', { class: 'btn primary', href: `#/report/${row.id}` }, translateUiText('Report a fault')),
+      h('a', { class: 'btn', href: `#/assets/${row.id}` }, translateUiText('Maintenance record'))));
+}
+
+// Employee fault report: short mobile form that creates a Service Request for this asset.
+async function viewReportFault(el, id) {
+  const { row } = await api('GET', `/api/e/assets/${Number(id)}`);
+  const urgencyLabels = { Low: 'Low', Normal: 'Normal', High: 'High', 'Patient Care Impacted': 'Patient care impacted' };
+  const urgency = h('select', {}, Object.entries(urgencyLabels).map(([v, l]) => h('option', { value: v }, translateUiText(l))));
+  urgency.value = 'Normal';
+  const problem = h('textarea', { required: true, rows: 4, placeholder: translateUiText('Describe the problem: what happened, what you see…') });
+  const name = h('input', { type: 'text', required: true, value: S.user.full_name || '' });
+  const email = h('input', { type: 'email', required: true, value: S.user.email || '' });
+  const phone = h('input', { type: 'text', placeholder: translateUiText('Phone / extension') });
+  const msg = h('div', { class: 'banner warn', style: 'display:none' });
+  const submit = h('button', { class: 'btn primary report-submit', type: 'submit' }, translateUiText('Send report'));
+  const form = h('form', { class: 'card stack report-form', onsubmit: async e => {
+    e.preventDefault();
+    if (!problem.value.trim()) { msg.style.display = ''; msg.textContent = translateUiText('Please describe the problem.'); return; }
+    submit.disabled = true; msg.style.display = 'none';
+    try {
+      const r = await api('POST', '/api/e/service_requests', {
+        asset_id: row.id, asset_text: row.asset_tag || '', problem: problem.value.trim(), urgency: urgency.value,
+        requester_name: name.value.trim(), requester_email: email.value.trim(), requester_phone: phone.value.trim(),
+        department_id: row.department_id || null, room: row.room || '',
+      });
+      el.replaceChildren(reportSentCard(r.row));
+    } catch (err) { msg.style.display = ''; msg.textContent = err.message; submit.disabled = false; }
+  } },
+    h('label', {}, translateUiText('Urgency'), urgency),
+    h('label', {}, translateUiText('Problem'), problem),
+    h('div', { class: 'two-col' }, h('label', {}, translateUiText('Your name'), name), h('label', {}, 'Email', email)),
+    h('label', {}, translateUiText('Phone / extension'), phone),
+    msg, submit);
+  el.replaceChildren(
+    h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, translateUiText('Report a fault')),
+      h('div', { class: 'muted small' }, `${row.asset_tag || ''} · ${row.description || ''}`))),
+    h('div', { class: 'report-layout' }, assetSummaryCard(row), form));
+}
+
+function reportSentCard(sr) {
+  return h('div', { class: 'card report-sent' },
+    h('div', { class: 'rs-ic', 'aria-hidden': 'true' }, '\u2713'),
+    h('h1', {}, translateUiText('Report sent')),
+    h('p', { class: 'muted' }, `${translateUiText('Request')} ${sr.request_number || ''} — ${translateUiText('The biomedical engineering team will review it.')}`),
+    h('div', { class: 'af-actions' },
+      h('a', { class: 'btn primary', href: '#/list/service_requests' }, translateUiText('Track my reports')),
+      h('a', { class: 'btn', href: '#/scan' }, translateUiText('Scan another asset'))));
 }
 
 const LABEL_SIZES = {
