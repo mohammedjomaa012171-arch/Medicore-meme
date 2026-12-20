@@ -1051,9 +1051,9 @@ async function viewAdminConsole(el) {
     d.integrations.whatsapp_configured
       ? h('button', { class: 'btn', onclick: () => api('POST', '/api/whatsapp/digest').then(() => { toast('Daily summary sent'); reload(); }).catch(fail) }, 'Send WhatsApp summary now')
       : null);
-  const audit = h('table', { class: 'table' },
+  const audit = h('div', { class: 'table-wrap' }, h('table', { class: 'table' },
     h('thead', {}, h('tr', {}, h('th', {}, 'When'), h('th', {}, 'User'), h('th', {}, 'Action'), h('th', {}, 'Summary'))),
-    h('tbody', {}, d.recent_activity.map(a => h('tr', {}, h('td', {}, a.ts), h('td', {}, a.user_name || '—'), h('td', {}, a.action), h('td', {}, a.summary || '')))));
+    h('tbody', {}, d.recent_activity.map(a => h('tr', {}, h('td', {}, a.ts), h('td', {}, a.user_name || '—'), h('td', {}, a.action), h('td', {}, a.summary || ''))))));
   el.replaceChildren(
     h('div', { class: 'page-head' }, h('h1', {}, 'System Console'), h('p', { class: 'muted' }, 'Overview of the whole system for the administrator. Secrets are never shown; only whether they are set.')),
     actions,
