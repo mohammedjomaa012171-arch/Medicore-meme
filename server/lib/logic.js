@@ -124,19 +124,27 @@ function markUtl(ctx, assetId, { source, inventory_id = null, work_order_id = nu
 }
 
 // Stop / restore a device with a hand-written reason. One open stop per asset at a time.
-function stopAsset(ctx, assetId, reason) {
+function stopAsset(ctx, assetId, reason, { createWorkOrder = false } = {}) {
   const db = ctx.db;
   const a = getRaw(db, 'assets', assetId);
   if (!a) throw new HttpError(404, 'Asset not found');
   const text = String(reason || '').trim();
   if (text.length < 3) throw new HttpError(400, 'Write the reason for stopping this device (at least 3 characters).');
   if (db.prepare("SELECT id FROM asset_stops WHERE asset_id = ? AND status = 'Stopped'").get(a.id)) throw new HttpError(409, 'This device is already stopped.');
-  crud.insertRow(db, 'asset_stops', {
+  const stopId = crud.insertRow(db, 'asset_stops', {
     asset_id: a.id, status: 'Stopped', reason: text, stopped_at: nowIso(), stopped_by: ctx.user?.full_name || ctx.user?.username || 'system',
     created_at: nowIso(), created_by: ctx.user?.username || 'system',
   });
   crud.update(sys(ctx), 'assets', a.id, { status: 'Out of Service' });
   crud.audit(ctx, 'stop', 'assets', a.id, `Stopped: ${text}`);
+  let workOrderId = null;
+  if (createWorkOrder) {
+    // Goes through crud so numbering, scope checks and hooks apply like any other work order.
+    const wo = crud.create(ctx, 'work_orders', { asset_id: a.id, type: 'Corrective', priority: 'High', problem: text, status: 'Open', requested_by: ctx.user?.username || null });
+    workOrderId = wo.row?.id ?? wo.id;
+    db.prepare('UPDATE asset_stops SET work_order_id = ? WHERE id = ?').run(workOrderId, stopId);
+  }
+  return { work_order_id: workOrderId };
 }
 function restoreAsset(ctx, assetId, note) {
   const db = ctx.db;

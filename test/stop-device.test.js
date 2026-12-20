@@ -66,6 +66,28 @@ test('stop and restore a device: reason required, one open stop, role limits', a
   assert.equal(closed.restore_note, 'Replaced power supply, tested 30 min');
   assert.equal((await api('POST', `${url}/restore`, {})).status, 409);
 
+  // Stop again, this time opening a corrective work order with the same reason.
+  const stop2 = await api('POST', `${url}/stop`, { reason: 'Motor noise, bearing suspected', create_work_order: true });
+  assert.equal(stop2.status, 200, JSON.stringify(stop2.data));
+  assert.ok(stop2.data.work_order_id, 'a work order is returned');
+  const wo = db.prepare('SELECT problem, asset_id, status FROM work_orders WHERE id = ?').get(stop2.data.work_order_id);
+  assert.equal(wo.problem, 'Motor noise, bearing suspected');
+  assert.equal(wo.asset_id, asset.id);
+  assert.equal(wo.status, 'Open');
+  const linked = db.prepare("SELECT work_order_id FROM asset_stops WHERE asset_id = ? AND status = 'Stopped'").get(asset.id);
+  assert.equal(linked.work_order_id, stop2.data.work_order_id);
+  assert.equal((await api('GET', `${url}/stop-status`)).data.open.work_order_id, stop2.data.work_order_id);
+  assert.equal((await api('POST', `${url}/restore`, { note: 'bearing replaced' })).status, 200);
+
+  // Downtime report reflects the two finished stops for this asset.
+  const dt = await api('GET', '/api/downtime?days=30');
+  assert.equal(dt.status, 200, JSON.stringify(dt.data));
+  const row = dt.data.assets.find(a => a.asset_id === asset.id);
+  assert.ok(row && row.stops >= 2, 'downtime lists the stopped asset');
+  assert.equal(row.currently_stopped, false);
+  assert.ok(row.mttr_hours != null);
+  assert.ok(dt.data.totals.stops >= 2);
+
   // A viewer cannot stop equipment.
   db.prepare("INSERT INTO users (username, full_name, role, active, password_hash, must_change_password, facility_scope_all) VALUES ('viewer2', 'Viewer Two', 'viewer', 1, ?, 0, 1)").run(require('../server/lib/auth').hashPassword('Viewer12345'));
   cookie = '';

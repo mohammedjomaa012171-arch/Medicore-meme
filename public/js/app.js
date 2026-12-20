@@ -48,7 +48,7 @@ const UI_TEXT = {
     'People':'الفريق','Organization':'المؤسسة','Analysis':'التحليلات','Reports & KPIs':'التقارير ومؤشرات الأداء',
     'Audit Trail':'سجل التدقيق','Administration':'الإدارة','Settings & Backups':'الإعدادات والنسخ الاحتياطي',
     'Help':'المساعدة',
-    'Chat with MediCore AI':'الدردشة مع MediCore AI','System owner':'مالك النظام','Central multi-hospital panel':'لوحة المستشفيات المركزية','Lets the central panel see this hospital\'s status and stop or resume it. It can do nothing else. Create a new token to replace an old one.':'تتيح للوحة المركزية رؤية حالة هذا المستشفى وإيقافه أو استئنافه فقط، ولا تستطيع أي شيء آخر. أنشئ رمزاً جديداً لاستبدال القديم.','Access token is set up.':'رمز الوصول مُعد.','No access token yet.':'لا يوجد رمز وصول بعد.','Create access token':'إنشاء رمز الوصول','Revoke token':'إلغاء الرمز','System stopped':'النظام متوقف','The system is stopped by the administrator. Try again later or contact the administrator.':'أوقف المدير النظام مؤقتاً. حاول لاحقاً أو تواصل مع المدير.','Try again':'حاول مرة أخرى','Stop the system':'إيقاف النظام','Resume the system':'استئناف تشغيل النظام','Reason for stopping the system (write it by hand)':'سبب إيقاف النظام (اكتبه يدوياً)','The system is running. Stopping it blocks everyone except administrators until you resume.':'النظام يعمل. الإيقاف يمنع الجميع عدا المدير حتى تستأنف التشغيل.','System resumed':'تم استئناف تشغيل النظام','This equipment is STOPPED (Out of Service). The reason is in Stop History below.':'هذا الجهاز متوقف (خارج الخدمة). سبب التوقف موجود في سجل التوقف أدناه.','This equipment is STOPPED (Out of Service).':'هذا الجهاز متوقف (خارج الخدمة).','Stop device':'إيقاف الجهاز','Restore to service':'إعادة الجهاز للخدمة','Device stopped':'تم إيقاف الجهاز','Device restored to service':'تمت إعادة الجهاز للخدمة','Reason for stopping (write it by hand)':'سبب الإيقاف (اكتبه يدوياً)','Note (optional): what was done before returning it':'ملاحظة (اختيارية): ما الذي تم قبل إعادته للخدمة','Stop History':'سجل التوقف','Equipment Stop':'توقف جهاز','Equipment Stops':'توقفات الأجهزة','System Console':'لوحة النظام','Create backup now':'إنشاء نسخة احتياطية الآن','Send WhatsApp summary now':'إرسال ملخص واتساب الآن','Recent activity':'آخر النشاطات','Overdue PM schedules':'جداول صيانة وقائية متأخرة','Active sessions':'الجلسات النشطة','Database check':'فحص قاعدة البيانات','Stored backups':'النسخ الاحتياطية المحفوظة','Ask questions about your equipment and maintenance, in Arabic or English.':'اسأل عن الأجهزة والصيانة بالعربية أو الإنجليزية.','Ask about open work orders, out-of-service equipment, overdue maintenance…':'اسأل عن أوامر العمل المفتوحة والأجهزة خارج الخدمة والصيانة المتأخرة…','Send':'إرسال','MediCore AI can propose changes. Nothing changes until you confirm each proposed change.':'يمكن لـ MediCore AI اقتراح تغييرات. لا يتغير شيء حتى تؤكد كل تغيير مقترح.','Thinking…':'يفكر…','Confirm':'تأكيد','Dismiss':'تجاهل','Proposed change':'تغيير مقترح','Done: ':'تم: ','Change saved.':'تم حفظ التغيير.','Hello. Ask me about open work orders, out-of-service equipment or overdue maintenance.':'مرحباً. اسألني عن أوامر العمل المفتوحة أو الأجهزة خارج الخدمة أو الصيانة المتأخرة.',
+    'Chat with MediCore AI':'الدردشة مع MediCore AI','System owner':'مالك النظام','Also open a corrective work order with this reason':'افتح أيضاً أمر عمل تصحيحي بهذا السبب','Device stopped and work order opened':'تم إيقاف الجهاز وفتح أمر عمل','Open the linked work order':'فتح أمر العمل المرتبط','Equipment Downtime':'زمن توقف الأجهزة','Last 30 days':'آخر 30 يوماً','Last 90 days':'آخر 90 يوماً','Last 12 months':'آخر 12 شهراً','Stops':'عدد مرات التوقف','Downtime (hours)':'ساعات التوقف','Avg. repair time (hours)':'متوسط زمن الإصلاح (ساعات)','Total downtime (hours)':'إجمالي ساعات التوقف','Stopped now':'متوقفة الآن','Now':'الآن','Stopped':'متوقف','Running':'يعمل','Last reason':'آخر سبب','No equipment stops in this period.':'لا توجد توقفات للأجهزة في هذه الفترة.','Central multi-hospital panel':'لوحة المستشفيات المركزية','Lets the central panel see this hospital\'s status and stop or resume it. It can do nothing else. Create a new token to replace an old one.':'تتيح للوحة المركزية رؤية حالة هذا المستشفى وإيقافه أو استئنافه فقط، ولا تستطيع أي شيء آخر. أنشئ رمزاً جديداً لاستبدال القديم.','Access token is set up.':'رمز الوصول مُعد.','No access token yet.':'لا يوجد رمز وصول بعد.','Create access token':'إنشاء رمز الوصول','Revoke token':'إلغاء الرمز','System stopped':'النظام متوقف','The system is stopped by the administrator. Try again later or contact the administrator.':'أوقف المدير النظام مؤقتاً. حاول لاحقاً أو تواصل مع المدير.','Try again':'حاول مرة أخرى','Stop the system':'إيقاف النظام','Resume the system':'استئناف تشغيل النظام','Reason for stopping the system (write it by hand)':'سبب إيقاف النظام (اكتبه يدوياً)','The system is running. Stopping it blocks everyone except administrators until you resume.':'النظام يعمل. الإيقاف يمنع الجميع عدا المدير حتى تستأنف التشغيل.','System resumed':'تم استئناف تشغيل النظام','This equipment is STOPPED (Out of Service). The reason is in Stop History below.':'هذا الجهاز متوقف (خارج الخدمة). سبب التوقف موجود في سجل التوقف أدناه.','This equipment is STOPPED (Out of Service).':'هذا الجهاز متوقف (خارج الخدمة).','Stop device':'إيقاف الجهاز','Restore to service':'إعادة الجهاز للخدمة','Device stopped':'تم إيقاف الجهاز','Device restored to service':'تمت إعادة الجهاز للخدمة','Reason for stopping (write it by hand)':'سبب الإيقاف (اكتبه يدوياً)','Note (optional): what was done before returning it':'ملاحظة (اختيارية): ما الذي تم قبل إعادته للخدمة','Stop History':'سجل التوقف','Equipment Stop':'توقف جهاز','Equipment Stops':'توقفات الأجهزة','System Console':'لوحة النظام','Create backup now':'إنشاء نسخة احتياطية الآن','Send WhatsApp summary now':'إرسال ملخص واتساب الآن','Recent activity':'آخر النشاطات','Overdue PM schedules':'جداول صيانة وقائية متأخرة','Active sessions':'الجلسات النشطة','Database check':'فحص قاعدة البيانات','Stored backups':'النسخ الاحتياطية المحفوظة','Ask questions about your equipment and maintenance, in Arabic or English.':'اسأل عن الأجهزة والصيانة بالعربية أو الإنجليزية.','Ask about open work orders, out-of-service equipment, overdue maintenance…':'اسأل عن أوامر العمل المفتوحة والأجهزة خارج الخدمة والصيانة المتأخرة…','Send':'إرسال','MediCore AI can propose changes. Nothing changes until you confirm each proposed change.':'يمكن لـ MediCore AI اقتراح تغييرات. لا يتغير شيء حتى تؤكد كل تغيير مقترح.','Thinking…':'يفكر…','Confirm':'تأكيد','Dismiss':'تجاهل','Proposed change':'تغيير مقترح','Done: ':'تم: ','Change saved.':'تم حفظ التغيير.','Hello. Ask me about open work orders, out-of-service equipment or overdue maintenance.':'مرحباً. اسألني عن أوامر العمل المفتوحة أو الأجهزة خارج الخدمة أو الصيانة المتأخرة.',
     'Rounds':'الجولات','Inspected':'تم فحصها','Completion':'الإنجاز','Follow-ups':'المتابعات','Inspected / Expected':'تم فحصها / المتوقع',
     'Test Records':'سجلات الاختبار','Inventories':'الجرود','Unable To Locate':'غير موجود','Engineering Overview':'النظرة الهندسية العامة','Engineering Reports':'التقارير الهندسية','Generate report':'إنشاء التقرير','From':'من','To':'إلى','Completed rounds':'الجولات المكتملة','In-progress rounds':'جولات قيد التنفيذ','Follow-ups required':'متابعات مطلوبة','Needs attention':'يحتاج متابعة','Operational checks':'فحوصات تشغيلية','Inspection completion':'نسبة اكتمال الفحص','Performance by department':'الأداء حسب القسم','Daily activity':'النشاط اليومي','No round data in this date range.':'لا توجد بيانات جولات في هذه الفترة.','No daily records available.':'لا توجد سجلات يومية.','Biomedical inspection coverage and department trends.':'تغطية الفحص الطبي الحيوي واتجاهات الأقسام.','Reports summarize recorded round observations only. They do not independently confirm equipment safety, regulatory compliance, or return-to-service status.':'تلخص التقارير ملاحظات الجولات المسجلة فقط، ولا تؤكد بشكل مستقل سلامة الأجهزة أو الامتثال التنظيمي أو حالة العودة للخدمة.','Service Request Portal':'بوابة طلب الخدمة','About MediCore CMMS':'حول MediCore CMMS',
     'Search assets, work orders, models, documents…':'ابحث عن الأجهزة وأوامر العمل والطرازات والمستندات…',
@@ -454,6 +454,10 @@ async function api(method, url, body, opts = {}) {
   let data; try { data = text ? JSON.parse(text) : {}; } catch { data = { error: text }; }
   if (res.status === 401 && !opts.noRedirect) { S.user = null; showLogin(); throw new ApiError(401, data.error || 'Please sign in'); }
   if (res.status === 428) { showChangePassword(true); throw new ApiError(428, data.error); }
+  if (res.status === 503 && /System stopped/.test(data.error || '') && S.user && S.user.role !== 'admin') {
+    showSystemStopped({ reason: String(data.error).split(': ').slice(1).join(': ') || data.error });
+    throw new ApiError(503, data.error);
+  }
   if (!res.ok) throw new ApiError(res.status, data.error || `Error ${res.status}`);
   return data;
 }
@@ -722,7 +726,14 @@ function renderSystemStopBanner() {
   document.body.prepend(h('div', { class: 'banner bad system-stop-banner', role: 'alert' },
     h('strong', {}, translateUiText('System stopped')), ` — ${stop.reason}`));
 }
+let stopWatch = null;
 function showSystemStopped(stop) {
+  clearAppTimers();
+  clearInterval(stopWatch);
+  // While stopped, check every 15 seconds and come back by itself when the administrator resumes.
+  stopWatch = setInterval(async () => {
+    try { const st = await fetch('/api/system/state').then(r => r.json()); if (!st.stop) { clearInterval(stopWatch); location.reload(); } } catch { /* server restarting */ }
+  }, 15000);
   authShell(translateUiText('System stopped'),
     h('p', {}, stop.reason),
     h('p', { class: 'muted small' }, translateUiText('The system is stopped by the administrator. Try again later or contact the administrator.')),
@@ -733,6 +744,17 @@ async function startApp() {
   S.meta = await api('GET', '/api/meta');
   if (S.meta.system_stop && S.user.role !== 'admin') return showSystemStopped(S.meta.system_stop);
   renderSystemStopBanner();
+  // Notice a stop (or resume) within 30 seconds instead of at the next failed action.
+  appTimers.push(setInterval(async () => {
+    try {
+      const st = await fetch('/api/system/state').then(r => r.json());
+      const had = !!(S.meta && S.meta.system_stop);
+      if (!!st.stop === had && (!st.stop || st.stop.reason === S.meta.system_stop.reason)) return;
+      S.meta.system_stop = st.stop;
+      if (st.stop && S.user.role !== 'admin') return showSystemStopped(st.stop);
+      renderSystemStopBanner();
+    } catch { /* offline: leave the page as it is */ }
+  }, 30000));
   document.title = `MediCore CMMS - ${S.meta.org_name}`; 
   const groups = {};
   for (const e of Object.values(S.meta.entities)) if (e.group) (groups[e.group] = groups[e.group] || []).push(e);
@@ -772,6 +794,7 @@ async function startApp() {
       staff ? navLink('#/medicore-alerts', 'Biomedical Alerts') : null,
       staff ? navLink('#/medicore-engineering-review', 'Engineering Review') : null,
       staff ? navLink('#/medicore-decisions', 'Engineering Decision Log') : null,
+      notReq ? navLink('#/downtime', 'Equipment Downtime') : null,
       staff ? navLink('#/medicore-overview', 'Engineering Overview') : null,
       staff ? navLink('#/medicore-reports', 'Engineering Reports') : null,
       staff ? navLink('#/medicore-ai', 'MediCore AI Assistant') : null,
@@ -925,6 +948,7 @@ async function route() {
     if (parts[0] === 'medicore-decisions') return await viewEngineeringDecisionLog(content);
     if (parts[0] === 'medicore-ai') return await viewMediCoreAiAssistant(content, params);
     if (parts[0] === 'medicore-chat') return viewMediCoreChat(content);
+    if (parts[0] === 'downtime') return await viewDowntime(content, params);
     if (parts[0] === 'admin-console') return await viewAdminConsole(content);
     if (parts[0] === 'run') return await viewRun(content, Number(parts[1]));
     if (parts[0] === 'labels') return await viewLabels(content, params);
@@ -940,6 +964,29 @@ async function route() {
   } catch (e) {
     if (e.status !== 401 && e.status !== 428) content.replaceChildren(h('div', { class: 'banner bad' }, e.message));
   }
+}
+
+// Equipment downtime: how often devices are stopped, for how long, and the average time to repair.
+async function viewDowntime(el, params) {
+  const days = [30, 90, 365].includes(Number(params.days)) ? Number(params.days) : 90;
+  const d = await api('GET', `/api/downtime?days=${days}`);
+  const tile = (label, value) => h('div', { class: 'card' }, h('div', { class: 'muted small' }, translateUiText(label)), h('div', { style: 'font-size:1.6rem;font-weight:600' }, value == null ? '—' : String(value)));
+  const picker = h('select', { onchange: e => go(`#/downtime?days=${e.target.value}`) },
+    [[30, 'Last 30 days'], [90, 'Last 90 days'], [365, 'Last 12 months']].map(([v, t]) => h('option', { value: v, selected: v === days }, translateUiText(t))));
+  const table = d.assets.length
+    ? h('table', { class: 'table' },
+        h('thead', {}, h('tr', {}, ['Asset', 'Stops', 'Downtime (hours)', 'Avg. repair time (hours)', 'Now', 'Last reason'].map(t => h('th', {}, translateUiText(t))))),
+        h('tbody', {}, d.assets.map(a => h('tr', {},
+          h('td', {}, h('a', { href: `#/assets/${a.asset_id}` }, a.asset_tag || `#${a.asset_id}`), a.description ? h('div', { class: 'small muted' }, a.description) : null),
+          h('td', {}, a.stops), h('td', {}, a.downtime_hours), h('td', {}, a.mttr_hours ?? '—'),
+          h('td', {}, a.currently_stopped ? translateUiText('Stopped') : translateUiText('Running')),
+          h('td', { class: 'small' }, a.last_reason || '')))))
+    : h('div', { class: 'card muted' }, translateUiText('No equipment stops in this period.'));
+  el.replaceChildren(
+    h('div', { class: 'page-head' }, h('h1', {}, translateUiText('Equipment Downtime')), picker),
+    h('div', { class: 'admin-console-grid' }, tile('Stops', d.totals.stops), tile('Total downtime (hours)', d.totals.downtime_hours),
+      tile('Avg. repair time (hours)', d.totals.mttr_hours), tile('Stopped now', d.totals.currently_stopped)),
+    table);
 }
 
 // System Console: administrator overview of the whole system (read-only snapshot + a few safe actions).
@@ -1869,7 +1916,8 @@ async function viewDetail(el, name, id) {
       const o = st.open;
       extraTop.push(h('div', { class: 'banner bad' },
         translateUiText('This equipment is STOPPED (Out of Service).'), o ? h('div', { class: 'small' }, `${translateUiText('Reason for stopping (write it by hand)')}: ${o.reason}`) : null,
-        o ? h('div', { class: 'small muted' }, `${o.stopped_at || ''} ${o.stopped_by ? '· ' + o.stopped_by : ''}`) : null));
+        o ? h('div', { class: 'small muted' }, `${o.stopped_at || ''} ${o.stopped_by ? '· ' + o.stopped_by : ''}`) : null,
+        o && o.work_order_id ? h('div', { class: 'small' }, h('a', { href: `#/work_orders/${o.work_order_id}` }, translateUiText('Open the linked work order'))) : null));
     }
     if (row.utl_since) extraTop.push(h('div', { class: 'banner bad' }, `UNABLE TO LOCATE since ${row.utl_since}. Scanning it in an inventory or completing work on it marks it located.`));
     const fl = await api('GET', `/api/assets/${id}/flags`).catch(() => ({ flags: [] }));
@@ -1892,8 +1940,13 @@ async function viewDetail(el, name, id) {
       h('a', { class: 'btn', href: `#/labels?ids=${row.id}` }, 'Print Label'));
     if (e.canWrite && row.status !== 'Out of Service') {
       actions.push(h('button', { class: 'btn danger', onclick: async () => {
-        const r = await promptBox('Stop device', [{ name: 'reason', label: 'Reason for stopping (write it by hand)', type: 'textarea', required: true }]); if (!r) return;
-        await api('POST', `/api/assets/${id}/stop`, r).then(() => { toast('Device stopped'); reload(); }).catch(fail);
+        const r = await promptBox('Stop device', [
+          { name: 'reason', label: 'Reason for stopping (write it by hand)', type: 'textarea', required: true },
+          { name: 'create_work_order', label: 'Also open a corrective work order with this reason', type: 'checkbox' }]); if (!r) return;
+        await api('POST', `/api/assets/${id}/stop`, r).then(res => {
+          toast(res.work_order_id ? 'Device stopped and work order opened' : 'Device stopped');
+          if (res.work_order_id) go(`#/work_orders/${res.work_order_id}`); else reload();
+        }).catch(fail);
       } }, 'Stop device'));
     }
     if (e.canWrite && row.status === 'Out of Service') {

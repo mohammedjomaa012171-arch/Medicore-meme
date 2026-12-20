@@ -7,6 +7,8 @@ const https = require('node:https');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const zlib = require('node:zlib');
+const { pipeline } = require('node:stream');
 
 const { entities, ROLES } = require('./schema');
 const dbm = require('./db');
@@ -29,6 +31,7 @@ const passwordReset = require('./lib/password-reset');
 const whatsapp = require('./lib/whatsapp');
 const assistantChat = require('./lib/assistant-chat');
 const adminConsole = require('./lib/admin-console');
+const downtime = require('./lib/downtime');
 const { HttpError } = crud;
 
 const VERSION = require('../package.json').version;
@@ -74,10 +77,26 @@ function securityHeaders(res) {
   if (config.https.enabled) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
 }
 
+const COMPRESSIBLE = /^(text\/|application\/json|image\/svg\+xml|application\/manifest\+json)/;
+const acceptsGzip = req => /\bgzip\b/.test(String(req && req.headers && req.headers['accept-encoding'] || ''));
 function send(res, status, body, type = 'application/json; charset=utf-8', extra = {}) {
-  const data = typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body);
-  res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', ...extra });
+  let data = typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body);
+  const headers = { 'Content-Type': type, 'Cache-Control': 'no-store', ...extra };
+  // Compress larger text/JSON responses: lists and the app script shrink to a fraction of their size.
+  if (data.length >= 1024 && COMPRESSIBLE.test(type) && acceptsGzip(res.req) && !headers['Content-Encoding']) {
+    data = zlib.gzipSync(data, { level: 4 });
+    headers['Content-Encoding'] = 'gzip'; headers.Vary = 'Accept-Encoding';
+  }
+  headers['Content-Length'] = Buffer.byteLength(data);
+  res.writeHead(status, headers);
   res.end(data);
+}
+
+// Stream a file; a read error after the headers are sent must close the response, not crash the server.
+function streamFile(res, file) {
+  pipeline(fs.createReadStream(file), res, err => {
+    if (err && !res.writableEnded) { console.error('[stream]', err.message); res.destroy(); }
+  });
 }
 
 function readBody(req, limit) {
@@ -238,7 +257,10 @@ function route(method, pattern, handler, opts = {}) {
 }
 
 // Public (no login)
-route('GET', '/api/health', () => ({ ok: true, version: VERSION }), { public: true });
+route('GET', '/api/health', () => {
+  try { db.prepare('SELECT 1').get(); } catch { throw new HttpError(503, 'Database unavailable'); }
+  return { ok: true, version: VERSION };
+}, { public: true });
 route('GET', '/api/setup/status', () => ({
   needsSetup: db.prepare('SELECT COUNT(*) n FROM users').get().n === 0,
   org_name: dbm.getSetting(db, 'org_name', 'Libre CMMS'), version: VERSION,
@@ -629,15 +651,15 @@ route('POST', '/api/assets/:id/utl', async (ctx, p) => {
 });
 route('GET', '/api/assets/:id/stop-status', (ctx, p) => {
   crud.get(ctx, 'assets', Number(p.id));
-  const open = db.prepare("SELECT id, reason, stopped_at, stopped_by FROM asset_stops WHERE asset_id = ? AND status = 'Stopped' ORDER BY id DESC LIMIT 1").get(Number(p.id));
+  const open = db.prepare("SELECT id, reason, stopped_at, stopped_by, work_order_id FROM asset_stops WHERE asset_id = ? AND status = 'Stopped' ORDER BY id DESC LIMIT 1").get(Number(p.id));
   return { open: open || null };
 });
 route('POST', '/api/assets/:id/stop', async (ctx, p) => {
   need(['admin', 'supervisor', 'technician'].includes(ctx.user.role));
   crud.get(ctx, 'assets', Number(p.id));
   const b = await jsonBody(ctx.req);
-  dbm.tx(db, () => logic.stopAsset(ctx, Number(p.id), b.reason));
-  return { row: crud.getRaw(db, 'assets', Number(p.id)) };
+  const out = dbm.tx(db, () => logic.stopAsset(ctx, Number(p.id), b.reason, { createWorkOrder: b.create_work_order === true }));
+  return { row: crud.getRaw(db, 'assets', Number(p.id)), work_order_id: out?.work_order_id ?? null };
 });
 route('POST', '/api/assets/:id/restore', async (ctx, p) => {
   need(['admin', 'supervisor', 'technician'].includes(ctx.user.role));
@@ -775,6 +797,11 @@ route('POST', '/api/notifications/read', (ctx) => {
 const SETTING_KEYS = ['org_name', 'portal_enabled', 'portal_message', 'sla_emergency_hours', 'sla_urgent_hours', 'sla_high_hours', 'public_url', 'label_code', 'label_qr_content', 'label_size', 'label_printer_station', 'label_material_spec', 'device_lookup_online',
   'smtp_host', 'smtp_port', 'smtp_security', 'smtp_user', 'smtp_from', 'smtp_from_name', 'smtp_reply_to', 'smtp_allow_self_signed',
   'email_utl_subject', 'email_utl_body', 'email_pm_subject', 'email_pm_body', 'pm_progress_auto', 'pm_progress_day', 'password_reset_enabled', 'po_approval_limit'];
+route('GET', '/api/downtime', (ctx) => {
+  need(ctx.user.role !== 'requester', 'Not available for requesters');
+  const days = Math.min(730, Math.max(1, Number(ctx.query.days) || 90));
+  return downtime.report(ctx, days, dataScope);
+});
 route('GET', '/api/system/state', () => ({ stop: systemStop() }), { public: true });
 // Status for the central panel. Requires the fleet token (or an administrator session), unlike the public state.
 route('GET', '/api/system/fleet-status', (ctx) => {
@@ -885,9 +912,17 @@ function serveStatic(req, res, pathname) {
   const etag = `"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}"`;
   if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag }); return res.end(); }
   // Always revalidate so upgrades take effect immediately; unchanged files return 304.
-  res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache', ETag: etag });
-  fs.createReadStream(file).pipe(res);
+  const headers = { 'Content-Type': type, 'Cache-Control': 'no-cache', ETag: etag };
+  if (COMPRESSIBLE.test(type) && st.size >= 1024 && acceptsGzip(req)) {
+    let gz = GZIP_CACHE.get(file);
+    if (!gz || gz.etag !== etag) { gz = { etag, buf: zlib.gzipSync(fs.readFileSync(file), { level: 9 }) }; GZIP_CACHE.set(file, gz); }
+    res.writeHead(200, { ...headers, 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding', 'Content-Length': gz.buf.length });
+    return res.end(gz.buf);
+  }
+  res.writeHead(200, { ...headers, 'Content-Length': st.size });
+  streamFile(res, file);
 }
+const GZIP_CACHE = new Map();
 
 async function handle(req, res) {
   securityHeaders(res);
@@ -934,7 +969,7 @@ async function handle(req, res) {
       if (!fs.existsSync(result.__file)) throw new HttpError(404, 'File missing on server');
       res.writeHead(200, { 'Content-Type': result.type, 'Cache-Control': 'private, no-store',
         'Content-Disposition': `${result.inline ? 'inline' : 'attachment'}; filename="${result.filename.replace(/"/g, '')}"` });
-      return fs.createReadStream(result.__file).pipe(res);
+      return streamFile(res, result.__file);
     }
     send(res, 200, result ?? { ok: true }, undefined, extra);
   } catch (err) {
@@ -999,7 +1034,23 @@ function start() {
   });
   setTimeout(jobs, 5000);
   setInterval(jobs, 60 * 60e3);
-  const shutdown = () => { console.log('Shutting down...'); server.close(); try { db.close(); } catch {} process.exit(0); };
+  // A stray error in a timer or stream is logged and the service keeps running. A crash loop (5 in a minute)
+  // still exits so the Windows task / systemd restarts it cleanly.
+  const recent = [];
+  const survive = (kind) => (err) => {
+    console.error(new Date().toISOString(), `[${kind}]`, err && err.stack || err);
+    const now = Date.now(); recent.push(now); while (recent.length && now - recent[0] > 60e3) recent.shift();
+    if (recent.length >= 5) { console.error('[fatal] repeated errors, exiting for a clean restart'); process.exit(1); }
+  };
+  process.on('uncaughtException', survive('uncaughtException'));
+  process.on('unhandledRejection', survive('unhandledRejection'));
+  server.keepAliveTimeout = 65e3;
+  const shutdown = () => {
+    console.log('Shutting down...');
+    const finish = () => { try { db.close(); } catch {} process.exit(0); };
+    server.close(finish);                 // let requests in progress finish
+    setTimeout(finish, 8000).unref();     // but never hang
+  };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
 }

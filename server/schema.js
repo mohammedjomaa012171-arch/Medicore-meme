@@ -588,6 +588,7 @@ const entities = {
       { name: 'restored_at', label: 'Restored at', type: 'datetime', list: true },
       { name: 'restored_by', label: 'Restored by', type: 'text' },
       { name: 'restore_note', label: 'Restore note', type: 'textarea' },
+      { name: 'work_order_id', label: 'Work Order', type: 'ref', ref: 'work_orders', list: true },
     ],
   },
   utl_events: {
