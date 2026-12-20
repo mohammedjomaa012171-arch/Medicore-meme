@@ -24,12 +24,22 @@ async function startServer(preload) {
   let log = ''; child.stdout.on('data', d => { log += d; }); child.stderr.on('data', d => { log += d; });
   const base = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 40; i++) { try { if ((await fetch(base + '/api/health')).ok) break; } catch { /* not up yet */ } await sleep(150); }
-  return { child, base, dir, log: () => log, stop: () => { child.kill(); fs.rmSync(dir, { recursive: true, force: true }); } };
+  const stop = async () => {
+    // On Windows, SQLite can keep files locked until the child process has fully closed.
+    // Wait for the process and its stdio handles before removing its temporary directory.
+    if (child.exitCode === null && child.signalCode === null) {
+      const closed = new Promise(resolve => child.once('close', resolve));
+      child.kill();
+      await closed;
+    }
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  };
+  return { child, base, dir, log: () => log, stop };
 }
 
 test('a stray uncaught error is logged and the server keeps answering', async (t) => {
   const s = await startServer("setTimeout(() => { throw new Error('boom-test'); }, 1500);");
-  t.after(() => s.stop());
+  t.after(async () => s.stop());
   await sleep(2500);
   const res = await fetch(s.base + '/api/health');
   assert.equal(res.status, 200, 'server must still be up');
@@ -39,7 +49,7 @@ test('a stray uncaught error is logged and the server keeps answering', async (t
 
 test('a crash loop exits so the supervisor can restart it cleanly', async (t) => {
   const s = await startServer("let n = 0; const t = setInterval(() => { if (++n > 8) clearInterval(t); else setImmediate(() => { throw new Error('loop'); }); }, 1200);");
-  t.after(() => s.stop());
+  t.after(async () => s.stop());
   const code = await new Promise(r => { const to = setTimeout(() => r('timeout'), 15000); s.child.on('exit', c => { clearTimeout(to); r(c); }); });
   assert.equal(code, 1);
   assert.match(s.log(), /repeated errors/);
@@ -47,7 +57,7 @@ test('a crash loop exits so the supervisor can restart it cleanly', async (t) =>
 
 test('responses are compressed when asked, identical after decompression, and health checks the database', async (t) => {
   const s = await startServer();
-  t.after(() => s.stop());
+  t.after(async () => s.stop());
   const raw = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'app.js'));
   const plain = await fetch(s.base + '/js/app.js', { headers: { 'Accept-Encoding': 'identity' } });
   assert.equal(plain.headers.get('content-encoding'), null);
