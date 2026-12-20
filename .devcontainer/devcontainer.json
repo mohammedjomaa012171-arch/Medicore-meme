@@ -1,0 +1,16 @@
+{
+  "name": "MediCore CMMS (trial)",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" }
+  },
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": {
+      "label": "MediCore CMMS",
+      "onAutoForward": "openPreview",
+      "visibility": "private"
+    }
+  },
+  "postStartCommand": "LIBRE_PORT=8080 LIBRE_HOST=0.0.0.0 nohup node server/server.js > /tmp/medicore.log 2>&1 &"
+}
