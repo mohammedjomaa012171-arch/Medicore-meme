@@ -1,9 +1,6 @@
 {
   "name": "MediCore CMMS (trial)",
-  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
-  "features": {
-    "ghcr.io/devcontainers/features/node:1": { "version": "22" }
-  },
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
   "forwardPorts": [8080],
   "portsAttributes": {
     "8080": {
