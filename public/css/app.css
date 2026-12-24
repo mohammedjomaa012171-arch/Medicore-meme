@@ -1,5 +1,5 @@
 /* Libre CMMS - Copyright (C) 2026 CreativeMed LLC - AGPL-3.0-or-later */
-/* MediCore MEME visual identity: navy sidebar, orange accent, blue actions (sampled from MEME dashboard and QR screens) */
+/* MediCore visual identity: navy sidebar, orange accent, blue actions (navy sidebar, orange accent) */
 :root {
   --navy: #03142a; --navy-2: #0b2a4f; --orange: #ff8000; --orange-2: #f07000; --blue: #0070ff; --blue-2: #0058cc;
   --brand: #0070ff; --brand-2: #0058cc; --brand-ink: #ffffff;
@@ -478,7 +478,7 @@ html[dir="rtl"] #portal details summary { cursor:pointer; }
   .label-request-controls label, .label-request-controls input, .label-request-controls select, .label-request-controls .btn { width:100%; }
 }
 
-/* MediCore CMMS: MEME-style header, quick actions and KPI tiles */
+/* MediCore CMMS: header, quick actions and KPI tiles */
 .hospital-id { display: flex; align-items: center; gap: .55rem; padding-inline-end: .75rem; border-inline-end: 1px solid var(--line); line-height: 1.25; }
 .hospital-id strong { color: var(--navy); font-size: .95rem; }
 .hospital-mark { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: #e8f2ff; color: var(--blue); font-size: 1.05rem; }
@@ -636,3 +636,52 @@ tbody tr:hover { background: #f3f8ff; }
   .more-list { inset-inline-end: auto; inset-inline-start: 0; }
 }
 @media (max-width: 520px) { .kpis-main { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpis-main .kpi { flex-direction: column; align-items: flex-start; padding: .8rem; } .kpis-main .kpi .v { font-size: 1.7rem; } }
+
+/* ===== Header pills, hero banner, colored key numbers ===== */
+.lang-pill { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; background: var(--panel); cursor: pointer; font: inherit; }
+.lang-pill span { padding: .2rem .65rem; border-radius: 999px; font-weight: 700; font-size: .8rem; color: var(--muted); }
+.lang-pill span.on { background: linear-gradient(90deg, var(--orange), var(--orange-2)); color: #fff; }
+.theme-btn { font-size: 1.1rem; }
+.hero { border-radius: 16px; padding: 1.4rem 1.6rem; margin-bottom: 1rem; color: #fff; background: linear-gradient(120deg, #03142a 0%, #0b2a4f 55%, #0b5bd3 100%); position: relative; overflow: hidden; }
+.hero::after { content: ''; position: absolute; inset-inline-end: -40px; bottom: -60px; width: 260px; height: 260px; border-radius: 50%; border: 28px solid rgba(255,128,0,.55); }
+.hero-title { font-size: 2rem; font-weight: 800; letter-spacing: -.01em; }
+.hero-title::first-letter { color: #fff; }
+.hero-sub { color: #ffb066; font-weight: 700; }
+.hero-org { opacity: .8; font-size: .9rem; margin-top: .3rem; }
+.kpis-main .kpi { background: linear-gradient(135deg, #eaf3ff, #fff); }
+.kpis-main .kpi.ok { background: linear-gradient(135deg, #e6f7ee, #fff); }
+.kpis-main .kpi.warn { background: linear-gradient(135deg, #fff3e5, #fff); }
+.kpis-main .kpi.bad { background: linear-gradient(135deg, #fdecea, #fff); }
+.briefing-text { font-size: 1.05rem; line-height: 1.8; }
+
+/* ===== Night mode ===== */
+html[data-theme="dark"] { color-scheme: dark; --bg: #0b1220; --panel: #131c2e; --ink: #e6edf7; --muted: #93a4bd; --line: #243049; --info-bg: #14243d; --ok-bg: #0f2b1d; --bad-bg: #331618; --warn-bg: #33230f; --brand-2: #5aa2ff; --navy: #e6edf7; --shadow: 0 1px 2px rgba(0,0,0,.4); }
+html[data-theme="dark"] body { background: var(--bg); color: var(--ink); }
+html[data-theme="dark"] a { color: #7db4ff; }
+html[data-theme="dark"] input[type=text], html[data-theme="dark"] input[type=search], html[data-theme="dark"] input[type=password], html[data-theme="dark"] input[type=email],
+html[data-theme="dark"] input[type=number], html[data-theme="dark"] input[type=date], html[data-theme="dark"] input[type=datetime-local], html[data-theme="dark"] select, html[data-theme="dark"] textarea {
+  background: #0e1626; color: var(--ink); border-color: #2c3b58; }
+html[data-theme="dark"] .btn { background: #18233a; color: var(--ink); border-color: #2c3b58; }
+html[data-theme="dark"] .btn:hover { background: #20304d; }
+html[data-theme="dark"] .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+html[data-theme="dark"] .btn.danger { color: #ff8a84; border-color: #6b2b2b; }
+html[data-theme="dark"] .top, html[data-theme="dark"] .mobile-nav { background: rgba(19,28,46,.97); border-color: var(--line); }
+html[data-theme="dark"] .hospital-id strong, html[data-theme="dark"] .kpi .v, html[data-theme="dark"] h1, html[data-theme="dark"] h2, html[data-theme="dark"] h3 { color: var(--ink); }
+html[data-theme="dark"] table th { background: #18233a; color: var(--muted); }
+html[data-theme="dark"] tbody tr:hover { background: #18233a; }
+html[data-theme="dark"] td, html[data-theme="dark"] th { border-color: var(--line); }
+html[data-theme="dark"] .kpis-main .kpi, html[data-theme="dark"] .kpis-main .kpi.ok, html[data-theme="dark"] .kpis-main .kpi.warn, html[data-theme="dark"] .kpis-main .kpi.bad { background: var(--panel); }
+html[data-theme="dark"] .kpi-ic { background: #14305a; }
+html[data-theme="dark"] .pill { background: #1f2c47; color: var(--ink); }
+html[data-theme="dark"] .banner.info { background: var(--info-bg); color: var(--ink); }
+html[data-theme="dark"] .more-list .btn:hover { background: #20304d; }
+html[data-theme="dark"] .mobile-nav a.active { background: #1c2b48; }
+html[data-theme="dark"] .tabs .count { background: #243049; }
+html[data-theme="dark"] .dropdown { background: var(--panel); border-color: var(--line); }
+html[data-theme="dark"] .dropdown .item:hover { background: #18233a; }
+html[data-theme="dark"] .side { background: linear-gradient(180deg, #060d1a 0%, #0a1830 100%); }
+html[data-theme="dark"] .hero { background: linear-gradient(120deg, #060d1a 0%, #0b2a4f 60%, #0a4bb0 100%); }
+html[data-theme="dark"] .side a { color: #d6e2f0; }
+html[data-theme="dark"] .side a.active, html[data-theme="dark"] .side a:hover { color: #fff; }
+html[data-theme="dark"] .more-list a, html[data-theme="dark"] .more-list .btn { color: var(--ink); }
+.hero::after { width: 170px; height: 170px; border-width: 20px; bottom: -70px; inset-inline-end: -30px; }

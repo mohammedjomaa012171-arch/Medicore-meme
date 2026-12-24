@@ -654,6 +654,12 @@ route('GET', '/api/assets/:id/stop-status', (ctx, p) => {
   const open = db.prepare("SELECT id, reason, stopped_at, stopped_by, work_order_id FROM asset_stops WHERE asset_id = ? AND status = 'Stopped' ORDER BY id DESC LIMIT 1").get(Number(p.id));
   return { open: open || null };
 });
+route('GET', '/api/assets/:id/briefing', (ctx, p) => {
+  crud.get(ctx, 'assets', Number(p.id));
+  const lang = ctx.query.lang === 'en' ? 'en' : 'ar';
+  const d = require('./lib/briefing').load(db, Number(p.id));
+  return { text: require('./lib/briefing').compose(d, lang), lang };
+});
 route('POST', '/api/assets/:id/stop', async (ctx, p) => {
   need(['admin', 'supervisor', 'technician'].includes(ctx.user.role));
   crud.get(ctx, 'assets', Number(p.id));

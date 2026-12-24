@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="MediCore CMMS">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="MediCore">
   <rect width="64" height="64" rx="16" fill="#03142a"/>
   <path d="M32 52 C14 39 7 29 10 20 C13 11 24 9 32 19 C40 9 51 11 54 20 C57 29 50 39 32 52 Z" fill="none" stroke="#ff8000" stroke-width="4.5" stroke-linejoin="round"/>
   <path d="M12 31 H23 L27 24 L32 37 L36 27 L39 31 H52" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
