@@ -17,3 +17,10 @@ test('briefing for a quiet device', () => {
   assert.match(compose(base, 'en'), /no open work orders/);
   assert.match(compose(base, 'en'), /No completed maintenance/);
 });
+
+test('health score lists every deduction', () => {
+  const { health } = require('../server/lib/briefing');
+  assert.equal(health(base).score, 100);
+  const h = health({ ...base, openStop: { reason: 'x', stopped_at: 'x' }, openWos: [{}, {}], nextPm: '2026-01-01' });
+  assert.equal(h.score, 100 - 40 - 20 - 20); assert.equal(h.factors.length, 3);
+});

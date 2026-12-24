@@ -38,6 +38,16 @@ function compose(d, lang = 'ar') {
   return lines.join(' ');
 }
 
+// 0-100 condition score from recorded facts; each deduction is listed so the number can be explained.
+function health(d) {
+  const f = [], now = d.now;
+  if (d.openStop) f.push({ en: 'Stopped', ar: 'متوقف', delta: -40 });
+  if (d.openWos.length) f.push({ en: `${d.openWos.length} open work order(s)`, ar: `${d.openWos.length} أمر عمل مفتوح`, delta: -Math.min(30, 10 * d.openWos.length) });
+  if (d.nextPm && Date.parse(d.nextPm) < now) f.push({ en: 'Preventive maintenance overdue', ar: 'صيانة وقائية متأخرة', delta: -20 });
+  if (d.asset.is_test_equipment && d.asset.cal_due_date && Date.parse(d.asset.cal_due_date) < now) f.push({ en: 'Calibration overdue', ar: 'معايرة منتهية', delta: -20 });
+  const score = Math.max(0, 100 + f.reduce((a, x) => a + x.delta, 0));
+  return { score, factors: f };
+}
 function load(db, assetId, now = Date.now()) {
   const asset = db.prepare('SELECT id, asset_tag, description, status, is_test_equipment, cal_due_date FROM assets WHERE id = ?').get(assetId);
   const openWos = db.prepare("SELECT wo_number, problem FROM work_orders WHERE asset_id = ? AND status NOT IN ('Completed','Closed','Cancelled') ORDER BY id DESC").all(assetId);
@@ -46,4 +56,4 @@ function load(db, assetId, now = Date.now()) {
   const pm = db.prepare('SELECT MIN(next_due) AS n FROM pm_schedules WHERE asset_id = ? AND active = 1').get(assetId);
   return { asset, openWos, lastDone, openStop, nextPm: pm && pm.n, now };
 }
-module.exports = { compose, load };
+module.exports = { compose, load, health };

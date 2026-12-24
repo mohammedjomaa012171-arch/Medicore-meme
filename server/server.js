@@ -658,7 +658,8 @@ route('GET', '/api/assets/:id/briefing', (ctx, p) => {
   crud.get(ctx, 'assets', Number(p.id));
   const lang = ctx.query.lang === 'en' ? 'en' : 'ar';
   const d = require('./lib/briefing').load(db, Number(p.id));
-  return { text: require('./lib/briefing').compose(d, lang), lang };
+  const B = require('./lib/briefing');
+  return { text: B.compose(d, lang), lang, health: B.health(d) };
 });
 route('POST', '/api/assets/:id/stop', async (ctx, p) => {
   need(['admin', 'supervisor', 'technician'].includes(ctx.user.role));

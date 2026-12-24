@@ -1,7 +1,7 @@
 /* MediCore PWA shell cache. API and authenticated data are never cached. */
 'use strict';
-const CACHE = 'medicore-shell-v3';
-const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/icon-192.svg', '/icon-512.svg', '/icon-maskable.svg', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/apple-touch-icon.png', '/css/app.css', '/js/app.js', '/js/barcode.js', '/js/qrcode.js', '/js/pwa.js'];
+const CACHE = 'medicore-shell-v4';
+const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/logo.jpg', '/icon.svg', '/icon-192.svg', '/icon-512.svg', '/icon-maskable.svg', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/apple-touch-icon.png', '/css/app.css', '/js/app.js', '/js/barcode.js', '/js/qrcode.js', '/js/pwa.js'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
 });

@@ -708,3 +708,44 @@ html[data-theme="dark"] .more-list a, html[data-theme="dark"] .more-list .btn { 
 .btn.primary { background: linear-gradient(180deg, #1a80ff, #0063e6); }
 .icon-btn.menu-btn { display: none; }
 @media (max-width: 900px) { .icon-btn.menu-btn { display: inline-grid; } }
+
+/* ===== Logo image ===== */
+.side .brand img, .logo img { border-radius: 20px; box-shadow: 0 8px 28px rgba(0,0,0,.35); max-width: 200px; }
+
+/* ===== Scan: camera frame, analysis screen, condition ring ===== */
+.scan-frame { position: relative; width: 100%; max-width: 480px; border-radius: 16px; overflow: hidden; display: none; background: #000; }
+.scan-frame.live { display: block; }
+.scan-video { width: 100%; display: block; }
+.c { position: absolute; width: 26px; height: 26px; border: 3px solid #29e0ff; filter: drop-shadow(0 0 6px #29e0ff); pointer-events: none; }
+.c.tl { top: 10px; left: 10px; border-right: 0; border-bottom: 0; border-top-left-radius: 8px; }
+.c.tr { top: 10px; right: 10px; border-left: 0; border-bottom: 0; border-top-right-radius: 8px; }
+.c.bl { bottom: 10px; left: 10px; border-right: 0; border-top: 0; border-bottom-left-radius: 8px; }
+.c.br { bottom: 10px; right: 10px; border-left: 0; border-top: 0; border-bottom-right-radius: 8px; }
+.hud-beam { position: absolute; left: 0; right: 0; height: 3px; top: 0; background: linear-gradient(90deg, transparent, #29e0ff, transparent); box-shadow: 0 0 18px 4px rgba(41,224,255,.6); animation: beam 1.6s ease-in-out infinite alternate; pointer-events: none; }
+@keyframes beam { from { top: 6%; } to { top: 94%; } }
+.hud { background: linear-gradient(160deg, #04122a, #0a2547); color: #cfeaff; border-color: #123a66; }
+.hud-frame { position: relative; height: 170px; border-radius: 14px; background: radial-gradient(circle at 50% 50%, rgba(41,224,255,.18), transparent 65%), repeating-linear-gradient(0deg, rgba(41,224,255,.06) 0 1px, transparent 1px 14px); display: grid; place-items: center; overflow: hidden; }
+.hud-core { color: #29e0ff; animation: pulse 1.2s ease-in-out infinite; filter: drop-shadow(0 0 10px #29e0ff); }
+@keyframes pulse { 50% { transform: scale(1.12); opacity: .75; } }
+.hud-steps { list-style: none; margin: .9rem 0 0; padding: 0; display: grid; gap: .4rem; font-family: ui-monospace, Consolas, monospace; font-size: .85rem; }
+.hud-steps li { opacity: .3; display: flex; align-items: center; gap: .6rem; transition: opacity .25s; }
+.hud-steps li.on { opacity: 1; } .hud-steps li.done { opacity: .75; }
+.hud-steps .dot { width: 9px; height: 9px; border-radius: 50%; border: 2px solid #29e0ff; }
+.hud-steps li.on .dot { animation: pulse .6s infinite; background: #29e0ff; }
+.hud-steps li.done .dot { background: #3ddc84; border-color: #3ddc84; animation: none; }
+.reveal > * { animation: revealUp .5s cubic-bezier(.2,.8,.2,1) both; }
+.reveal > *:nth-child(2) { animation-delay: .12s; }
+@keyframes revealUp { from { opacity: 0; transform: translateY(18px) scale(.98); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+.briefing-top { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+.gauge { position: relative; width: 132px; height: 132px; border: 0; background: transparent; padding: 0; cursor: pointer; flex: 0 0 auto; color: var(--ink); }
+.gauge-svg { width: 100%; height: 100%; }
+.g-bg { fill: none; stroke: var(--line); stroke-width: 9; }
+.g-fg { fill: none; stroke-width: 9; stroke-linecap: round; filter: drop-shadow(0 0 5px currentColor); }
+.g-fg.ok { stroke: #19b864; color: #19b864; } .g-fg.warn { stroke: #ff8000; color: #ff8000; } .g-fg.bad { stroke: #e53935; color: #e53935; }
+.g-label { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.g-num { font-size: 2rem; font-weight: 800; line-height: 1; }
+.g-label small { font-size: .7rem; color: var(--muted); }
+.g-why { position: absolute; top: 100%; inset-inline-start: 0; z-index: 5; min-width: 220px; text-align: start; font-size: .82rem; padding: .6rem .8rem; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(16,24,40,.18); }
+.g-why[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .hud-beam, .hud-core, .hud-steps .dot { animation: none !important; } .reveal > * { animation: none !important; } }
+.side .brand img, .logo img { max-width: 150px; }

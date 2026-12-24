@@ -651,7 +651,7 @@ async function boot() {
 
 function authShell(title, ...kids) {
   $('#app').replaceChildren(h('div', { class: 'auth' }, h('div', { class: 'card stack' },
-    h('div', { class: 'logo' }, h('img', { src: '/medicore-logo.svg', alt: 'MediCore' })),
+    h('div', { class: 'logo' }, h('img', { src: '/logo.jpg', alt: 'MediCore' })),
     h('div', { class: 'auth-tools' }, languageButton()),
     h('h1', { class: 'auth-title' }, title),
     ...kids,
@@ -889,7 +889,7 @@ async function startApp() {
     section('Help', [navLink('/portal', 'Service Request Portal', '_blank'), navLink('#/about', 'About MediCore')], false),
   ].filter(Boolean);
   const side = h('nav', { class: 'side', id: 'main-nav', 'aria-label': 'Main navigation' },
-    h('div', { class: 'brand' }, h('img', { src: '/medicore-logo-light.svg', alt: 'MediCore' })),
+    h('div', { class: 'brand' }, h('img', { src: '/logo.jpg', alt: 'MediCore' })),
     notReq ? h('div', { class: 'nav-main' }, ...essentials.filter(Boolean)) : null,
     notReq ? h('details', { class: 'nav-more' }, h('summary', {}, icon('grid'), h('span', {}, 'More')), ...moreSections) : moreSections.map(x => { x.open = true; return x; }));
   const searchBox = h('input', { type: 'search', placeholder: 'Search assets, work orders, models, documents…' });
@@ -2938,7 +2938,7 @@ async function viewInventory(el, id) {
     try {
       const det = new window.BarcodeDetector();
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-      video.srcObject = stream; video.style.display = ''; await video.play();
+      video.srcObject = stream; video.style.display = ''; frame.classList.add('live'); await video.play();
       timer = setInterval(async () => {
         const c = (await det.detect(video).catch(() => []))[0];
         if (c && c.rawValue !== lastCam && !busy) { lastCam = c.rawValue; doScan(c.rawValue); setTimeout(() => { lastCam = ''; }, 3000); }
@@ -3212,7 +3212,8 @@ async function viewPmPlanner(el, params) {
 
 function viewScan(el) {
   const inp = h('input', { type: 'text', placeholder: 'Asset tag, control # or serial #', autofocus: true });
-  const video = h('video', { playsinline: true, muted: true, style: 'width:100%;max-width:480px;border-radius:8px;display:none;background:#000' });
+  const video = h('video', { playsinline: true, muted: true, class: 'scan-video', style: 'display:none' });
+  const frame = h('div', { class: 'scan-frame' }, video, h('div', { class: 'hud-beam' }), h('i', { class: 'c tl' }), h('i', { class: 'c tr' }), h('i', { class: 'c bl' }), h('i', { class: 'c br' }));
   const msg = h('div', { class: 'muted small' });
   const result = h('div', { class: 'stack' });
   let busy = false;
@@ -3224,20 +3225,23 @@ function viewScan(el) {
     try {
       const r = await api('GET', '/api/lookup/asset?' + qs({ code }));
       stop();
-      const { row } = await api('GET', `/api/e/assets/${r.id}`);
+      const hud = scanHud(); result.replaceChildren(hud.el);
+      beep(660, .08);
+      const [{ row }, brief] = await Promise.all([api('GET', `/api/e/assets/${r.id}`), briefingCard(r.id, false), hud.run()]);
       msg.textContent = '';
-      const brief = await briefingCard(r.id);
-      result.replaceChildren(assetSummaryCard(row), brief);
+      beep(990, .12); try { navigator.vibrate && navigator.vibrate([30, 40, 30]); } catch { /* ignore */ }
+      result.replaceChildren(assetSummaryCard(row), brief.el);
+      result.classList.add('reveal'); brief.start();
     } catch (e) { msg.textContent = e.message; } finally { busy = false; }
   };
   let stream = null; let timer = null;
-  const stop = () => { if (stream) stream.getTracks().forEach(t => t.stop()); clearInterval(timer); stream = null; };
+  const stop = () => { if (stream) stream.getTracks().forEach(t => t.stop()); clearInterval(timer); stream = null; frame.classList.remove('live'); };
   const camera = async () => {
     if (!('BarcodeDetector' in window)) { msg.textContent = 'This browser does not support camera barcode scanning. Use a USB/Bluetooth barcode scanner (it types into the box) or enter the tag.'; return; }
     try {
       const det = new window.BarcodeDetector();
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-      video.srcObject = stream; video.style.display = ''; await video.play();
+      video.srcObject = stream; video.style.display = ''; frame.classList.add('live'); await video.play();
       msg.textContent = 'Point the camera at the asset barcode or QR code…';
       timer = setInterval(async () => {
         const codes = await det.detect(video).catch(() => []);
@@ -3255,7 +3259,7 @@ function viewScan(el) {
     h('div', { class: 'scan-layout' },
       h('div', { class: 'card stack scan-input' },
         h('form', { class: 'toolbar', onsubmit: e => { e.preventDefault(); find(inp.value.trim()); } }, inp, h('button', { class: 'btn primary' }, 'Find')),
-        h('button', { class: 'btn scan-cam', onclick: camera }, '\u{1F4F7} Scan with camera'), video, msg),
+        h('button', { class: 'btn scan-cam', onclick: camera }, icon('scan', 18), ' ', translateUiText('Scan with camera')), frame, msg),
       result));
 }
 
@@ -3263,7 +3267,7 @@ function viewScan(el) {
 async function briefingCard(assetId) {
   const lang = currentUiLanguage();
   const b = await api('GET', `/api/assets/${assetId}/briefing?lang=${lang}`).catch(() => null);
-  if (!b) return h('div');
+  if (!b) return { el: h('div'), start() {} };
   const canSpeak = 'speechSynthesis' in window;
   const speak = () => {
     if (!canSpeak) return;
@@ -3275,13 +3279,56 @@ async function briefingCard(assetId) {
   const voiceOn = () => { try { return localStorage.getItem('medicore.voice') !== 'off'; } catch { return true; } };
   const toggle = h('label', { class: 'small muted' }, h('input', { type: 'checkbox', checked: voiceOn() ? true : null,
     onchange: e => { try { localStorage.setItem('medicore.voice', e.target.checked ? 'on' : 'off'); } catch { /* ignore */ } } }), ' ', translateUiText('Read it aloud automatically'));
-  if (canSpeak && voiceOn()) { try { speak(); } catch { /* the browser may need a tap first */ } }
-  return h('div', { class: 'card briefing' },
-    h('h3', {}, translateUiText('Device briefing')),
-    h('p', { class: 'briefing-text', dir: 'auto' }, b.text),
+  const g = healthGauge(b.health, lang);
+  const el = h('div', { class: 'card briefing' },
+    h('div', { class: 'briefing-top' }, g.el, h('div', {}, h('h3', {}, translateUiText('Device briefing')),
+      h('p', { class: 'briefing-text', dir: 'auto' }, b.text))),
     h('div', { class: 'toolbar' },
       canSpeak ? h('button', { class: 'btn primary', type: 'button', onclick: speak }, translateUiText('Listen')) : h('span', { class: 'muted small' }, translateUiText('This browser cannot read aloud.')),
       canSpeak ? h('button', { class: 'btn', type: 'button', onclick: () => speechSynthesis.cancel() }, translateUiText('Stop')) : null, toggle));
+  return { el, start() { g.start(); if (canSpeak && voiceOn()) { try { speak(); } catch { /* the browser may need a tap first */ } } } };
+}
+
+// Condition ring: counts up to the score; tapping it lists exactly what lowered the score.
+function healthGauge(hl, lang) {
+  const score = hl ? hl.score : 100, R = 52, C = 2 * Math.PI * R;
+  const tone = score >= 80 ? 'ok' : score >= 50 ? 'warn' : 'bad';
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 120 120'); svg.setAttribute('class', 'gauge-svg');
+  svg.innerHTML = `<circle cx="60" cy="60" r="${R}" class="g-bg"/><circle cx="60" cy="60" r="${R}" class="g-fg ${tone}" stroke-dasharray="${C}" stroke-dashoffset="${C}" transform="rotate(-90 60 60)"/>`;
+  const num = h('span', { class: 'g-num' }, '0');
+  const why = h('div', { class: 'g-why', hidden: true }, (hl && hl.factors.length ? hl.factors.map(f => h('div', {}, `${f.delta}  ${lang === 'ar' ? f.ar : f.en}`)) : [h('div', {}, lang === 'ar' ? 'لا توجد ملاحظات' : 'No issues recorded')]));
+  const el = h('button', { type: 'button', class: 'gauge', title: lang === 'ar' ? 'اضغط لمعرفة السبب' : 'Tap for the reason', onclick: () => { why.hidden = !why.hidden; } },
+    svg, h('span', { class: 'g-label' }, num, h('small', {}, lang === 'ar' ? 'سلامة الجهاز' : 'Condition')), why);
+  return { el, start() {
+    const fg = svg.querySelector('.g-fg'), t0 = performance.now(), dur = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1100;
+    const tick = t => { const k = dur ? Math.min(1, (t - t0) / dur) : 1, e = 1 - Math.pow(1 - k, 3);
+      num.textContent = Math.round(score * e); fg.setAttribute('stroke-dashoffset', C * (1 - (score / 100) * e)); if (k < 1) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  } };
+}
+
+// Sci-fi analysis screen shown for a moment while the device record is gathered.
+function scanHud() {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ar = currentUiLanguage() === 'ar';
+  const steps = ar ? ['تحديد الجهاز', 'قراءة سجل الصيانة', 'فحص أوامر العمل', 'تحليل الحالة'] : ['Identifying device', 'Reading maintenance history', 'Checking work orders', 'Analysing condition'];
+  const lines = steps.map(t => h('li', {}, h('span', { class: 'dot' }), t));
+  const el = h('div', { class: 'card hud' }, h('div', { class: 'hud-frame' }, h('div', { class: 'hud-beam' }), h('i', { class: 'c tl' }), h('i', { class: 'c tr' }), h('i', { class: 'c bl' }), h('i', { class: 'c br' }),
+    h('div', { class: 'hud-core' }, icon('scan', 56))), h('ul', { class: 'hud-steps' }, lines));
+  return { el, run: () => new Promise(res => {
+    const gap = reduce ? 0 : 380; let i = 0;
+    const next = () => { if (i > 0) lines[i - 1].classList.add('done'); if (i >= lines.length) return setTimeout(res, reduce ? 0 : 250); lines[i].classList.add('on'); i++; setTimeout(next, gap); };
+    next();
+  }) };
+}
+// Tiny WebAudio blip so the scan feels responsive; silent if the browser blocks audio.
+function beep(freq, len) {
+  try {
+    const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+    const c = beep.c || (beep.c = new A()), o = c.createOscillator(), g = c.createGain();
+    o.frequency.value = freq; g.gain.value = .04; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + len);
+  } catch { /* ignore */ }
 }
 
 // Asset card shown after a scan: identifies the equipment and gives the two employee actions.
