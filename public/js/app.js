@@ -31,6 +31,18 @@ function h(tag, attrs = {}, ...kids) {
   return el;
 }
 const debounce = (fn, ms = 250) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+// Keeps the main actions visible (primary or .keep, at most 3) and folds the rest into one "More actions" menu.
+function actionBar(list) {
+  const items = list.flat().filter(Boolean);
+  const keep = a => a.classList && (a.classList.contains('primary') || a.classList.contains('keep'));
+  const shown = items.filter(keep).slice(0, 3);
+  const rest = items.filter(a => !shown.includes(a));
+  if (rest.length < 2) return [...shown, ...rest];
+  const menu = h('details', { class: 'more-menu' }, h('summary', { class: 'btn' }, 'More actions'), h('div', { class: 'more-list' }, ...rest));
+  menu.addEventListener('click', e => { if (e.target.closest('.more-list a, .more-list button')) setTimeout(() => { menu.open = false; }); });
+  document.addEventListener('click', e => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+  return [...shown, menu];
+}
 const today = () => new Date().toISOString().slice(0, 10);
 const money = v => v == null || v === '' ? '' : Number(v).toLocaleString(undefined, { style: 'currency', currency: 'USD' });
 const num = v => v == null || v === '' ? '' : Number(v).toLocaleString(undefined, { maximumFractionDigits: 3 });
@@ -48,7 +60,7 @@ const UI_TEXT = {
     'People':'الفريق','Organization':'المؤسسة','Analysis':'التحليلات','Reports & KPIs':'التقارير ومؤشرات الأداء',
     'Audit Trail':'سجل التدقيق','Administration':'الإدارة','Settings & Backups':'الإعدادات والنسخ الاحتياطي',
     'Help':'المساعدة',
-    'Chat with MediCore AI':'الدردشة مع MediCore AI','System owner':'مالك النظام','Edit':'تعديل','Any':'أي','by':'بواسطة','Serial #':'الرقم التسلسلي','Cal Certificate #':'رقم شهادة المعايرة','This is test equipment':'هذا جهاز اختبار','Unable To Locate History':'سجل الأصول غير المعثور عليها','Documents & Knowledge':'المستندات والمعرفة','Financial & Lifecycle':'المالية ودورة الحياة','Complete & Sign':'إكمال وتوقيع','No active warranty or service contract - in-house / billable service.':'لا يوجد ضمان أو عقد صيانة ساري - خدمة داخلية أو قابلة للفوترة.','Guided procedures with automatic pass/fail against approved limits.':'إجراءات موجّهة مع نتيجة نجاح/فشل تلقائية وفق الحدود المعتمدة.','Add Similar':'إضافة مماثل','Add Work Order':'إضافة أمر عمل','Asset Tag':'رقم الأصل','Calibration due':'موعد المعايرة','Criticality':'درجة الأهمية','Components / Accessories':'المكونات / الملحقات','Financial':'المالية','History':'السجل','Inventory Scans':'مسحات الجرد','Lifecycle':'دورة الحياة','Network':'الشبكة','Owning Account':'الحساب المالك','Owning Department':'القسم المالك','Owning Facility':'المنشأة المالكة','Print Label':'طباعة الملصق','Transfer History':'سجل النقل','Test Equipment':'جهاز اختبار','Serial':'الرقم التسلسلي','Created':'أُنشئ','Updated':'حُدّث','Expected life (years)':'العمر المتوقع (سنوات)','Serial Number':'الرقم التسلسلي','All work orders':'كل أوامر العمل','Assigned To':'مُسنَد إلى','Awaiting sign-off':'بانتظار التوقيع','Current (not completed)':'الحالية (غير المكتملة)','Device Type':'نوع الجهاز','Due Date':'تاريخ الاستحقاق','Due from':'مستحق من','Due to':'مستحق حتى','New Work Order':'أمر عمل جديد','No technician assigned':'لم يُسنَد فني','Open PMs':'الصيانة الوقائية المفتوحة','Prev':'السابق','Next':'التالي','Reset filters':'إعادة ضبط الفلاتر','Unassigned':'غير مُسنَد','matching work order(s)':'أمر عمل مطابق','Cancel WO':'إلغاء أمر العمل','Complete':'إكمال','Follow-up WO':'أمر متابعة','Labor':'العمالة','Parts Used':'القطع المستخدمة','Reported problem':'المشكلة المُبلَّغ عنها','Request':'طلب','Sign':'توقيع','Start Test / Checklist':'بدء الاختبار / قائمة الفحص','Start Work':'بدء العمل','Testing':'قيد الاختبار','AI assistant':'المساعد الذكي','AI model':'نموذج المساعد الذكي','Action':'الإجراء','Active users by role':'المستخدمون النشطون حسب الدور','Assets out of service':'أجهزة خارج الخدمة','Database size':'حجم قاعدة البيانات','Integrations':'التكاملات','Last daily summary (day)':'آخر ملخص يومي (التاريخ)','Latest':'الأحدث','Node':'إصدار Node','Not configured':'غير مُعد','Not configured (no API key)':'غير مُعد (لا يوجد مفتاح API)','Running since':'يعمل منذ','System':'النظام','Uptime (min)':'مدة التشغيل (دقيقة)','Version':'الإصدار','WhatsApp':'واتساب','WhatsApp allowed numbers':'أرقام واتساب المسموح بها','When':'الوقت','Work now':'العمل الآن','Summary':'الملخص','Backups':'النسخ الاحتياطية','Overview of the whole system for the administrator. Secrets are never shown; only whether they are set.':'نظرة شاملة على النظام للمدير. لا تُعرض أي أسرار، وإنما فقط هل هي مُعدة أم لا.','Signed in':'تم الدخول','Also open a corrective work order with this reason':'افتح أيضاً أمر عمل تصحيحي بهذا السبب','Device stopped and work order opened':'تم إيقاف الجهاز وفتح أمر عمل','Open the linked work order':'فتح أمر العمل المرتبط','Equipment Downtime':'زمن توقف الأجهزة','Last 30 days':'آخر 30 يوماً','Last 90 days':'آخر 90 يوماً','Last 12 months':'آخر 12 شهراً','Stops':'عدد مرات التوقف','Downtime (hours)':'ساعات التوقف','Avg. repair time (hours)':'متوسط زمن الإصلاح (ساعات)','Total downtime (hours)':'إجمالي ساعات التوقف','Stopped now':'متوقفة الآن','Now':'الآن','Stopped':'متوقف','Running':'يعمل','Last reason':'آخر سبب','No equipment stops in this period.':'لا توجد توقفات للأجهزة في هذه الفترة.','Central multi-hospital panel':'لوحة المستشفيات المركزية','Lets the central panel see this hospital\'s status and stop or resume it. It can do nothing else. Create a new token to replace an old one.':'تتيح للوحة المركزية رؤية حالة هذا المستشفى وإيقافه أو استئنافه فقط، ولا تستطيع أي شيء آخر. أنشئ رمزاً جديداً لاستبدال القديم.','Access token is set up.':'رمز الوصول مُعد.','No access token yet.':'لا يوجد رمز وصول بعد.','Create access token':'إنشاء رمز الوصول','Revoke token':'إلغاء الرمز','System stopped':'النظام متوقف','The system is stopped by the administrator. Try again later or contact the administrator.':'أوقف المدير النظام مؤقتاً. حاول لاحقاً أو تواصل مع المدير.','Try again':'حاول مرة أخرى','Stop the system':'إيقاف النظام','Resume the system':'استئناف تشغيل النظام','Reason for stopping the system (write it by hand)':'سبب إيقاف النظام (اكتبه يدوياً)','The system is running. Stopping it blocks everyone except administrators until you resume.':'النظام يعمل. الإيقاف يمنع الجميع عدا المدير حتى تستأنف التشغيل.','System resumed':'تم استئناف تشغيل النظام','This equipment is STOPPED (Out of Service). The reason is in Stop History below.':'هذا الجهاز متوقف (خارج الخدمة). سبب التوقف موجود في سجل التوقف أدناه.','This equipment is STOPPED (Out of Service).':'هذا الجهاز متوقف (خارج الخدمة).','Stop device':'إيقاف الجهاز','Restore to service':'إعادة الجهاز للخدمة','Device stopped':'تم إيقاف الجهاز','Device restored to service':'تمت إعادة الجهاز للخدمة','Reason for stopping (write it by hand)':'سبب الإيقاف (اكتبه يدوياً)','Note (optional): what was done before returning it':'ملاحظة (اختيارية): ما الذي تم قبل إعادته للخدمة','Stop History':'سجل التوقف','Equipment Stop':'توقف جهاز','Equipment Stops':'توقفات الأجهزة','System Console':'لوحة النظام','Create backup now':'إنشاء نسخة احتياطية الآن','Send WhatsApp summary now':'إرسال ملخص واتساب الآن','Recent activity':'آخر النشاطات','Overdue PM schedules':'جداول صيانة وقائية متأخرة','Active sessions':'الجلسات النشطة','Database check':'فحص قاعدة البيانات','Stored backups':'النسخ الاحتياطية المحفوظة','Ask questions about your equipment and maintenance, in Arabic or English.':'اسأل عن الأجهزة والصيانة بالعربية أو الإنجليزية.','Ask about open work orders, out-of-service equipment, overdue maintenance…':'اسأل عن أوامر العمل المفتوحة والأجهزة خارج الخدمة والصيانة المتأخرة…','Send':'إرسال','MediCore AI can propose changes. Nothing changes until you confirm each proposed change.':'يمكن لـ MediCore AI اقتراح تغييرات. لا يتغير شيء حتى تؤكد كل تغيير مقترح.','Thinking…':'يفكر…','Confirm':'تأكيد','Dismiss':'تجاهل','Proposed change':'تغيير مقترح','Done: ':'تم: ','Change saved.':'تم حفظ التغيير.','Hello. Ask me about open work orders, out-of-service equipment or overdue maintenance.':'مرحباً. اسألني عن أوامر العمل المفتوحة أو الأجهزة خارج الخدمة أو الصيانة المتأخرة.',
+    'Chat with MediCore AI':'الدردشة مع MediCore AI','System owner':'مالك النظام','Fewer':'أقل','More actions':'المزيد من الإجراءات','More filters':'المزيد من الفلاتر','More numbers':'المزيد من الأرقام','PM completion (due so far this month)':'إنجاز الصيانة الوقائية (المستحق هذا الشهر)','Mean time to repair (90d)':'متوسط زمن الإصلاح (90 يوماً)','Open recalls':'استدعاءات مفتوحة','assets':'أجهزة','Failed tests (30d)':'اختبارات فاشلة (30 يوماً)','Test equipment cal due (30d)':'معايرة أجهزة الاختبار (30 يوماً)','Contracts expiring (90d)':'عقود تنتهي (90 يوماً)','Certifications expiring (60d)':'شهادات تنتهي (60 يوماً)','Unable To Locate assets':'أجهزة غير موجودة','Inventories in progress':'جرود قيد التنفيذ','New request':'طلب جديد','Register equipment':'تسجيل جهاز','Scan':'مسح','Home':'الرئيسية','Edit':'تعديل','Any':'أي','by':'بواسطة','Serial #':'الرقم التسلسلي','Cal Certificate #':'رقم شهادة المعايرة','This is test equipment':'هذا جهاز اختبار','Unable To Locate History':'سجل الأصول غير المعثور عليها','Documents & Knowledge':'المستندات والمعرفة','Financial & Lifecycle':'المالية ودورة الحياة','Complete & Sign':'إكمال وتوقيع','No active warranty or service contract - in-house / billable service.':'لا يوجد ضمان أو عقد صيانة ساري - خدمة داخلية أو قابلة للفوترة.','Guided procedures with automatic pass/fail against approved limits.':'إجراءات موجّهة مع نتيجة نجاح/فشل تلقائية وفق الحدود المعتمدة.','Add Similar':'إضافة مماثل','Add Work Order':'إضافة أمر عمل','Asset Tag':'رقم الأصل','Calibration due':'موعد المعايرة','Criticality':'درجة الأهمية','Components / Accessories':'المكونات / الملحقات','Financial':'المالية','History':'السجل','Inventory Scans':'مسحات الجرد','Lifecycle':'دورة الحياة','Network':'الشبكة','Owning Account':'الحساب المالك','Owning Department':'القسم المالك','Owning Facility':'المنشأة المالكة','Print Label':'طباعة الملصق','Transfer History':'سجل النقل','Test Equipment':'جهاز اختبار','Serial':'الرقم التسلسلي','Created':'أُنشئ','Updated':'حُدّث','Expected life (years)':'العمر المتوقع (سنوات)','Serial Number':'الرقم التسلسلي','All work orders':'كل أوامر العمل','Assigned To':'مُسنَد إلى','Awaiting sign-off':'بانتظار التوقيع','Current (not completed)':'الحالية (غير المكتملة)','Device Type':'نوع الجهاز','Due Date':'تاريخ الاستحقاق','Due from':'مستحق من','Due to':'مستحق حتى','New Work Order':'أمر عمل جديد','No technician assigned':'لم يُسنَد فني','Open PMs':'الصيانة الوقائية المفتوحة','Prev':'السابق','Next':'التالي','Reset filters':'إعادة ضبط الفلاتر','Unassigned':'غير مُسنَد','matching work order(s)':'أمر عمل مطابق','Cancel WO':'إلغاء أمر العمل','Complete':'إكمال','Follow-up WO':'أمر متابعة','Labor':'العمالة','Parts Used':'القطع المستخدمة','Reported problem':'المشكلة المُبلَّغ عنها','Request':'طلب','Sign':'توقيع','Start Test / Checklist':'بدء الاختبار / قائمة الفحص','Start Work':'بدء العمل','Testing':'قيد الاختبار','AI assistant':'المساعد الذكي','AI model':'نموذج المساعد الذكي','Action':'الإجراء','Active users by role':'المستخدمون النشطون حسب الدور','Assets out of service':'أجهزة خارج الخدمة','Database size':'حجم قاعدة البيانات','Integrations':'التكاملات','Last daily summary (day)':'آخر ملخص يومي (التاريخ)','Latest':'الأحدث','Node':'إصدار Node','Not configured':'غير مُعد','Not configured (no API key)':'غير مُعد (لا يوجد مفتاح API)','Running since':'يعمل منذ','System':'النظام','Uptime (min)':'مدة التشغيل (دقيقة)','Version':'الإصدار','WhatsApp':'واتساب','WhatsApp allowed numbers':'أرقام واتساب المسموح بها','When':'الوقت','Work now':'العمل الآن','Summary':'الملخص','Backups':'النسخ الاحتياطية','Overview of the whole system for the administrator. Secrets are never shown; only whether they are set.':'نظرة شاملة على النظام للمدير. لا تُعرض أي أسرار، وإنما فقط هل هي مُعدة أم لا.','Signed in':'تم الدخول','Also open a corrective work order with this reason':'افتح أيضاً أمر عمل تصحيحي بهذا السبب','Device stopped and work order opened':'تم إيقاف الجهاز وفتح أمر عمل','Open the linked work order':'فتح أمر العمل المرتبط','Equipment Downtime':'زمن توقف الأجهزة','Last 30 days':'آخر 30 يوماً','Last 90 days':'آخر 90 يوماً','Last 12 months':'آخر 12 شهراً','Stops':'عدد مرات التوقف','Downtime (hours)':'ساعات التوقف','Avg. repair time (hours)':'متوسط زمن الإصلاح (ساعات)','Total downtime (hours)':'إجمالي ساعات التوقف','Stopped now':'متوقفة الآن','Now':'الآن','Stopped':'متوقف','Running':'يعمل','Last reason':'آخر سبب','No equipment stops in this period.':'لا توجد توقفات للأجهزة في هذه الفترة.','Central multi-hospital panel':'لوحة المستشفيات المركزية','Lets the central panel see this hospital\'s status and stop or resume it. It can do nothing else. Create a new token to replace an old one.':'تتيح للوحة المركزية رؤية حالة هذا المستشفى وإيقافه أو استئنافه فقط، ولا تستطيع أي شيء آخر. أنشئ رمزاً جديداً لاستبدال القديم.','Access token is set up.':'رمز الوصول مُعد.','No access token yet.':'لا يوجد رمز وصول بعد.','Create access token':'إنشاء رمز الوصول','Revoke token':'إلغاء الرمز','System stopped':'النظام متوقف','The system is stopped by the administrator. Try again later or contact the administrator.':'أوقف المدير النظام مؤقتاً. حاول لاحقاً أو تواصل مع المدير.','Try again':'حاول مرة أخرى','Stop the system':'إيقاف النظام','Resume the system':'استئناف تشغيل النظام','Reason for stopping the system (write it by hand)':'سبب إيقاف النظام (اكتبه يدوياً)','The system is running. Stopping it blocks everyone except administrators until you resume.':'النظام يعمل. الإيقاف يمنع الجميع عدا المدير حتى تستأنف التشغيل.','System resumed':'تم استئناف تشغيل النظام','This equipment is STOPPED (Out of Service). The reason is in Stop History below.':'هذا الجهاز متوقف (خارج الخدمة). سبب التوقف موجود في سجل التوقف أدناه.','This equipment is STOPPED (Out of Service).':'هذا الجهاز متوقف (خارج الخدمة).','Stop device':'إيقاف الجهاز','Restore to service':'إعادة الجهاز للخدمة','Device stopped':'تم إيقاف الجهاز','Device restored to service':'تمت إعادة الجهاز للخدمة','Reason for stopping (write it by hand)':'سبب الإيقاف (اكتبه يدوياً)','Note (optional): what was done before returning it':'ملاحظة (اختيارية): ما الذي تم قبل إعادته للخدمة','Stop History':'سجل التوقف','Equipment Stop':'توقف جهاز','Equipment Stops':'توقفات الأجهزة','System Console':'لوحة النظام','Create backup now':'إنشاء نسخة احتياطية الآن','Send WhatsApp summary now':'إرسال ملخص واتساب الآن','Recent activity':'آخر النشاطات','Overdue PM schedules':'جداول صيانة وقائية متأخرة','Active sessions':'الجلسات النشطة','Database check':'فحص قاعدة البيانات','Stored backups':'النسخ الاحتياطية المحفوظة','Ask questions about your equipment and maintenance, in Arabic or English.':'اسأل عن الأجهزة والصيانة بالعربية أو الإنجليزية.','Ask about open work orders, out-of-service equipment, overdue maintenance…':'اسأل عن أوامر العمل المفتوحة والأجهزة خارج الخدمة والصيانة المتأخرة…','Send':'إرسال','MediCore AI can propose changes. Nothing changes until you confirm each proposed change.':'يمكن لـ MediCore AI اقتراح تغييرات. لا يتغير شيء حتى تؤكد كل تغيير مقترح.','Thinking…':'يفكر…','Confirm':'تأكيد','Dismiss':'تجاهل','Proposed change':'تغيير مقترح','Done: ':'تم: ','Change saved.':'تم حفظ التغيير.','Hello. Ask me about open work orders, out-of-service equipment or overdue maintenance.':'مرحباً. اسألني عن أوامر العمل المفتوحة أو الأجهزة خارج الخدمة أو الصيانة المتأخرة.',
     'Rounds':'الجولات','Inspected':'تم فحصها','Completion':'الإنجاز','Follow-ups':'المتابعات','Inspected / Expected':'تم فحصها / المتوقع',
     'Test Records':'سجلات الاختبار','Inventories':'الجرود','Unable To Locate':'غير موجود','Engineering Overview':'النظرة الهندسية العامة','Engineering Reports':'التقارير الهندسية','Generate report':'إنشاء التقرير','From':'من','To':'إلى','Completed rounds':'الجولات المكتملة','In-progress rounds':'جولات قيد التنفيذ','Follow-ups required':'متابعات مطلوبة','Needs attention':'يحتاج متابعة','Operational checks':'فحوصات تشغيلية','Inspection completion':'نسبة اكتمال الفحص','Performance by department':'الأداء حسب القسم','Daily activity':'النشاط اليومي','No round data in this date range.':'لا توجد بيانات جولات في هذه الفترة.','No daily records available.':'لا توجد سجلات يومية.','Biomedical inspection coverage and department trends.':'تغطية الفحص الطبي الحيوي واتجاهات الأقسام.','Reports summarize recorded round observations only. They do not independently confirm equipment safety, regulatory compliance, or return-to-service status.':'تلخص التقارير ملاحظات الجولات المسجلة فقط، ولا تؤكد بشكل مستقل سلامة الأجهزة أو الامتثال التنظيمي أو حالة العودة للخدمة.','Service Request Portal':'بوابة طلب الخدمة','About MediCore CMMS':'حول MediCore CMMS',
     'Search assets, work orders, models, documents…':'ابحث عن الأجهزة وأوامر العمل والطرازات والمستندات…',
@@ -784,23 +796,29 @@ async function startApp() {
     d.open = open;
     return d;
   };
+  const inEssentials = new Set(['work_orders', 'assets', 'service_requests']);
   const entityGroups = order.filter(g => groups[g]).map(g => section(g,
-    groups[g].flatMap(e => [navLink(`#/list/${e.name}`, e.plural),
+    groups[g].flatMap(e => [notReq && inEssentials.has(e.name) ? null : navLink(`#/list/${e.name}`, e.plural),
       e.name === 'pm_schedules' && notReq ? navLink('#/pm-planner', 'PM Planner') : null]),
-    ['Maintenance', 'Equipment', 'Help Desk'].includes(g)));
-  const side = h('nav', { class: 'side', id: 'main-nav', 'aria-label': 'Main navigation' },
-    h('div', { class: 'brand' }, h('img', { src: '/medicore-logo-light.svg', alt: 'MediCore CMMS — Healthcare Technology Management' })),
+    false));
+  const plural = (n, fb) => S.meta.entities[n]?.plural || fb;
+  const essentials = notReq ? [
+    navLink('#/dashboard', 'Dashboard'),
+    navLink('#/my-work', 'My Work'),
+    S.meta.entities.work_orders ? navLink('#/list/work_orders', plural('work_orders', 'Work Orders')) : null,
+    S.meta.entities.assets ? navLink('#/list/assets', plural('assets', 'Assets')) : null,
+    navLink('#/scan', 'Scan / Find Asset'),
+    S.meta.entities.service_requests ? navLink('#/list/service_requests', plural('service_requests', 'Service Requests')) : null,
+    staff ? navLink('#/medicore-chat', 'Chat with MediCore AI') : null,
+    navLink('#/reports', 'Reports & KPIs'),
+    role === 'admin' ? navLink('#/admin-console', 'System Console') : null,
+  ] : [];
+  const moreSections = [
+    ...entityGroups,
     section('Daily work', [
-      notReq ? navLink('#/dashboard', 'Dashboard') : null,
-      notReq ? navLink('#/my-work', 'My Work') : null,
-      notReq ? navLink('#/scan', 'Scan / Find Asset') : null,
       notReq ? navLink('#/inventory', 'Inventory Mode') : null,
       staff ? navLink('#/label-requests', 'QR label print requests') : null,
-    ], true, 'nav-sec nav-primary'),
-    ...entityGroups,
-    section('System owner', [
-      role === 'admin' ? navLink('#/admin-console', 'System Console') : null,
-    ], role === 'admin'),
+    ], false),
     section('Engineering tools', [
       staff ? navLink('#/medicore-rounds', 'Daily Biomedical Rounds') : null,
       staff ? navLink('#/medicore-alerts', 'Biomedical Alerts') : null,
@@ -810,15 +828,16 @@ async function startApp() {
       staff ? navLink('#/medicore-overview', 'Engineering Overview') : null,
       staff ? navLink('#/medicore-reports', 'Engineering Reports') : null,
       staff ? navLink('#/medicore-ai', 'MediCore AI Assistant') : null,
-      staff ? navLink('#/medicore-chat', 'Chat with MediCore AI') : null,
       notReq ? navLink('#/lookup', 'Device Lookup') : null,
     ], false),
-    section('Reports & audit', [
-      notReq ? navLink('#/reports', 'Reports & KPIs') : null,
-      isMgr ? navLink('#/audit', 'Audit Trail') : null,
-    ], false),
-    S.user.role === 'admin' ? section('Administration', [navLink('#/settings', 'Settings & Backups')], false) : null,
-    section('Help', [navLink('/portal', 'Service Request Portal', '_blank'), navLink('#/about', 'About MediCore')], false));
+    isMgr ? section('Reports & audit', [navLink('#/audit', 'Audit Trail')], false) : null,
+    role === 'admin' ? section('Administration', [navLink('#/settings', 'Settings & Backups')], false) : null,
+    section('Help', [navLink('/portal', 'Service Request Portal', '_blank'), navLink('#/about', 'About MediCore')], false),
+  ].filter(Boolean);
+  const side = h('nav', { class: 'side', id: 'main-nav', 'aria-label': 'Main navigation' },
+    h('div', { class: 'brand' }, h('img', { src: '/medicore-logo-light.svg', alt: 'MediCore CMMS — Healthcare Technology Management' })),
+    notReq ? h('div', { class: 'nav-main' }, ...essentials.filter(Boolean)) : null,
+    notReq ? h('details', { class: 'nav-more' }, h('summary', {}, 'More'), ...moreSections) : moreSections.map(x => { x.open = true; return x; }));
   const searchBox = h('input', { type: 'search', placeholder: 'Search assets, work orders, models, documents…' });
   const results = h('div', { class: 'dropdown', style: 'display:none; left:0; right:auto; width:100%' });
   searchBox.addEventListener('input', debounce(async () => {
@@ -879,14 +898,15 @@ async function startApp() {
     ]
     : [
       { href: '#/dashboard', label: 'Home', icon: '⌂' },
+      { href: '#/list/work_orders', label: 'Work Orders', icon: '▤' },
       { href: '#/scan', label: 'Scan', icon: '⌕' },
-      { href: '#/inventory', label: 'Inventory', icon: '▦' },
       { href: '#/my-work', label: 'My Work', icon: '✓' },
+      { more: true, label: 'More', icon: '☰' },
     ];
   const mobileNav = h('nav', {
     class: 'mobile-nav' + (S.user.role === 'requester' ? ' requester' : ''),
     'aria-label': 'Quick navigation',
-  }, ...mobileItems.map(item => h('a', { href: item.href },
+  }, ...mobileItems.map(item => h(item.more ? 'button' : 'a', item.more ? { type: 'button', onclick: () => menuBtn.click() } : { href: item.href },
     h('span', { class: 'mobile-nav-icon', 'aria-hidden': 'true' }, item.icon),
     h('span', {}, item.label))));
   $('#app').replaceChildren(h('div', { class: 'shell' }, side, scrim, h('div', { class: 'main' }, top, content, mobileNav)));
@@ -937,7 +957,7 @@ async function route() {
   const parts = path.split('/').filter(Boolean);
   const params = Object.fromEntries(new URLSearchParams(query || ''));
   $$('.side a, .mobile-nav a').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + path || (parts[0] !== 'list' && a.getAttribute('href') === `#/list/${parts[0]}`)));
-  $$('.side a.active').forEach(a => { const d = a.closest('details'); if (d) d.open = true; });
+  $$('.side a.active').forEach(a => { for (let d = a.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true; });
   content.replaceChildren(h('div', { class: 'muted' }, 'Loading…'));
   window.scrollTo(0, 0);
   try {
@@ -1164,31 +1184,28 @@ async function viewDashboard(el) {
       h('td', {}, w.due_date && w.due_date < today() ? h('span', { class: 'pill bad' }, w.due_date) : w.due_date || '')))))) : h('p', { class: 'muted' }, 'Nothing assigned to you. ');
   el.replaceChildren(
     h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Dashboard'), h('div', { class: 'muted' }, `${S.meta.org_name} · ${new Date().toLocaleDateString(undefined, { dateStyle: 'full' })}`)),
-      h('div', { class: 'actions' }, h('a', { class: 'btn primary', href: '#/work_orders/new' }, '+ Work Order'), h('a', { class: 'btn', href: '#/scan' }, 'Scan Asset'), h('a', { class: 'btn', href: '#/inventory' }, 'Inventory Mode'))),
-    h('div', { class: 'quick-actions', role: 'group', 'aria-label': 'Quick actions' },
-      h('a', { class: 'qa blue', href: '#/assets/new' }, '+ Register equipment'),
-      h('a', { class: 'qa green', href: '#/work_orders/new' }, 'Create maintenance'),
-      h('a', { class: 'qa orange', href: '#/service_requests/new' }, 'New request'),
-      h('a', { class: 'qa purple', href: '#/reports' }, 'View reports')),
-    h('div', { class: 'kpis' },
-      tile(k.active_assets.toLocaleString(), 'Active assets', '#/list/assets?view=active'),
-      tile(pct == null ? '–' : `${pct}%`, 'PM completion (due so far this month)', '#/reports/pm_compliance', pct == null ? '' : pct >= 95 ? 'ok' : pct >= 85 ? 'warn' : 'bad'),
-      tile(k.open_wos, 'Open work orders', '#/list/work_orders?view=open'),
-      tile(k.overdue_wos, 'Overdue work orders', '#/list/work_orders?view=overdue', k.overdue_wos ? 'bad' : 'ok'),
-      tile(k.overdue_pms, 'Overdue PM schedules', '#/list/pm_schedules?view=overdue', k.overdue_pms ? 'bad' : 'ok'),
-      tile(k.mttr_hours == null ? '–' : `${k.mttr_hours} h`, `Mean time to repair (90d, n=${k.mttr_count})`, '#/reports/reliability'),
-      tile(k.down_assets, 'Equipment out of service', '#/list/assets?view=down', k.down_assets ? 'warn' : ''),
-      tile(k.unassigned_wos, 'Unassigned work', '#/list/work_orders?view=unassigned', k.unassigned_wos ? 'warn' : ''),
-      tile(k.new_requests, 'New service requests', '#/list/service_requests?view=new', k.new_requests ? 'warn' : ''),
-      tile(k.awaiting_signoff, 'Awaiting supervisor sign-off', '#/list/work_orders?view=awaiting_signoff'),
-      tile(k.open_recalls, `Open recalls (${k.recall_assets_open} assets)`, '#/list/recalls?view=open', k.recall_assets_open ? 'bad' : ''),
-      tile(k.failed_tests_30d, 'Failed tests (30d)', '#/reports/test_results?result=Fail', k.failed_tests_30d ? 'warn' : ''),
-      tile(k.low_stock, 'Parts at reorder point', '#/list/parts?view=low', k.low_stock ? 'warn' : ''),
-      tile(k.cal_due, 'Test equipment cal due (30d)', '#/list/assets?view=cal_due', k.cal_due ? 'warn' : ''),
-      tile(k.contracts_expiring, 'Contracts expiring (90d)', '#/list/contracts?view=expiring', k.contracts_expiring ? 'warn' : ''),
-      tile(k.certs_expiring, 'Certifications expiring (60d)', '#/list/certifications?view=expiring', k.certs_expiring ? 'warn' : ''),
-      tile(k.utl_assets, 'Unable To Locate assets', '#/list/utl_events', k.utl_assets ? 'bad' : 'ok'),
-      k.inventories_open ? tile(k.inventories_open, 'Inventories in progress', '#/inventory', 'warn') : null),
+      h('div', { class: 'actions' }, ...actionBar([h('a', { class: 'btn primary', href: '#/work_orders/new' }, '+ Work Order'), h('a', { class: 'btn primary', href: '#/scan' }, 'Scan Asset'),
+        h('a', { class: 'btn', href: '#/service_requests/new' }, 'New request'), h('a', { class: 'btn', href: '#/assets/new' }, 'Register equipment'), h('a', { class: 'btn', href: '#/inventory' }, 'Inventory Mode')]))),
+    h('div', { class: 'kpis kpis-main' },
+      tile(k.open_wos, translateUiText('Open work orders'), '#/list/work_orders?view=open'),
+      tile(k.overdue_wos, translateUiText('Overdue work orders'), '#/list/work_orders?view=overdue', k.overdue_wos ? 'bad' : 'ok'),
+      tile(k.down_assets, translateUiText('Equipment out of service'), '#/list/assets?view=down', k.down_assets ? 'warn' : ''),
+      tile(k.overdue_pms, translateUiText('Overdue PM schedules'), '#/list/pm_schedules?view=overdue', k.overdue_pms ? 'bad' : 'ok')),
+    h('details', { class: 'more-kpis' }, h('summary', {}, 'More numbers'), h('div', { class: 'kpis' },
+      tile(k.active_assets.toLocaleString(), translateUiText('Active assets'), '#/list/assets?view=active'),
+      tile(pct == null ? '–' : `${pct}%`, translateUiText('PM completion (due so far this month)'), '#/reports/pm_compliance', pct == null ? '' : pct >= 95 ? 'ok' : pct >= 85 ? 'warn' : 'bad'),
+      tile(k.mttr_hours == null ? '–' : `${k.mttr_hours} h`, `${translateUiText('Mean time to repair (90d)')} (n=${k.mttr_count})`, '#/reports/reliability'),
+      tile(k.unassigned_wos, translateUiText('Unassigned work'), '#/list/work_orders?view=unassigned', k.unassigned_wos ? 'warn' : ''),
+      tile(k.new_requests, translateUiText('New service requests'), '#/list/service_requests?view=new', k.new_requests ? 'warn' : ''),
+      tile(k.awaiting_signoff, translateUiText('Awaiting supervisor sign-off'), '#/list/work_orders?view=awaiting_signoff'),
+      tile(k.open_recalls, `${translateUiText('Open recalls')} (${k.recall_assets_open} ${translateUiText('assets')})`, '#/list/recalls?view=open', k.recall_assets_open ? 'bad' : ''),
+      tile(k.failed_tests_30d, translateUiText('Failed tests (30d)'), '#/reports/test_results?result=Fail', k.failed_tests_30d ? 'warn' : ''),
+      tile(k.low_stock, translateUiText('Parts at reorder point'), '#/list/parts?view=low', k.low_stock ? 'warn' : ''),
+      tile(k.cal_due, translateUiText('Test equipment cal due (30d)'), '#/list/assets?view=cal_due', k.cal_due ? 'warn' : ''),
+      tile(k.contracts_expiring, translateUiText('Contracts expiring (90d)'), '#/list/contracts?view=expiring', k.contracts_expiring ? 'warn' : ''),
+      tile(k.certs_expiring, translateUiText('Certifications expiring (60d)'), '#/list/certifications?view=expiring', k.certs_expiring ? 'warn' : ''),
+      tile(k.utl_assets, translateUiText('Unable To Locate assets'), '#/list/utl_events', k.utl_assets ? 'bad' : 'ok'),
+      k.inventories_open ? tile(k.inventories_open, translateUiText('Inventories in progress'), '#/inventory', 'warn') : null)),
     h('div', { class: 'grid g2' },
       h('div', { class: 'card' }, h('h2', {}, 'My open work'), mine),
       h('div', { class: 'card' }, h('h2', {}, 'Scheduled PM completion by month'), bars, months,
@@ -1287,10 +1304,10 @@ async function viewList(el, name, params) {
   if (name === 'assets' || name === 'models') extra.push(h('a', { class: 'btn', href: '#/lookup' }, '\u{1F50D} Device Lookup'));
   el.replaceChildren(
     h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, e.plural), e.note ? h('div', { class: 'muted small' }, e.note) : null),
-      h('div', { class: 'actions' }, ...extra,
+      h('div', { class: 'actions' }, ...actionBar([...extra,
         h('button', { class: 'btn', onclick: () => { location.href = `/api/e/${name}?` + qs({ q: state.q, view: state.view, format: 'csv', export: 1 }); } }, 'Export CSV'),
         isMgr && e.canWrite ? h('button', { class: 'btn', onclick: () => importDialog(name, load) }, 'Import CSV') : null,
-        e.canWrite ? h('a', { class: 'btn primary', href: `#/${name}/new` }, `+ ${translateUiText('New ')}${translateUiText(e.label)}`) : null)),
+        e.canWrite ? h('a', { class: 'btn primary', href: `#/${name}/new` }, `+ ${translateUiText('New ')}${translateUiText(e.label)}`) : null]))),
     h('div', { class: 'toolbar' }, searchInp, viewSel), tableHost);
   await load();
 }
@@ -1371,8 +1388,7 @@ async function viewWorkOrders(el, params) {
   const search = h('input', { type: 'search', placeholder: 'WO #, asset tag, problem…', value: F.q });
   search.addEventListener('input', debounce(() => { F.q = search.value; changed(); }));
   const fld = (label, input) => h('div', { class: 'ff' }, h('label', {}, label), input);
-  const filters = h('div', { class: 'card filters' },
-    fld('Status', statusSel), fld('Search', search),
+  const moreFilters = h('details', { class: 'ff-more' }, h('summary', {}, 'More filters'), h('div', { class: 'filters-grid' },
     fld('Type', select('type', e.fields.find(f => f.name === 'type').options)),
     fld('Priority', select('priority', e.fields.find(f => f.name === 'priority').options)),
     fld('Technician', picker('assigned', 'users', { filter: { view: 'techs' } })),
@@ -1384,7 +1400,10 @@ async function viewWorkOrders(el, params) {
     h('div', { class: 'ff', style: 'align-self:end' }, h('button', { class: 'btn small', onclick: () => {
       sessionStorage.removeItem('libre.woFilter');
       if (location.hash === '#/list/work_orders?view=open') route(); else location.hash = '#/list/work_orders?view=open';
-    } }, 'Reset filters')));
+    } }, 'Reset filters'))));
+  const filters = h('div', { class: 'card filters' }, fld('Status', statusSel), fld('Search', search), moreFilters);
+  moreFilters.open = !!(F.type || F.priority || F.assigned || F.team || F.facility || F.department || F.category || F.model || F.due_from || F.due_to || F.unassigned);
+
 
   // ---- bulk action bar ----
   const bar = h('div', { class: 'bulkbar', style: 'display:none' });
@@ -1506,10 +1525,10 @@ async function viewWorkOrders(el, params) {
 
   el.replaceChildren(
     h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Work Orders'), summary),
-      h('div', { class: 'actions' },
+      h('div', { class: 'actions' }, ...actionBar([
         isMgr ? h('button', { class: 'btn', onclick: async () => { const r = await api('POST', '/api/pm/generate', {}).catch(fail); if (r) { toast(`${r.created.length} PM work order(s) generated`); load(); } } }, 'Generate due PMs') : null,
         h('button', { class: 'btn', onclick: () => { location.href = '/api/e/work_orders?' + qs({ ...query(), format: 'csv', export: 1 }); } }, 'Export CSV'),
-        writer ? h('a', { class: 'btn primary', href: '#/work_orders/new' }, '+ New Work Order') : null)),
+        writer ? h('a', { class: 'btn primary', href: '#/work_orders/new' }, '+ New Work Order') : null]))),
     filters, bar, tableHost);
   await load();
 }
@@ -1951,7 +1970,7 @@ async function viewDetail(el, name, id) {
       h('a', { class: 'btn', href: `#/pm_schedules/new?asset_id=${row.id}` }, '+ PM Schedule'),
       h('a', { class: 'btn', href: `#/labels?ids=${row.id}` }, 'Print Label'));
     if (e.canWrite && row.status !== 'Out of Service') {
-      actions.push(h('button', { class: 'btn danger', onclick: async () => {
+      actions.push(h('button', { class: 'btn danger keep', onclick: async () => {
         const r = await promptBox('Stop device', [
           { name: 'reason', label: 'Reason for stopping (write it by hand)', type: 'textarea', required: true },
           { name: 'create_work_order', label: 'Also open a corrective work order with this reason', type: 'checkbox' }]); if (!r) return;
@@ -2055,7 +2074,7 @@ async function viewDetail(el, name, id) {
   }
   if (name === 'test_runs') actions.push(h('a', { class: 'btn primary', href: `#/run/${id}` }, row.status === 'In Progress' ? 'Continue Test' : 'View Results'));
 
-  if (e.canWrite && !(name === 'work_orders' && row.status === 'Closed') && !(name === 'procedures' && row.status !== 'Draft')) actions.push(h('a', { class: 'btn', href: `#/${name}/${id}/edit` }, 'Edit'));
+  if (e.canWrite && !(name === 'work_orders' && row.status === 'Closed') && !(name === 'procedures' && row.status !== 'Draft')) actions.push(h('a', { class: 'btn keep', href: `#/${name}/${id}/edit` }, 'Edit'));
   actions.push(h('button', { class: 'btn', onclick: () => window.print() }, 'Print'));
   if (e.canDelete) actions.push(h('button', { class: 'btn danger', onclick: async () => {
     if (!await confirmBox(`Delete ${e.label}`, `Delete ${row._label}? This is recorded in the audit trail and cannot be undone.`, 'Delete', 'danger')) return;
@@ -2087,11 +2106,15 @@ async function viewDetail(el, name, id) {
   const tabHost = h('div');
   const tabBar = h('div', { class: 'tabs' });
   const select = i => { $$('button', tabBar).forEach((b, j) => b.classList.toggle('active', i === j)); tabHost.replaceChildren(h('div', { class: 'muted' }, 'Loading…')); tabs[i].render(tabHost); };
-  tabs.forEach((t, i) => tabBar.append(h('button', { onclick: () => select(i) }, t.title)));
+  tabs.forEach((t, i) => tabBar.append(h('button', { class: i >= 5 ? 'tab-extra' : '', onclick: () => select(i) }, t.title)));
+  if (tabs.length > 6) {
+    const moreTab = h('button', { class: 'tab-more', onclick: () => { tabBar.classList.toggle('expanded'); moreTab.textContent = translateUiText(tabBar.classList.contains('expanded') ? 'Fewer' : 'More'); } }, 'More');
+    tabBar.append(moreTab);
+  }
 
   el.replaceChildren(
     h('div', { class: 'page-head' }, h('div', {}, h('div', { class: 'muted small' }, h('a', { href: `#/list/${name}` }, e.plural)),
-      h('h1', {}, row._label, ' ', row.status ? pill(row.status) : '')), h('div', { class: 'actions' }, actions)),
+      h('h1', {}, row._label, ' ', row.status ? pill(row.status) : '')), h('div', { class: 'actions' }, ...actionBar(actions))),
     ...extraTop, h('div', { class: 'card' }, h('div', { class: 'fields' }, nodes)), tabBar, tabHost);
   select(0);
 

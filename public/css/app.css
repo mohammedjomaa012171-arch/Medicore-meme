@@ -575,3 +575,64 @@ html[dir="rtl"] #portal details summary { cursor:pointer; }
 .kv { display: grid; grid-template-columns: auto 1fr; gap: .3rem .8rem; margin: 0; }
 .kv dt { color: var(--muted, #666); }
 .kv dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+/* ===== Simple UI refresh: calmer, larger, fewer things on screen ===== */
+:root { --radius: 12px; --shadow: 0 1px 2px rgba(16,24,40,.04), 0 4px 14px rgba(16,24,40,.06); }
+body { line-height: 1.5; -webkit-text-size-adjust: 100%; }
+h1 { font-size: 1.65rem; font-weight: 750; letter-spacing: -.01em; }
+.card, .table-wrap { border-radius: var(--radius); }
+.btn { min-height: 38px; border-radius: 10px; transition: background .12s, box-shadow .12s; }
+.btn.primary { box-shadow: 0 2px 8px rgba(0,112,255,.22); }
+:focus-visible { outline: 3px solid rgba(0,112,255,.35); outline-offset: 2px; }
+tbody tr:hover { background: #f3f8ff; }
+.content > * { animation: uiFade .18s ease both; }
+@keyframes uiFade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* Sidebar: a short main list, everything else under More */
+.side a { border-inline-start: 3px solid transparent; padding: .65rem .85rem; }
+.side a.active { background: rgba(255,255,255,.12); box-shadow: none; border-inline-start-color: var(--orange); color: #fff; }
+.side .nav-main { margin-bottom: .5rem; }
+.side details.nav-more > summary { list-style: none; cursor: pointer; padding: .65rem .85rem; border-radius: 10px; color: #9fb6d1; font-weight: 600; display: flex; justify-content: space-between; }
+.side details.nav-more > summary::-webkit-details-marker { display: none; }
+.side details.nav-more > summary::after { content: '▾'; transition: transform .15s; }
+.side details.nav-more:not([open]) > summary::after { transform: rotate(-90deg); }
+.side details.nav-more > summary:hover { background: rgba(255,255,255,.07); color: #fff; }
+.side details.nav-more details.nav-sec { margin-inline-start: .4rem; }
+
+/* Dashboard */
+.kpis-main { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.kpis-main .kpi { padding: 1.1rem 1.2rem; }
+.kpis-main .kpi .v { font-size: 2.1rem; }
+.more-kpis { margin-bottom: 1rem; }
+.more-kpis > summary, .ff-more > summary { cursor: pointer; color: var(--brand-2); font-weight: 600; padding: .4rem 0; list-style: none; }
+.more-kpis > summary::-webkit-details-marker, .ff-more > summary::-webkit-details-marker { display: none; }
+.more-kpis > summary::before, .ff-more > summary::before { content: '＋ '; }
+.more-kpis[open] > summary::before, .ff-more[open] > summary::before { content: '－ '; }
+.more-kpis .kpis { margin-top: .5rem; }
+
+/* Filters: two fields up front */
+.filters .ff-more { grid-column: 1 / -1; }
+.filters .filters-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: .6rem .9rem; margin-top: .4rem; }
+
+/* More actions menu and tabs */
+.more-menu { position: relative; }
+.more-menu > summary { list-style: none; cursor: pointer; }
+.more-menu > summary::-webkit-details-marker { display: none; }
+.more-menu > summary::after { content: ' ▾'; }
+.more-list { position: absolute; z-index: 20; inset-inline-end: 0; top: calc(100% + 4px); min-width: 200px; display: flex; flex-direction: column; gap: 2px; padding: .35rem; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(16,24,40,.16); }
+.more-list .btn { border: 0; justify-content: flex-start; width: 100%; background: transparent; }
+.more-list .btn:hover { background: #f1f6fd; }
+.tabs .tab-extra { display: none; }
+.tabs.expanded .tab-extra { display: inline-block; }
+.tabs .tab-more { color: var(--brand-2); font-weight: 600; }
+
+@media (max-width: 900px) {
+  .mobile-nav { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .mobile-nav.requester { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mobile-nav a, .mobile-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .12rem; min-width: 0; min-height: 48px; border: 0; background: transparent; border-radius: 10px; color: var(--muted); font: inherit; font-size: .72rem; font-weight: 600; }
+  input, select, textarea { min-height: 44px; font-size: 16px; }
+  .btn { min-height: 44px; }
+  .more-list { inset-inline-end: auto; inset-inline-start: 0; }
+}
+@media (max-width: 520px) { .kpis-main { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpis-main .kpi { flex-direction: column; align-items: flex-start; padding: .8rem; } .kpis-main .kpi .v { font-size: 1.7rem; } }
