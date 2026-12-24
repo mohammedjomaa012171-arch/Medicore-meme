@@ -685,3 +685,26 @@ html[data-theme="dark"] .side a { color: #d6e2f0; }
 html[data-theme="dark"] .side a.active, html[data-theme="dark"] .side a:hover { color: #fff; }
 html[data-theme="dark"] .more-list a, html[data-theme="dark"] .more-list .btn { color: var(--ink); }
 .hero::after { width: 170px; height: 170px; border-width: 20px; bottom: -70px; inset-inline-end: -30px; }
+
+/* ===== SVG line icons and a cleaner, more current look ===== */
+.ic { width: 20px; height: 20px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.side a, .side details.nav-more > summary { display: flex; align-items: center; gap: .75rem; }
+.side a .ic, .side summary .ic { opacity: .85; }
+.side a.active .ic { opacity: 1; color: var(--orange); }
+.side details.nav-more > summary::after { margin-inline-start: auto; }
+.side a { padding: .62rem .85rem; border-radius: 12px; font-weight: 500; }
+.side a.active { background: linear-gradient(90deg, rgba(255,128,0,.22), rgba(255,128,0,.06)); border-inline-start-color: var(--orange); }
+.icon-btn { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; position: relative; }
+.icon-btn:hover { background: var(--info-bg); }
+.hospital-mark { color: var(--brand); background: var(--info-bg); border-radius: 12px; }
+.kpi-ic { border-radius: 14px; width: 46px; height: 46px; }
+.kpi { border-top: 0; border-inline-start: 4px solid var(--blue); border-radius: 16px; }
+.kpi.ok { border-inline-start-color: var(--ok); } .kpi.warn { border-inline-start-color: var(--orange); } .kpi.bad { border-inline-start-color: var(--bad); }
+.af-ic { color: var(--brand); }
+.mobile-nav-icon .ic { width: 22px; height: 22px; }
+.mobile-nav a.active .ic { color: var(--brand); }
+.top { backdrop-filter: blur(10px); }
+.card { border: 1px solid var(--line); }
+.btn.primary { background: linear-gradient(180deg, #1a80ff, #0063e6); }
+.icon-btn.menu-btn { display: none; }
+@media (max-width: 900px) { .icon-btn.menu-btn { display: inline-grid; } }

@@ -18,6 +18,40 @@ Element.prototype.append = function (...kids) {
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// Line icons (Lucide, ISC license) drawn inline so they follow the theme color and look the same on every device.
+const ICONS = {
+  home: '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+  tasks: '<path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+  orders: '<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/>',
+  assets: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+  scan: '<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/>',
+  inbox: '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+  chat: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+  chart: '<path d="M3 3v18h18M18 17V9M13 17V5M8 17v-3"/>',
+  shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>',
+  ok: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
+  hospital: '<path d="M12 6v4M14 14h-4M14 18h-4M14 8h-4"/><path d="M18 12h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h2"/><path d="M18 22V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v18"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
+  power: '<path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><path d="M12 2v10"/>',
+  calendar: '<path d="M8 2v4M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/>',
+  wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+};
+function icon(name, size = 20) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', size); s.setAttribute('height', size);
+  s.setAttribute('class', 'ic'); s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = ICONS[name] || ICONS.grid;
+  return s;
+}
+
 // Day/night theme: follows the device until the user chooses, then remembers the choice.
 const THEME_KEY = 'medicore.theme';
 function currentTheme() {
@@ -473,11 +507,12 @@ function languageButton(extraClass = '') {
     h('span', { class: ar ? 'on' : '' }, 'AR'), h('span', { class: ar ? '' : 'on' }, 'EN'));
 }
 function themeButton() {
-  const b = h('button', { class: 'icon-btn theme-btn', type: 'button', 'aria-label': 'Night mode', title: 'Night mode' }, currentTheme() === 'dark' ? '\u2600\uFE0F' : '\u{1F319}');
+  const b = h('button', { class: 'icon-btn theme-btn', type: 'button', 'aria-label': 'Night mode', title: 'Night mode' }, "");
+  b.append(icon(currentTheme() === 'dark' ? 'sun' : 'moon', 22));
   b.addEventListener('click', () => {
     const next = currentTheme() === 'dark' ? 'light' : 'dark';
     try { localStorage.setItem(THEME_KEY, next); } catch { /* ignore */ }
-    applyTheme(); b.textContent = next === 'dark' ? '\u2600\uFE0F' : '\u{1F319}';
+    applyTheme(); b.replaceChildren(icon(next === 'dark' ? 'sun' : 'moon', 22));
   });
   return b;
 }
@@ -807,7 +842,7 @@ async function startApp() {
   const role = S.user.role;
   const staff = ['admin', 'supervisor', 'technician'].includes(role);
   const notReq = role !== 'requester';
-  const navLink = (href, text, target) => h('a', target ? { href, target } : { href }, text);
+  const navLink = (href, text, target, ic) => h('a', target ? { href, target } : { href }, ic ? icon(ic) : null, h('span', {}, text));
   const section = (title, kids, open = false, cls = 'nav-sec') => {
     const items = kids.filter(Boolean);
     if (!items.length) return null;
@@ -822,15 +857,15 @@ async function startApp() {
     false));
   const plural = (n, fb) => S.meta.entities[n]?.plural || fb;
   const essentials = notReq ? [
-    navLink('#/dashboard', 'Dashboard'),
-    navLink('#/my-work', 'My Work'),
-    S.meta.entities.work_orders ? navLink('#/list/work_orders', plural('work_orders', 'Work Orders')) : null,
-    S.meta.entities.assets ? navLink('#/list/assets', plural('assets', 'Assets')) : null,
-    navLink('#/scan', 'Scan / Find Asset'),
-    S.meta.entities.service_requests ? navLink('#/list/service_requests', plural('service_requests', 'Service Requests')) : null,
-    staff ? navLink('#/medicore-chat', 'Chat with MediCore AI') : null,
-    navLink('#/reports', 'Reports & KPIs'),
-    role === 'admin' ? navLink('#/admin-console', 'System Console') : null,
+    navLink('#/dashboard', 'Dashboard', null, 'home'),
+    navLink('#/my-work', 'My Work', null, 'tasks'),
+    S.meta.entities.work_orders ? navLink('#/list/work_orders', plural('work_orders', 'Work Orders'), null, 'orders') : null,
+    S.meta.entities.assets ? navLink('#/list/assets', plural('assets', 'Assets'), null, 'assets') : null,
+    navLink('#/scan', 'Scan / Find Asset', null, 'scan'),
+    S.meta.entities.service_requests ? navLink('#/list/service_requests', plural('service_requests', 'Service Requests'), null, 'inbox') : null,
+    staff ? navLink('#/medicore-chat', 'Chat with MediCore AI', null, 'chat') : null,
+    navLink('#/reports', 'Reports & KPIs', null, 'chart'),
+    role === 'admin' ? navLink('#/admin-console', 'System Console', null, 'shield') : null,
   ] : [];
   const moreSections = [
     ...entityGroups,
@@ -856,7 +891,7 @@ async function startApp() {
   const side = h('nav', { class: 'side', id: 'main-nav', 'aria-label': 'Main navigation' },
     h('div', { class: 'brand' }, h('img', { src: '/medicore-logo-light.svg', alt: 'MediCore' })),
     notReq ? h('div', { class: 'nav-main' }, ...essentials.filter(Boolean)) : null,
-    notReq ? h('details', { class: 'nav-more' }, h('summary', {}, 'More'), ...moreSections) : moreSections.map(x => { x.open = true; return x; }));
+    notReq ? h('details', { class: 'nav-more' }, h('summary', {}, icon('grid'), h('span', {}, 'More')), ...moreSections) : moreSections.map(x => { x.open = true; return x; }));
   const searchBox = h('input', { type: 'search', placeholder: 'Search assets, work orders, models, documents…' });
   const results = h('div', { class: 'dropdown', style: 'display:none; left:0; right:auto; width:100%' });
   searchBox.addEventListener('input', debounce(async () => {
@@ -871,8 +906,8 @@ async function startApp() {
   document.addEventListener('click', e => { if (!results.contains(e.target) && e.target !== searchBox) results.style.display = 'none'; });
   results.addEventListener('click', () => { results.style.display = 'none'; searchBox.value = ''; });
 
-  const bell = h('button', { class: 'icon-btn', title: 'Notifications', onclick: e => { e.stopPropagation(); toggleNotifications(bell); } }, '\u{1F514}');
-  const hospitalId = h('div', { class: 'hospital-id' }, h('span', { class: 'hospital-mark', 'aria-hidden': 'true' }, '\u{1F3E5}'),
+  const bell = h('button', { class: 'icon-btn', title: 'Notifications', onclick: e => { e.stopPropagation(); toggleNotifications(bell); } }, icon('bell', 22));
+  const hospitalId = h('div', { class: 'hospital-id' }, h('span', { class: 'hospital-mark', 'aria-hidden': 'true' }, icon('hospital', 22)),
     h('div', {}, h('strong', {}, S.meta.org_name || 'MediCore'), h('div', { class: 'muted small' }, S.user.role)));
   const clock = h('span', { class: 'clock' });
   const tickClock = () => { clock.textContent = new Date().toLocaleString(currentUiLanguage() === 'ar' ? 'ar' : undefined,
@@ -897,7 +932,7 @@ async function startApp() {
       menuBtn.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
       document.body.classList.toggle('nav-open', open);
     },
-  }, '☰');
+  }, icon('menu', 22));
   const scrim = h('button', {
     class: 'side-scrim', type: 'button', 'aria-label': 'Close navigation',
     onclick: () => closeMobileNav(),
@@ -912,15 +947,15 @@ async function startApp() {
   const content = h('main', { class: 'content', id: 'content' });
   const mobileItems = S.user.role === 'requester'
     ? [
-      { href: '#/list/service_requests', label: 'Requests', icon: '▤' },
-      { href: '#/about', label: 'About', icon: 'ⓘ' },
+      { href: '#/list/service_requests', label: 'Requests', icon: icon('orders') },
+      { href: '#/about', label: 'About', icon: icon('grid') },
     ]
     : [
-      { href: '#/dashboard', label: 'Home', icon: '⌂' },
-      { href: '#/list/work_orders', label: 'Work Orders', icon: '▤' },
-      { href: '#/scan', label: 'Scan', icon: '⌕' },
-      { href: '#/my-work', label: 'My Work', icon: '✓' },
-      { more: true, label: 'More', icon: '☰' },
+      { href: '#/dashboard', label: 'Home', icon: icon('home') },
+      { href: '#/list/work_orders', label: 'Work Orders', icon: icon('orders') },
+      { href: '#/scan', label: 'Scan', icon: icon('scan') },
+      { href: '#/my-work', label: 'My Work', icon: icon('tasks') },
+      { more: true, label: 'More', icon: icon('menu') },
     ];
   const mobileNav = h('nav', {
     class: 'mobile-nav' + (S.user.role === 'requester' ? ' requester' : ''),
@@ -1186,9 +1221,9 @@ async function viewBiomedicalRound(el, id) {
 async function viewDashboard(el) {
   const d = await api('GET', '/api/dashboard');
   const k = d.kpi;
-  const kpiGlyph = { ok: '\u2713', warn: '\u26A0', bad: '!' };
-  const tile = (v, l, href, cls = '') => h('a', { class: `kpi ${cls}`, href },
-    h('span', { class: 'kpi-ic', 'aria-hidden': 'true' }, kpiGlyph[cls] || '\u25A3'),
+  const kpiGlyph = { ok: 'ok', warn: 'alert', bad: 'alert' };
+  const tile = (v, l, href, cls = '', ic) => h('a', { class: `kpi ${cls}`, href },
+    h('span', { class: 'kpi-ic', 'aria-hidden': 'true' }, icon(ic || kpiGlyph[cls] || 'assets', 22)),
     h('span', { class: 'kpi-body' }, h('span', { class: 'v' }, v ?? '–'), h('span', { class: 'l' }, l)));
   const pct = k.pm_completion_pct;
   const max = 100;
@@ -1207,10 +1242,10 @@ async function viewDashboard(el) {
         h('a', { class: 'btn', href: '#/service_requests/new' }, 'New request'), h('a', { class: 'btn', href: '#/assets/new' }, 'Register equipment'), h('a', { class: 'btn', href: '#/inventory' }, 'Inventory Mode')]))),
     h('div', { class: 'hero' }, h('div', {}, h('div', { class: 'hero-title' }, 'MediCore'), h('div', { class: 'hero-sub' }, translateUiText('Smarter Medical Equipment Management')), h('div', { class: 'hero-org' }, S.meta.org_name || ''))),
     h('div', { class: 'kpis kpis-main' },
-      tile(k.open_wos, translateUiText('Open work orders'), '#/list/work_orders?view=open'),
-      tile(k.overdue_wos, translateUiText('Overdue work orders'), '#/list/work_orders?view=overdue', k.overdue_wos ? 'bad' : 'ok'),
-      tile(k.down_assets, translateUiText('Equipment out of service'), '#/list/assets?view=down', k.down_assets ? 'warn' : ''),
-      tile(k.overdue_pms, translateUiText('Overdue PM schedules'), '#/list/pm_schedules?view=overdue', k.overdue_pms ? 'bad' : 'ok')),
+      tile(k.open_wos, translateUiText('Open work orders'), '#/list/work_orders?view=open', '', 'orders'),
+      tile(k.overdue_wos, translateUiText('Overdue work orders'), '#/list/work_orders?view=overdue', k.overdue_wos ? 'bad' : 'ok', 'alert'),
+      tile(k.down_assets, translateUiText('Equipment out of service'), '#/list/assets?view=down', k.down_assets ? 'warn' : '', 'power'),
+      tile(k.overdue_pms, translateUiText('Overdue PM schedules'), '#/list/pm_schedules?view=overdue', k.overdue_pms ? 'bad' : 'ok', 'calendar')),
     h('details', { class: 'more-kpis' }, h('summary', {}, 'More numbers'), h('div', { class: 'kpis' },
       tile(k.active_assets.toLocaleString(), translateUiText('Active assets'), '#/list/assets?view=active'),
       tile(pct == null ? '–' : `${pct}%`, translateUiText('PM completion (due so far this month)'), '#/reports/pm_compliance', pct == null ? '' : pct >= 95 ? 'ok' : pct >= 85 ? 'warn' : 'bad'),
@@ -3245,7 +3280,7 @@ async function briefingCard(assetId) {
     h('h3', {}, translateUiText('Device briefing')),
     h('p', { class: 'briefing-text', dir: 'auto' }, b.text),
     h('div', { class: 'toolbar' },
-      canSpeak ? h('button', { class: 'btn primary', type: 'button', onclick: speak }, '\u{1F50A} ' + translateUiText('Listen')) : h('span', { class: 'muted small' }, translateUiText('This browser cannot read aloud.')),
+      canSpeak ? h('button', { class: 'btn primary', type: 'button', onclick: speak }, translateUiText('Listen')) : h('span', { class: 'muted small' }, translateUiText('This browser cannot read aloud.')),
       canSpeak ? h('button', { class: 'btn', type: 'button', onclick: () => speechSynthesis.cancel() }, translateUiText('Stop')) : null, toggle));
 }
 
@@ -3253,7 +3288,7 @@ async function briefingCard(assetId) {
 function assetSummaryCard(row) {
   const L = row._labels || {};
   return h('div', { class: 'card asset-found' },
-    h('div', { class: 'af-head' }, h('span', { class: 'af-ic', 'aria-hidden': 'true' }, '\u{1F3E5}'),
+    h('div', { class: 'af-head' }, h('span', { class: 'af-ic', 'aria-hidden': 'true' }, icon('hospital', 22)),
       h('div', {}, h('strong', {}, row.asset_tag || `#${row.id}`), h('div', { class: 'muted small' }, row.description || ''))),
     h('dl', { class: 'af-grid' },
       h('dt', {}, translateUiText('Status')), h('dd', {}, pill(row.status || '–')),
