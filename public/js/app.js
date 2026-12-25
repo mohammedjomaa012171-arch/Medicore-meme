@@ -18,6 +18,51 @@ Element.prototype.append = function (...kids) {
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// Line icons (Lucide, ISC license) drawn inline so they follow the theme color and look the same on every device.
+const ICONS = {
+  home: '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+  tasks: '<path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+  orders: '<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/>',
+  assets: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+  scan: '<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/>',
+  inbox: '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+  chat: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+  chart: '<path d="M3 3v18h18M18 17V9M13 17V5M8 17v-3"/>',
+  shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>',
+  ok: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
+  hospital: '<path d="M12 6v4M14 14h-4M14 18h-4M14 8h-4"/><path d="M18 12h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h2"/><path d="M18 22V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v18"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
+  power: '<path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><path d="M12 2v10"/>',
+  calendar: '<path d="M8 2v4M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/>',
+  wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+};
+function icon(name, size = 20) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', size); s.setAttribute('height', size);
+  s.setAttribute('class', 'ic'); s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = ICONS[name] || ICONS.grid;
+  return s;
+}
+
+// Day/night theme: follows the device until the user chooses, then remembers the choice.
+const THEME_KEY = 'medicore.theme';
+function currentTheme() {
+  let t = null; try { t = localStorage.getItem(THEME_KEY); } catch { /* ignore */ }
+  return t === 'dark' || t === 'light' ? t : (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+}
+function applyTheme() {
+  document.documentElement.dataset.theme = currentTheme();
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = currentTheme() === 'dark' ? '#0b1220' : '#03142a';
+}
+applyTheme();
 function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -31,6 +76,18 @@ function h(tag, attrs = {}, ...kids) {
   return el;
 }
 const debounce = (fn, ms = 250) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+// Keeps the main actions visible (primary or .keep, at most 3) and folds the rest into one "More actions" menu.
+function actionBar(list) {
+  const items = list.flat().filter(Boolean);
+  const keep = a => a.classList && (a.classList.contains('primary') || a.classList.contains('keep'));
+  const shown = items.filter(keep).slice(0, 3);
+  const rest = items.filter(a => !shown.includes(a));
+  if (rest.length < 2) return [...shown, ...rest];
+  const menu = h('details', { class: 'more-menu' }, h('summary', { class: 'btn' }, 'More actions'), h('div', { class: 'more-list' }, ...rest));
+  menu.addEventListener('click', e => { if (e.target.closest('.more-list a, .more-list button')) setTimeout(() => { menu.open = false; }); });
+  document.addEventListener('click', e => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+  return [...shown, menu];
+}
 const today = () => new Date().toISOString().slice(0, 10);
 const money = v => v == null || v === '' ? '' : Number(v).toLocaleString(undefined, { style: 'currency', currency: 'USD' });
 const num = v => v == null || v === '' ? '' : Number(v).toLocaleString(undefined, { maximumFractionDigits: 3 });
@@ -48,7 +105,7 @@ const UI_TEXT = {
     'People':'الفريق','Organization':'المؤسسة','Analysis':'التحليلات','Reports & KPIs':'التقارير ومؤشرات الأداء',
     'Audit Trail':'سجل التدقيق','Administration':'الإدارة','Settings & Backups':'الإعدادات والنسخ الاحتياطي',
     'Help':'المساعدة',
-    'Chat with MediCore AI':'الدردشة مع MediCore AI','System owner':'مالك النظام','Edit':'تعديل','Any':'أي','by':'بواسطة','Serial #':'الرقم التسلسلي','Cal Certificate #':'رقم شهادة المعايرة','This is test equipment':'هذا جهاز اختبار','Unable To Locate History':'سجل الأصول غير المعثور عليها','Documents & Knowledge':'المستندات والمعرفة','Financial & Lifecycle':'المالية ودورة الحياة','Complete & Sign':'إكمال وتوقيع','No active warranty or service contract - in-house / billable service.':'لا يوجد ضمان أو عقد صيانة ساري - خدمة داخلية أو قابلة للفوترة.','Guided procedures with automatic pass/fail against approved limits.':'إجراءات موجّهة مع نتيجة نجاح/فشل تلقائية وفق الحدود المعتمدة.','Add Similar':'إضافة مماثل','Add Work Order':'إضافة أمر عمل','Asset Tag':'رقم الأصل','Calibration due':'موعد المعايرة','Criticality':'درجة الأهمية','Components / Accessories':'المكونات / الملحقات','Financial':'المالية','History':'السجل','Inventory Scans':'مسحات الجرد','Lifecycle':'دورة الحياة','Network':'الشبكة','Owning Account':'الحساب المالك','Owning Department':'القسم المالك','Owning Facility':'المنشأة المالكة','Print Label':'طباعة الملصق','Transfer History':'سجل النقل','Test Equipment':'جهاز اختبار','Serial':'الرقم التسلسلي','Created':'أُنشئ','Updated':'حُدّث','Expected life (years)':'العمر المتوقع (سنوات)','Serial Number':'الرقم التسلسلي','All work orders':'كل أوامر العمل','Assigned To':'مُسنَد إلى','Awaiting sign-off':'بانتظار التوقيع','Current (not completed)':'الحالية (غير المكتملة)','Device Type':'نوع الجهاز','Due Date':'تاريخ الاستحقاق','Due from':'مستحق من','Due to':'مستحق حتى','New Work Order':'أمر عمل جديد','No technician assigned':'لم يُسنَد فني','Open PMs':'الصيانة الوقائية المفتوحة','Prev':'السابق','Next':'التالي','Reset filters':'إعادة ضبط الفلاتر','Unassigned':'غير مُسنَد','matching work order(s)':'أمر عمل مطابق','Cancel WO':'إلغاء أمر العمل','Complete':'إكمال','Follow-up WO':'أمر متابعة','Labor':'العمالة','Parts Used':'القطع المستخدمة','Reported problem':'المشكلة المُبلَّغ عنها','Request':'طلب','Sign':'توقيع','Start Test / Checklist':'بدء الاختبار / قائمة الفحص','Start Work':'بدء العمل','Testing':'قيد الاختبار','AI assistant':'المساعد الذكي','AI model':'نموذج المساعد الذكي','Action':'الإجراء','Active users by role':'المستخدمون النشطون حسب الدور','Assets out of service':'أجهزة خارج الخدمة','Database size':'حجم قاعدة البيانات','Integrations':'التكاملات','Last daily summary (day)':'آخر ملخص يومي (التاريخ)','Latest':'الأحدث','Node':'إصدار Node','Not configured':'غير مُعد','Not configured (no API key)':'غير مُعد (لا يوجد مفتاح API)','Running since':'يعمل منذ','System':'النظام','Uptime (min)':'مدة التشغيل (دقيقة)','Version':'الإصدار','WhatsApp':'واتساب','WhatsApp allowed numbers':'أرقام واتساب المسموح بها','When':'الوقت','Work now':'العمل الآن','Summary':'الملخص','Backups':'النسخ الاحتياطية','Overview of the whole system for the administrator. Secrets are never shown; only whether they are set.':'نظرة شاملة على النظام للمدير. لا تُعرض أي أسرار، وإنما فقط هل هي مُعدة أم لا.','Signed in':'تم الدخول','Also open a corrective work order with this reason':'افتح أيضاً أمر عمل تصحيحي بهذا السبب','Device stopped and work order opened':'تم إيقاف الجهاز وفتح أمر عمل','Open the linked work order':'فتح أمر العمل المرتبط','Equipment Downtime':'زمن توقف الأجهزة','Last 30 days':'آخر 30 يوماً','Last 90 days':'آخر 90 يوماً','Last 12 months':'آخر 12 شهراً','Stops':'عدد مرات التوقف','Downtime (hours)':'ساعات التوقف','Avg. repair time (hours)':'متوسط زمن الإصلاح (ساعات)','Total downtime (hours)':'إجمالي ساعات التوقف','Stopped now':'متوقفة الآن','Now':'الآن','Stopped':'متوقف','Running':'يعمل','Last reason':'آخر سبب','No equipment stops in this period.':'لا توجد توقفات للأجهزة في هذه الفترة.','Central multi-hospital panel':'لوحة المستشفيات المركزية','Lets the central panel see this hospital\'s status and stop or resume it. It can do nothing else. Create a new token to replace an old one.':'تتيح للوحة المركزية رؤية حالة هذا المستشفى وإيقافه أو استئنافه فقط، ولا تستطيع أي شيء آخر. أنشئ رمزاً جديداً لاستبدال القديم.','Access token is set up.':'رمز الوصول مُعد.','No access token yet.':'لا يوجد رمز وصول بعد.','Create access token':'إنشاء رمز الوصول','Revoke token':'إلغاء الرمز','System stopped':'النظام متوقف','The system is stopped by the administrator. Try again later or contact the administrator.':'أوقف المدير النظام مؤقتاً. حاول لاحقاً أو تواصل مع المدير.','Try again':'حاول مرة أخرى','Stop the system':'إيقاف النظام','Resume the system':'استئناف تشغيل النظام','Reason for stopping the system (write it by hand)':'سبب إيقاف النظام (اكتبه يدوياً)','The system is running. Stopping it blocks everyone except administrators until you resume.':'النظام يعمل. الإيقاف يمنع الجميع عدا المدير حتى تستأنف التشغيل.','System resumed':'تم استئناف تشغيل النظام','This equipment is STOPPED (Out of Service). The reason is in Stop History below.':'هذا الجهاز متوقف (خارج الخدمة). سبب التوقف موجود في سجل التوقف أدناه.','This equipment is STOPPED (Out of Service).':'هذا الجهاز متوقف (خارج الخدمة).','Stop device':'إيقاف الجهاز','Restore to service':'إعادة الجهاز للخدمة','Device stopped':'تم إيقاف الجهاز','Device restored to service':'تمت إعادة الجهاز للخدمة','Reason for stopping (write it by hand)':'سبب الإيقاف (اكتبه يدوياً)','Note (optional): what was done before returning it':'ملاحظة (اختيارية): ما الذي تم قبل إعادته للخدمة','Stop History':'سجل التوقف','Equipment Stop':'توقف جهاز','Equipment Stops':'توقفات الأجهزة','System Console':'لوحة النظام','Create backup now':'إنشاء نسخة احتياطية الآن','Send WhatsApp summary now':'إرسال ملخص واتساب الآن','Recent activity':'آخر النشاطات','Overdue PM schedules':'جداول صيانة وقائية متأخرة','Active sessions':'الجلسات النشطة','Database check':'فحص قاعدة البيانات','Stored backups':'النسخ الاحتياطية المحفوظة','Ask questions about your equipment and maintenance, in Arabic or English.':'اسأل عن الأجهزة والصيانة بالعربية أو الإنجليزية.','Ask about open work orders, out-of-service equipment, overdue maintenance…':'اسأل عن أوامر العمل المفتوحة والأجهزة خارج الخدمة والصيانة المتأخرة…','Send':'إرسال','MediCore AI can propose changes. Nothing changes until you confirm each proposed change.':'يمكن لـ MediCore AI اقتراح تغييرات. لا يتغير شيء حتى تؤكد كل تغيير مقترح.','Thinking…':'يفكر…','Confirm':'تأكيد','Dismiss':'تجاهل','Proposed change':'تغيير مقترح','Done: ':'تم: ','Change saved.':'تم حفظ التغيير.','Hello. Ask me about open work orders, out-of-service equipment or overdue maintenance.':'مرحباً. اسألني عن أوامر العمل المفتوحة أو الأجهزة خارج الخدمة أو الصيانة المتأخرة.',
+    'Chat with MediCore AI':'الدردشة مع MediCore AI','System owner':'مالك النظام','Smarter Medical Equipment Management':'إدارة ذكية للأجهزة الطبية','Night mode':'الوضع الليلي','Device briefing':'ملخص الجهاز','Listen':'استماع','Stop':'إيقاف','Read it aloud automatically':'اقرأ الملخص صوتياً تلقائياً','This browser cannot read aloud.':'هذا المتصفح لا يدعم القراءة الصوتية.','Fewer':'أقل','More actions':'المزيد من الإجراءات','More filters':'المزيد من الفلاتر','More numbers':'المزيد من الأرقام','PM completion (due so far this month)':'إنجاز الصيانة الوقائية (المستحق هذا الشهر)','Mean time to repair (90d)':'متوسط زمن الإصلاح (90 يوماً)','Open recalls':'استدعاءات مفتوحة','assets':'أجهزة','Failed tests (30d)':'اختبارات فاشلة (30 يوماً)','Test equipment cal due (30d)':'معايرة أجهزة الاختبار (30 يوماً)','Contracts expiring (90d)':'عقود تنتهي (90 يوماً)','Certifications expiring (60d)':'شهادات تنتهي (60 يوماً)','Unable To Locate assets':'أجهزة غير موجودة','Inventories in progress':'جرود قيد التنفيذ','New request':'طلب جديد','Register equipment':'تسجيل جهاز','Scan':'مسح','Home':'الرئيسية','Edit':'تعديل','Any':'أي','by':'بواسطة','Serial #':'الرقم التسلسلي','Cal Certificate #':'رقم شهادة المعايرة','This is test equipment':'هذا جهاز اختبار','Unable To Locate History':'سجل الأصول غير المعثور عليها','Documents & Knowledge':'المستندات والمعرفة','Financial & Lifecycle':'المالية ودورة الحياة','Complete & Sign':'إكمال وتوقيع','No active warranty or service contract - in-house / billable service.':'لا يوجد ضمان أو عقد صيانة ساري - خدمة داخلية أو قابلة للفوترة.','Guided procedures with automatic pass/fail against approved limits.':'إجراءات موجّهة مع نتيجة نجاح/فشل تلقائية وفق الحدود المعتمدة.','Add Similar':'إضافة مماثل','Add Work Order':'إضافة أمر عمل','Asset Tag':'رقم الأصل','Calibration due':'موعد المعايرة','Criticality':'درجة الأهمية','Components / Accessories':'المكونات / الملحقات','Financial':'المالية','History':'السجل','Inventory Scans':'مسحات الجرد','Lifecycle':'دورة الحياة','Network':'الشبكة','Owning Account':'الحساب المالك','Owning Department':'القسم المالك','Owning Facility':'المنشأة المالكة','Print Label':'طباعة الملصق','Transfer History':'سجل النقل','Test Equipment':'جهاز اختبار','Serial':'الرقم التسلسلي','Created':'أُنشئ','Updated':'حُدّث','Expected life (years)':'العمر المتوقع (سنوات)','Serial Number':'الرقم التسلسلي','All work orders':'كل أوامر العمل','Assigned To':'مُسنَد إلى','Awaiting sign-off':'بانتظار التوقيع','Current (not completed)':'الحالية (غير المكتملة)','Device Type':'نوع الجهاز','Due Date':'تاريخ الاستحقاق','Due from':'مستحق من','Due to':'مستحق حتى','New Work Order':'أمر عمل جديد','No technician assigned':'لم يُسنَد فني','Open PMs':'الصيانة الوقائية المفتوحة','Prev':'السابق','Next':'التالي','Reset filters':'إعادة ضبط الفلاتر','Unassigned':'غير مُسنَد','matching work order(s)':'أمر عمل مطابق','Cancel WO':'إلغاء أمر العمل','Complete':'إكمال','Follow-up WO':'أمر متابعة','Labor':'العمالة','Parts Used':'القطع المستخدمة','Reported problem':'المشكلة المُبلَّغ عنها','Request':'طلب','Sign':'توقيع','Start Test / Checklist':'بدء الاختبار / قائمة الفحص','Start Work':'بدء العمل','Testing':'قيد الاختبار','AI assistant':'المساعد الذكي','AI model':'نموذج المساعد الذكي','Action':'الإجراء','Active users by role':'المستخدمون النشطون حسب الدور','Assets out of service':'أجهزة خارج الخدمة','Database size':'حجم قاعدة البيانات','Integrations':'التكاملات','Last daily summary (day)':'آخر ملخص يومي (التاريخ)','Latest':'الأحدث','Node':'إصدار Node','Not configured':'غير مُعد','Not configured (no API key)':'غير مُعد (لا يوجد مفتاح API)','Running since':'يعمل منذ','System':'النظام','Uptime (min)':'مدة التشغيل (دقيقة)','Version':'الإصدار','WhatsApp':'واتساب','WhatsApp allowed numbers':'أرقام واتساب المسموح بها','When':'الوقت','Work now':'العمل الآن','Summary':'الملخص','Backups':'النسخ الاحتياطية','Overview of the whole system for the administrator. Secrets are never shown; only whether they are set.':'نظرة شاملة على النظام للمدير. لا تُعرض أي أسرار، وإنما فقط هل هي مُعدة أم لا.','Signed in':'تم الدخول','Also open a corrective work order with this reason':'افتح أيضاً أمر عمل تصحيحي بهذا السبب','Device stopped and work order opened':'تم إيقاف الجهاز وفتح أمر عمل','Open the linked work order':'فتح أمر العمل المرتبط','Equipment Downtime':'زمن توقف الأجهزة','Last 30 days':'آخر 30 يوماً','Last 90 days':'آخر 90 يوماً','Last 12 months':'آخر 12 شهراً','Stops':'عدد مرات التوقف','Downtime (hours)':'ساعات التوقف','Avg. repair time (hours)':'متوسط زمن الإصلاح (ساعات)','Total downtime (hours)':'إجمالي ساعات التوقف','Stopped now':'متوقفة الآن','Now':'الآن','Stopped':'متوقف','Running':'يعمل','Last reason':'آخر سبب','No equipment stops in this period.':'لا توجد توقفات للأجهزة في هذه الفترة.','Central multi-hospital panel':'لوحة المستشفيات المركزية','Lets the central panel see this hospital\'s status and stop or resume it. It can do nothing else. Create a new token to replace an old one.':'تتيح للوحة المركزية رؤية حالة هذا المستشفى وإيقافه أو استئنافه فقط، ولا تستطيع أي شيء آخر. أنشئ رمزاً جديداً لاستبدال القديم.','Access token is set up.':'رمز الوصول مُعد.','No access token yet.':'لا يوجد رمز وصول بعد.','Create access token':'إنشاء رمز الوصول','Revoke token':'إلغاء الرمز','System stopped':'النظام متوقف','The system is stopped by the administrator. Try again later or contact the administrator.':'أوقف المدير النظام مؤقتاً. حاول لاحقاً أو تواصل مع المدير.','Try again':'حاول مرة أخرى','Stop the system':'إيقاف النظام','Resume the system':'استئناف تشغيل النظام','Reason for stopping the system (write it by hand)':'سبب إيقاف النظام (اكتبه يدوياً)','The system is running. Stopping it blocks everyone except administrators until you resume.':'النظام يعمل. الإيقاف يمنع الجميع عدا المدير حتى تستأنف التشغيل.','System resumed':'تم استئناف تشغيل النظام','This equipment is STOPPED (Out of Service). The reason is in Stop History below.':'هذا الجهاز متوقف (خارج الخدمة). سبب التوقف موجود في سجل التوقف أدناه.','This equipment is STOPPED (Out of Service).':'هذا الجهاز متوقف (خارج الخدمة).','Stop device':'إيقاف الجهاز','Restore to service':'إعادة الجهاز للخدمة','Device stopped':'تم إيقاف الجهاز','Device restored to service':'تمت إعادة الجهاز للخدمة','Reason for stopping (write it by hand)':'سبب الإيقاف (اكتبه يدوياً)','Note (optional): what was done before returning it':'ملاحظة (اختيارية): ما الذي تم قبل إعادته للخدمة','Stop History':'سجل التوقف','Equipment Stop':'توقف جهاز','Equipment Stops':'توقفات الأجهزة','System Console':'لوحة النظام','Create backup now':'إنشاء نسخة احتياطية الآن','Send WhatsApp summary now':'إرسال ملخص واتساب الآن','Recent activity':'آخر النشاطات','Overdue PM schedules':'جداول صيانة وقائية متأخرة','Active sessions':'الجلسات النشطة','Database check':'فحص قاعدة البيانات','Stored backups':'النسخ الاحتياطية المحفوظة','Ask questions about your equipment and maintenance, in Arabic or English.':'اسأل عن الأجهزة والصيانة بالعربية أو الإنجليزية.','Ask about open work orders, out-of-service equipment, overdue maintenance…':'اسأل عن أوامر العمل المفتوحة والأجهزة خارج الخدمة والصيانة المتأخرة…','Send':'إرسال','MediCore AI can propose changes. Nothing changes until you confirm each proposed change.':'يمكن لـ MediCore AI اقتراح تغييرات. لا يتغير شيء حتى تؤكد كل تغيير مقترح.','Thinking…':'يفكر…','Confirm':'تأكيد','Dismiss':'تجاهل','Proposed change':'تغيير مقترح','Done: ':'تم: ','Change saved.':'تم حفظ التغيير.','Hello. Ask me about open work orders, out-of-service equipment or overdue maintenance.':'مرحباً. اسألني عن أوامر العمل المفتوحة أو الأجهزة خارج الخدمة أو الصيانة المتأخرة.',
     'Rounds':'الجولات','Inspected':'تم فحصها','Completion':'الإنجاز','Follow-ups':'المتابعات','Inspected / Expected':'تم فحصها / المتوقع',
     'Test Records':'سجلات الاختبار','Inventories':'الجرود','Unable To Locate':'غير موجود','Engineering Overview':'النظرة الهندسية العامة','Engineering Reports':'التقارير الهندسية','Generate report':'إنشاء التقرير','From':'من','To':'إلى','Completed rounds':'الجولات المكتملة','In-progress rounds':'جولات قيد التنفيذ','Follow-ups required':'متابعات مطلوبة','Needs attention':'يحتاج متابعة','Operational checks':'فحوصات تشغيلية','Inspection completion':'نسبة اكتمال الفحص','Performance by department':'الأداء حسب القسم','Daily activity':'النشاط اليومي','No round data in this date range.':'لا توجد بيانات جولات في هذه الفترة.','No daily records available.':'لا توجد سجلات يومية.','Biomedical inspection coverage and department trends.':'تغطية الفحص الطبي الحيوي واتجاهات الأقسام.','Reports summarize recorded round observations only. They do not independently confirm equipment safety, regulatory compliance, or return-to-service status.':'تلخص التقارير ملاحظات الجولات المسجلة فقط، ولا تؤكد بشكل مستقل سلامة الأجهزة أو الامتثال التنظيمي أو حالة العودة للخدمة.','Service Request Portal':'بوابة طلب الخدمة','About MediCore CMMS':'حول MediCore CMMS',
     'Search assets, work orders, models, documents…':'ابحث عن الأجهزة وأوامر العمل والطرازات والمستندات…',
@@ -445,10 +502,19 @@ function toggleUiLanguage() {
   location.reload();
 }
 function languageButton(extraClass = '') {
-  const target = currentUiLanguage() === 'ar' ? 'English' : 'العربية';
-  return h('button', { class: 'btn small language-toggle ' + extraClass, type: 'button',
-    title: currentUiLanguage() === 'ar' ? 'Switch language to English' : 'Switch language to Arabic',
-    onclick: toggleUiLanguage }, target);
+  const ar = currentUiLanguage() === 'ar';
+  return h('button', { class: 'lang-pill ' + extraClass, type: 'button', title: ar ? 'Switch language to English' : 'Switch language to Arabic', onclick: toggleUiLanguage },
+    h('span', { class: ar ? 'on' : '' }, 'AR'), h('span', { class: ar ? '' : 'on' }, 'EN'));
+}
+function themeButton() {
+  const b = h('button', { class: 'icon-btn theme-btn', type: 'button', 'aria-label': 'Night mode', title: 'Night mode' }, "");
+  b.append(icon(currentTheme() === 'dark' ? 'sun' : 'moon', 22));
+  b.addEventListener('click', () => {
+    const next = currentTheme() === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem(THEME_KEY, next); } catch { /* ignore */ }
+    applyTheme(); b.replaceChildren(icon(next === 'dark' ? 'sun' : 'moon', 22));
+  });
+  return b;
 }
 
 
@@ -585,7 +651,7 @@ async function boot() {
 
 function authShell(title, ...kids) {
   $('#app').replaceChildren(h('div', { class: 'auth' }, h('div', { class: 'card stack' },
-    h('div', { class: 'logo' }, h('img', { src: '/medicore-logo.svg', alt: 'MediCore CMMS — Healthcare Technology Management' })),
+    h('div', { class: 'logo' }, h('img', { src: '/logo.jpg', alt: 'MediCore' })),
     h('div', { class: 'auth-tools' }, languageButton()),
     h('h1', { class: 'auth-title' }, title),
     ...kids,
@@ -767,7 +833,7 @@ async function startApp() {
       renderSystemStopBanner();
     } catch { /* offline: leave the page as it is */ }
   }, 30000));
-  document.title = `MediCore CMMS - ${S.meta.org_name}`; 
+  document.title = `MediCore - ${S.meta.org_name}`; 
   const groups = {};
   for (const e of Object.values(S.meta.entities)) if (e.group) (groups[e.group] = groups[e.group] || []).push(e);
   const order = ['Maintenance', 'Equipment', 'Help Desk', 'Inventory', 'Vendors & Contracts', 'Compliance', 'Knowledge', 'People', 'Organization'];
@@ -776,7 +842,7 @@ async function startApp() {
   const role = S.user.role;
   const staff = ['admin', 'supervisor', 'technician'].includes(role);
   const notReq = role !== 'requester';
-  const navLink = (href, text, target) => h('a', target ? { href, target } : { href }, text);
+  const navLink = (href, text, target, ic) => h('a', target ? { href, target } : { href }, ic ? icon(ic) : null, h('span', {}, text));
   const section = (title, kids, open = false, cls = 'nav-sec') => {
     const items = kids.filter(Boolean);
     if (!items.length) return null;
@@ -784,23 +850,29 @@ async function startApp() {
     d.open = open;
     return d;
   };
+  const inEssentials = new Set(['work_orders', 'assets', 'service_requests']);
   const entityGroups = order.filter(g => groups[g]).map(g => section(g,
-    groups[g].flatMap(e => [navLink(`#/list/${e.name}`, e.plural),
+    groups[g].flatMap(e => [notReq && inEssentials.has(e.name) ? null : navLink(`#/list/${e.name}`, e.plural),
       e.name === 'pm_schedules' && notReq ? navLink('#/pm-planner', 'PM Planner') : null]),
-    ['Maintenance', 'Equipment', 'Help Desk'].includes(g)));
-  const side = h('nav', { class: 'side', id: 'main-nav', 'aria-label': 'Main navigation' },
-    h('div', { class: 'brand' }, h('img', { src: '/medicore-logo-light.svg', alt: 'MediCore CMMS — Healthcare Technology Management' })),
+    false));
+  const plural = (n, fb) => S.meta.entities[n]?.plural || fb;
+  const essentials = notReq ? [
+    navLink('#/dashboard', 'Dashboard', null, 'home'),
+    navLink('#/my-work', 'My Work', null, 'tasks'),
+    S.meta.entities.work_orders ? navLink('#/list/work_orders', plural('work_orders', 'Work Orders'), null, 'orders') : null,
+    S.meta.entities.assets ? navLink('#/list/assets', plural('assets', 'Assets'), null, 'assets') : null,
+    navLink('#/scan', 'Scan / Find Asset', null, 'scan'),
+    S.meta.entities.service_requests ? navLink('#/list/service_requests', plural('service_requests', 'Service Requests'), null, 'inbox') : null,
+    staff ? navLink('#/medicore-chat', 'Chat with MediCore AI', null, 'chat') : null,
+    navLink('#/reports', 'Reports & KPIs', null, 'chart'),
+    role === 'admin' ? navLink('#/admin-console', 'System Console', null, 'shield') : null,
+  ] : [];
+  const moreSections = [
+    ...entityGroups,
     section('Daily work', [
-      notReq ? navLink('#/dashboard', 'Dashboard') : null,
-      notReq ? navLink('#/my-work', 'My Work') : null,
-      notReq ? navLink('#/scan', 'Scan / Find Asset') : null,
       notReq ? navLink('#/inventory', 'Inventory Mode') : null,
       staff ? navLink('#/label-requests', 'QR label print requests') : null,
-    ], true, 'nav-sec nav-primary'),
-    ...entityGroups,
-    section('System owner', [
-      role === 'admin' ? navLink('#/admin-console', 'System Console') : null,
-    ], role === 'admin'),
+    ], false),
     section('Engineering tools', [
       staff ? navLink('#/medicore-rounds', 'Daily Biomedical Rounds') : null,
       staff ? navLink('#/medicore-alerts', 'Biomedical Alerts') : null,
@@ -810,15 +882,16 @@ async function startApp() {
       staff ? navLink('#/medicore-overview', 'Engineering Overview') : null,
       staff ? navLink('#/medicore-reports', 'Engineering Reports') : null,
       staff ? navLink('#/medicore-ai', 'MediCore AI Assistant') : null,
-      staff ? navLink('#/medicore-chat', 'Chat with MediCore AI') : null,
       notReq ? navLink('#/lookup', 'Device Lookup') : null,
     ], false),
-    section('Reports & audit', [
-      notReq ? navLink('#/reports', 'Reports & KPIs') : null,
-      isMgr ? navLink('#/audit', 'Audit Trail') : null,
-    ], false),
-    S.user.role === 'admin' ? section('Administration', [navLink('#/settings', 'Settings & Backups')], false) : null,
-    section('Help', [navLink('/portal', 'Service Request Portal', '_blank'), navLink('#/about', 'About MediCore')], false));
+    isMgr ? section('Reports & audit', [navLink('#/audit', 'Audit Trail')], false) : null,
+    role === 'admin' ? section('Administration', [navLink('#/settings', 'Settings & Backups')], false) : null,
+    section('Help', [navLink('/portal', 'Service Request Portal', '_blank'), navLink('#/about', 'About MediCore')], false),
+  ].filter(Boolean);
+  const side = h('nav', { class: 'side', id: 'main-nav', 'aria-label': 'Main navigation' },
+    h('div', { class: 'brand' }, h('img', { src: '/logo.jpg', alt: 'MediCore' })),
+    notReq ? h('div', { class: 'nav-main' }, ...essentials.filter(Boolean)) : null,
+    notReq ? h('details', { class: 'nav-more' }, h('summary', {}, icon('grid'), h('span', {}, 'More')), ...moreSections) : moreSections.map(x => { x.open = true; return x; }));
   const searchBox = h('input', { type: 'search', placeholder: 'Search assets, work orders, models, documents…' });
   const results = h('div', { class: 'dropdown', style: 'display:none; left:0; right:auto; width:100%' });
   searchBox.addEventListener('input', debounce(async () => {
@@ -833,9 +906,9 @@ async function startApp() {
   document.addEventListener('click', e => { if (!results.contains(e.target) && e.target !== searchBox) results.style.display = 'none'; });
   results.addEventListener('click', () => { results.style.display = 'none'; searchBox.value = ''; });
 
-  const bell = h('button', { class: 'icon-btn', title: 'Notifications', onclick: e => { e.stopPropagation(); toggleNotifications(bell); } }, '\u{1F514}');
-  const hospitalId = h('div', { class: 'hospital-id' }, h('span', { class: 'hospital-mark', 'aria-hidden': 'true' }, '\u{1F3E5}'),
-    h('div', {}, h('strong', {}, S.meta.org_name || 'MediCore CMMS'), h('div', { class: 'muted small' }, S.user.role)));
+  const bell = h('button', { class: 'icon-btn', title: 'Notifications', onclick: e => { e.stopPropagation(); toggleNotifications(bell); } }, icon('bell', 22));
+  const hospitalId = h('div', { class: 'hospital-id' }, h('span', { class: 'hospital-mark', 'aria-hidden': 'true' }, icon('hospital', 22)),
+    h('div', {}, h('strong', {}, S.meta.org_name || 'MediCore'), h('div', { class: 'muted small' }, S.user.role)));
   const clock = h('span', { class: 'clock' });
   const tickClock = () => { clock.textContent = new Date().toLocaleString(currentUiLanguage() === 'ar' ? 'ar' : undefined,
     { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
@@ -859,7 +932,7 @@ async function startApp() {
       menuBtn.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
       document.body.classList.toggle('nav-open', open);
     },
-  }, '☰');
+  }, icon('menu', 22));
   const scrim = h('button', {
     class: 'side-scrim', type: 'button', 'aria-label': 'Close navigation',
     onclick: () => closeMobileNav(),
@@ -870,23 +943,24 @@ async function startApp() {
     menuBtn.setAttribute('aria-label', 'Open navigation');
     document.body.classList.remove('nav-open');
   };
-  const top = h('header', { class: 'top' }, menuBtn, hospitalId, h('div', { class: 'search' }, searchBox, results), h('div', { class: 'spacer' }), clock, languageButton(), bell, userBtn);
+  const top = h('header', { class: 'top' }, menuBtn, hospitalId, h('div', { class: 'search' }, searchBox, results), h('div', { class: 'spacer' }), clock, languageButton(), themeButton(), bell, userBtn);
   const content = h('main', { class: 'content', id: 'content' });
   const mobileItems = S.user.role === 'requester'
     ? [
-      { href: '#/list/service_requests', label: 'Requests', icon: '▤' },
-      { href: '#/about', label: 'About', icon: 'ⓘ' },
+      { href: '#/list/service_requests', label: 'Requests', icon: icon('orders') },
+      { href: '#/about', label: 'About', icon: icon('grid') },
     ]
     : [
-      { href: '#/dashboard', label: 'Home', icon: '⌂' },
-      { href: '#/scan', label: 'Scan', icon: '⌕' },
-      { href: '#/inventory', label: 'Inventory', icon: '▦' },
-      { href: '#/my-work', label: 'My Work', icon: '✓' },
+      { href: '#/dashboard', label: 'Home', icon: icon('home') },
+      { href: '#/list/work_orders', label: 'Work Orders', icon: icon('orders') },
+      { href: '#/scan', label: 'Scan', icon: icon('scan') },
+      { href: '#/my-work', label: 'My Work', icon: icon('tasks') },
+      { more: true, label: 'More', icon: icon('menu') },
     ];
   const mobileNav = h('nav', {
     class: 'mobile-nav' + (S.user.role === 'requester' ? ' requester' : ''),
     'aria-label': 'Quick navigation',
-  }, ...mobileItems.map(item => h('a', { href: item.href },
+  }, ...mobileItems.map(item => h(item.more ? 'button' : 'a', item.more ? { type: 'button', onclick: () => menuBtn.click() } : { href: item.href },
     h('span', { class: 'mobile-nav-icon', 'aria-hidden': 'true' }, item.icon),
     h('span', {}, item.label))));
   $('#app').replaceChildren(h('div', { class: 'shell' }, side, scrim, h('div', { class: 'main' }, top, content, mobileNav)));
@@ -937,7 +1011,7 @@ async function route() {
   const parts = path.split('/').filter(Boolean);
   const params = Object.fromEntries(new URLSearchParams(query || ''));
   $$('.side a, .mobile-nav a').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + path || (parts[0] !== 'list' && a.getAttribute('href') === `#/list/${parts[0]}`)));
-  $$('.side a.active').forEach(a => { const d = a.closest('details'); if (d) d.open = true; });
+  $$('.side a.active').forEach(a => { for (let d = a.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true; });
   content.replaceChildren(h('div', { class: 'muted' }, 'Loading…'));
   window.scrollTo(0, 0);
   try {
@@ -1051,9 +1125,9 @@ async function viewAdminConsole(el) {
     d.integrations.whatsapp_configured
       ? h('button', { class: 'btn', onclick: () => api('POST', '/api/whatsapp/digest').then(() => { toast('Daily summary sent'); reload(); }).catch(fail) }, 'Send WhatsApp summary now')
       : null);
-  const audit = h('table', { class: 'table' },
+  const audit = h('div', { class: 'table-wrap' }, h('table', { class: 'table' },
     h('thead', {}, h('tr', {}, h('th', {}, 'When'), h('th', {}, 'User'), h('th', {}, 'Action'), h('th', {}, 'Summary'))),
-    h('tbody', {}, d.recent_activity.map(a => h('tr', {}, h('td', {}, a.ts), h('td', {}, a.user_name || '—'), h('td', {}, a.action), h('td', {}, a.summary || '')))));
+    h('tbody', {}, d.recent_activity.map(a => h('tr', {}, h('td', {}, a.ts), h('td', {}, a.user_name || '—'), h('td', {}, a.action), h('td', {}, a.summary || ''))))));
   el.replaceChildren(
     h('div', { class: 'page-head' }, h('h1', {}, 'System Console'), h('p', { class: 'muted' }, 'Overview of the whole system for the administrator. Secrets are never shown; only whether they are set.')),
     actions,
@@ -1147,9 +1221,9 @@ async function viewBiomedicalRound(el, id) {
 async function viewDashboard(el) {
   const d = await api('GET', '/api/dashboard');
   const k = d.kpi;
-  const kpiGlyph = { ok: '\u2713', warn: '\u26A0', bad: '!' };
-  const tile = (v, l, href, cls = '') => h('a', { class: `kpi ${cls}`, href },
-    h('span', { class: 'kpi-ic', 'aria-hidden': 'true' }, kpiGlyph[cls] || '\u25A3'),
+  const kpiGlyph = { ok: 'ok', warn: 'alert', bad: 'alert' };
+  const tile = (v, l, href, cls = '', ic) => h('a', { class: `kpi ${cls}`, href },
+    h('span', { class: 'kpi-ic', 'aria-hidden': 'true' }, icon(ic || kpiGlyph[cls] || 'assets', 22)),
     h('span', { class: 'kpi-body' }, h('span', { class: 'v' }, v ?? '–'), h('span', { class: 'l' }, l)));
   const pct = k.pm_completion_pct;
   const max = 100;
@@ -1164,31 +1238,29 @@ async function viewDashboard(el) {
       h('td', {}, w.due_date && w.due_date < today() ? h('span', { class: 'pill bad' }, w.due_date) : w.due_date || '')))))) : h('p', { class: 'muted' }, 'Nothing assigned to you. ');
   el.replaceChildren(
     h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Dashboard'), h('div', { class: 'muted' }, `${S.meta.org_name} · ${new Date().toLocaleDateString(undefined, { dateStyle: 'full' })}`)),
-      h('div', { class: 'actions' }, h('a', { class: 'btn primary', href: '#/work_orders/new' }, '+ Work Order'), h('a', { class: 'btn', href: '#/scan' }, 'Scan Asset'), h('a', { class: 'btn', href: '#/inventory' }, 'Inventory Mode'))),
-    h('div', { class: 'quick-actions', role: 'group', 'aria-label': 'Quick actions' },
-      h('a', { class: 'qa blue', href: '#/assets/new' }, '+ Register equipment'),
-      h('a', { class: 'qa green', href: '#/work_orders/new' }, 'Create maintenance'),
-      h('a', { class: 'qa orange', href: '#/service_requests/new' }, 'New request'),
-      h('a', { class: 'qa purple', href: '#/reports' }, 'View reports')),
-    h('div', { class: 'kpis' },
-      tile(k.active_assets.toLocaleString(), 'Active assets', '#/list/assets?view=active'),
-      tile(pct == null ? '–' : `${pct}%`, 'PM completion (due so far this month)', '#/reports/pm_compliance', pct == null ? '' : pct >= 95 ? 'ok' : pct >= 85 ? 'warn' : 'bad'),
-      tile(k.open_wos, 'Open work orders', '#/list/work_orders?view=open'),
-      tile(k.overdue_wos, 'Overdue work orders', '#/list/work_orders?view=overdue', k.overdue_wos ? 'bad' : 'ok'),
-      tile(k.overdue_pms, 'Overdue PM schedules', '#/list/pm_schedules?view=overdue', k.overdue_pms ? 'bad' : 'ok'),
-      tile(k.mttr_hours == null ? '–' : `${k.mttr_hours} h`, `Mean time to repair (90d, n=${k.mttr_count})`, '#/reports/reliability'),
-      tile(k.down_assets, 'Equipment out of service', '#/list/assets?view=down', k.down_assets ? 'warn' : ''),
-      tile(k.unassigned_wos, 'Unassigned work', '#/list/work_orders?view=unassigned', k.unassigned_wos ? 'warn' : ''),
-      tile(k.new_requests, 'New service requests', '#/list/service_requests?view=new', k.new_requests ? 'warn' : ''),
-      tile(k.awaiting_signoff, 'Awaiting supervisor sign-off', '#/list/work_orders?view=awaiting_signoff'),
-      tile(k.open_recalls, `Open recalls (${k.recall_assets_open} assets)`, '#/list/recalls?view=open', k.recall_assets_open ? 'bad' : ''),
-      tile(k.failed_tests_30d, 'Failed tests (30d)', '#/reports/test_results?result=Fail', k.failed_tests_30d ? 'warn' : ''),
-      tile(k.low_stock, 'Parts at reorder point', '#/list/parts?view=low', k.low_stock ? 'warn' : ''),
-      tile(k.cal_due, 'Test equipment cal due (30d)', '#/list/assets?view=cal_due', k.cal_due ? 'warn' : ''),
-      tile(k.contracts_expiring, 'Contracts expiring (90d)', '#/list/contracts?view=expiring', k.contracts_expiring ? 'warn' : ''),
-      tile(k.certs_expiring, 'Certifications expiring (60d)', '#/list/certifications?view=expiring', k.certs_expiring ? 'warn' : ''),
-      tile(k.utl_assets, 'Unable To Locate assets', '#/list/utl_events', k.utl_assets ? 'bad' : 'ok'),
-      k.inventories_open ? tile(k.inventories_open, 'Inventories in progress', '#/inventory', 'warn') : null),
+      h('div', { class: 'actions' }, ...actionBar([h('a', { class: 'btn primary', href: '#/work_orders/new' }, '+ Work Order'), h('a', { class: 'btn primary', href: '#/scan' }, 'Scan Asset'),
+        h('a', { class: 'btn', href: '#/service_requests/new' }, 'New request'), h('a', { class: 'btn', href: '#/assets/new' }, 'Register equipment'), h('a', { class: 'btn', href: '#/inventory' }, 'Inventory Mode')]))),
+    h('div', { class: 'hero' }, h('div', {}, h('div', { class: 'hero-title' }, 'MediCore'), h('div', { class: 'hero-sub' }, translateUiText('Smarter Medical Equipment Management')), h('div', { class: 'hero-org' }, S.meta.org_name || ''))),
+    h('div', { class: 'kpis kpis-main' },
+      tile(k.open_wos, translateUiText('Open work orders'), '#/list/work_orders?view=open', '', 'orders'),
+      tile(k.overdue_wos, translateUiText('Overdue work orders'), '#/list/work_orders?view=overdue', k.overdue_wos ? 'bad' : 'ok', 'alert'),
+      tile(k.down_assets, translateUiText('Equipment out of service'), '#/list/assets?view=down', k.down_assets ? 'warn' : '', 'power'),
+      tile(k.overdue_pms, translateUiText('Overdue PM schedules'), '#/list/pm_schedules?view=overdue', k.overdue_pms ? 'bad' : 'ok', 'calendar')),
+    h('details', { class: 'more-kpis' }, h('summary', {}, 'More numbers'), h('div', { class: 'kpis' },
+      tile(k.active_assets.toLocaleString(), translateUiText('Active assets'), '#/list/assets?view=active'),
+      tile(pct == null ? '–' : `${pct}%`, translateUiText('PM completion (due so far this month)'), '#/reports/pm_compliance', pct == null ? '' : pct >= 95 ? 'ok' : pct >= 85 ? 'warn' : 'bad'),
+      tile(k.mttr_hours == null ? '–' : `${k.mttr_hours} h`, `${translateUiText('Mean time to repair (90d)')} (n=${k.mttr_count})`, '#/reports/reliability'),
+      tile(k.unassigned_wos, translateUiText('Unassigned work'), '#/list/work_orders?view=unassigned', k.unassigned_wos ? 'warn' : ''),
+      tile(k.new_requests, translateUiText('New service requests'), '#/list/service_requests?view=new', k.new_requests ? 'warn' : ''),
+      tile(k.awaiting_signoff, translateUiText('Awaiting supervisor sign-off'), '#/list/work_orders?view=awaiting_signoff'),
+      tile(k.open_recalls, `${translateUiText('Open recalls')} (${k.recall_assets_open} ${translateUiText('assets')})`, '#/list/recalls?view=open', k.recall_assets_open ? 'bad' : ''),
+      tile(k.failed_tests_30d, translateUiText('Failed tests (30d)'), '#/reports/test_results?result=Fail', k.failed_tests_30d ? 'warn' : ''),
+      tile(k.low_stock, translateUiText('Parts at reorder point'), '#/list/parts?view=low', k.low_stock ? 'warn' : ''),
+      tile(k.cal_due, translateUiText('Test equipment cal due (30d)'), '#/list/assets?view=cal_due', k.cal_due ? 'warn' : ''),
+      tile(k.contracts_expiring, translateUiText('Contracts expiring (90d)'), '#/list/contracts?view=expiring', k.contracts_expiring ? 'warn' : ''),
+      tile(k.certs_expiring, translateUiText('Certifications expiring (60d)'), '#/list/certifications?view=expiring', k.certs_expiring ? 'warn' : ''),
+      tile(k.utl_assets, translateUiText('Unable To Locate assets'), '#/list/utl_events', k.utl_assets ? 'bad' : 'ok'),
+      k.inventories_open ? tile(k.inventories_open, translateUiText('Inventories in progress'), '#/inventory', 'warn') : null)),
     h('div', { class: 'grid g2' },
       h('div', { class: 'card' }, h('h2', {}, 'My open work'), mine),
       h('div', { class: 'card' }, h('h2', {}, 'Scheduled PM completion by month'), bars, months,
@@ -1287,10 +1359,10 @@ async function viewList(el, name, params) {
   if (name === 'assets' || name === 'models') extra.push(h('a', { class: 'btn', href: '#/lookup' }, '\u{1F50D} Device Lookup'));
   el.replaceChildren(
     h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, e.plural), e.note ? h('div', { class: 'muted small' }, e.note) : null),
-      h('div', { class: 'actions' }, ...extra,
+      h('div', { class: 'actions' }, ...actionBar([...extra,
         h('button', { class: 'btn', onclick: () => { location.href = `/api/e/${name}?` + qs({ q: state.q, view: state.view, format: 'csv', export: 1 }); } }, 'Export CSV'),
         isMgr && e.canWrite ? h('button', { class: 'btn', onclick: () => importDialog(name, load) }, 'Import CSV') : null,
-        e.canWrite ? h('a', { class: 'btn primary', href: `#/${name}/new` }, `+ ${translateUiText('New ')}${translateUiText(e.label)}`) : null)),
+        e.canWrite ? h('a', { class: 'btn primary', href: `#/${name}/new` }, `+ ${translateUiText('New ')}${translateUiText(e.label)}`) : null]))),
     h('div', { class: 'toolbar' }, searchInp, viewSel), tableHost);
   await load();
 }
@@ -1371,8 +1443,7 @@ async function viewWorkOrders(el, params) {
   const search = h('input', { type: 'search', placeholder: 'WO #, asset tag, problem…', value: F.q });
   search.addEventListener('input', debounce(() => { F.q = search.value; changed(); }));
   const fld = (label, input) => h('div', { class: 'ff' }, h('label', {}, label), input);
-  const filters = h('div', { class: 'card filters' },
-    fld('Status', statusSel), fld('Search', search),
+  const moreFilters = h('details', { class: 'ff-more' }, h('summary', {}, 'More filters'), h('div', { class: 'filters-grid' },
     fld('Type', select('type', e.fields.find(f => f.name === 'type').options)),
     fld('Priority', select('priority', e.fields.find(f => f.name === 'priority').options)),
     fld('Technician', picker('assigned', 'users', { filter: { view: 'techs' } })),
@@ -1384,7 +1455,10 @@ async function viewWorkOrders(el, params) {
     h('div', { class: 'ff', style: 'align-self:end' }, h('button', { class: 'btn small', onclick: () => {
       sessionStorage.removeItem('libre.woFilter');
       if (location.hash === '#/list/work_orders?view=open') route(); else location.hash = '#/list/work_orders?view=open';
-    } }, 'Reset filters')));
+    } }, 'Reset filters'))));
+  const filters = h('div', { class: 'card filters' }, fld('Status', statusSel), fld('Search', search), moreFilters);
+  moreFilters.open = !!(F.type || F.priority || F.assigned || F.team || F.facility || F.department || F.category || F.model || F.due_from || F.due_to || F.unassigned);
+
 
   // ---- bulk action bar ----
   const bar = h('div', { class: 'bulkbar', style: 'display:none' });
@@ -1506,10 +1580,10 @@ async function viewWorkOrders(el, params) {
 
   el.replaceChildren(
     h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Work Orders'), summary),
-      h('div', { class: 'actions' },
+      h('div', { class: 'actions' }, ...actionBar([
         isMgr ? h('button', { class: 'btn', onclick: async () => { const r = await api('POST', '/api/pm/generate', {}).catch(fail); if (r) { toast(`${r.created.length} PM work order(s) generated`); load(); } } }, 'Generate due PMs') : null,
         h('button', { class: 'btn', onclick: () => { location.href = '/api/e/work_orders?' + qs({ ...query(), format: 'csv', export: 1 }); } }, 'Export CSV'),
-        writer ? h('a', { class: 'btn primary', href: '#/work_orders/new' }, '+ New Work Order') : null)),
+        writer ? h('a', { class: 'btn primary', href: '#/work_orders/new' }, '+ New Work Order') : null]))),
     filters, bar, tableHost);
   await load();
 }
@@ -1951,7 +2025,7 @@ async function viewDetail(el, name, id) {
       h('a', { class: 'btn', href: `#/pm_schedules/new?asset_id=${row.id}` }, '+ PM Schedule'),
       h('a', { class: 'btn', href: `#/labels?ids=${row.id}` }, 'Print Label'));
     if (e.canWrite && row.status !== 'Out of Service') {
-      actions.push(h('button', { class: 'btn danger', onclick: async () => {
+      actions.push(h('button', { class: 'btn danger keep', onclick: async () => {
         const r = await promptBox('Stop device', [
           { name: 'reason', label: 'Reason for stopping (write it by hand)', type: 'textarea', required: true },
           { name: 'create_work_order', label: 'Also open a corrective work order with this reason', type: 'checkbox' }]); if (!r) return;
@@ -2055,7 +2129,7 @@ async function viewDetail(el, name, id) {
   }
   if (name === 'test_runs') actions.push(h('a', { class: 'btn primary', href: `#/run/${id}` }, row.status === 'In Progress' ? 'Continue Test' : 'View Results'));
 
-  if (e.canWrite && !(name === 'work_orders' && row.status === 'Closed') && !(name === 'procedures' && row.status !== 'Draft')) actions.push(h('a', { class: 'btn', href: `#/${name}/${id}/edit` }, 'Edit'));
+  if (e.canWrite && !(name === 'work_orders' && row.status === 'Closed') && !(name === 'procedures' && row.status !== 'Draft')) actions.push(h('a', { class: 'btn keep', href: `#/${name}/${id}/edit` }, 'Edit'));
   actions.push(h('button', { class: 'btn', onclick: () => window.print() }, 'Print'));
   if (e.canDelete) actions.push(h('button', { class: 'btn danger', onclick: async () => {
     if (!await confirmBox(`Delete ${e.label}`, `Delete ${row._label}? This is recorded in the audit trail and cannot be undone.`, 'Delete', 'danger')) return;
@@ -2087,11 +2161,15 @@ async function viewDetail(el, name, id) {
   const tabHost = h('div');
   const tabBar = h('div', { class: 'tabs' });
   const select = i => { $$('button', tabBar).forEach((b, j) => b.classList.toggle('active', i === j)); tabHost.replaceChildren(h('div', { class: 'muted' }, 'Loading…')); tabs[i].render(tabHost); };
-  tabs.forEach((t, i) => tabBar.append(h('button', { onclick: () => select(i) }, t.title)));
+  tabs.forEach((t, i) => tabBar.append(h('button', { class: i >= 5 ? 'tab-extra' : '', onclick: () => select(i) }, t.title)));
+  if (tabs.length > 6) {
+    const moreTab = h('button', { class: 'tab-more', onclick: () => { tabBar.classList.toggle('expanded'); moreTab.textContent = translateUiText(tabBar.classList.contains('expanded') ? 'Fewer' : 'More'); } }, 'More');
+    tabBar.append(moreTab);
+  }
 
   el.replaceChildren(
     h('div', { class: 'page-head' }, h('div', {}, h('div', { class: 'muted small' }, h('a', { href: `#/list/${name}` }, e.plural)),
-      h('h1', {}, row._label, ' ', row.status ? pill(row.status) : '')), h('div', { class: 'actions' }, actions)),
+      h('h1', {}, row._label, ' ', row.status ? pill(row.status) : '')), h('div', { class: 'actions' }, ...actionBar(actions))),
     ...extraTop, h('div', { class: 'card' }, h('div', { class: 'fields' }, nodes)), tabBar, tabHost);
   select(0);
 
@@ -2860,7 +2938,7 @@ async function viewInventory(el, id) {
     try {
       const det = new window.BarcodeDetector();
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-      video.srcObject = stream; video.style.display = ''; await video.play();
+      video.srcObject = stream; video.style.display = ''; frame.classList.add('live'); await video.play();
       timer = setInterval(async () => {
         const c = (await det.detect(video).catch(() => []))[0];
         if (c && c.rawValue !== lastCam && !busy) { lastCam = c.rawValue; doScan(c.rawValue); setTimeout(() => { lastCam = ''; }, 3000); }
@@ -3134,7 +3212,8 @@ async function viewPmPlanner(el, params) {
 
 function viewScan(el) {
   const inp = h('input', { type: 'text', placeholder: 'Asset tag, control # or serial #', autofocus: true });
-  const video = h('video', { playsinline: true, muted: true, style: 'width:100%;max-width:480px;border-radius:8px;display:none;background:#000' });
+  const video = h('video', { playsinline: true, muted: true, class: 'scan-video', style: 'display:none' });
+  const frame = h('div', { class: 'scan-frame' }, video, h('div', { class: 'hud-beam' }), h('i', { class: 'c tl' }), h('i', { class: 'c tr' }), h('i', { class: 'c bl' }), h('i', { class: 'c br' }));
   const msg = h('div', { class: 'muted small' });
   const result = h('div', { class: 'stack' });
   let busy = false;
@@ -3146,19 +3225,23 @@ function viewScan(el) {
     try {
       const r = await api('GET', '/api/lookup/asset?' + qs({ code }));
       stop();
-      const { row } = await api('GET', `/api/e/assets/${r.id}`);
+      const hud = scanHud(); result.replaceChildren(hud.el);
+      beep(660, .08);
+      const [{ row }, brief] = await Promise.all([api('GET', `/api/e/assets/${r.id}`), briefingCard(r.id, false), hud.run()]);
       msg.textContent = '';
-      result.replaceChildren(assetSummaryCard(row));
+      beep(990, .12); try { navigator.vibrate && navigator.vibrate([30, 40, 30]); } catch { /* ignore */ }
+      result.replaceChildren(assetSummaryCard(row), brief.el);
+      result.classList.add('reveal'); brief.start();
     } catch (e) { msg.textContent = e.message; } finally { busy = false; }
   };
   let stream = null; let timer = null;
-  const stop = () => { if (stream) stream.getTracks().forEach(t => t.stop()); clearInterval(timer); stream = null; };
+  const stop = () => { if (stream) stream.getTracks().forEach(t => t.stop()); clearInterval(timer); stream = null; frame.classList.remove('live'); };
   const camera = async () => {
     if (!('BarcodeDetector' in window)) { msg.textContent = 'This browser does not support camera barcode scanning. Use a USB/Bluetooth barcode scanner (it types into the box) or enter the tag.'; return; }
     try {
       const det = new window.BarcodeDetector();
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-      video.srcObject = stream; video.style.display = ''; await video.play();
+      video.srcObject = stream; video.style.display = ''; frame.classList.add('live'); await video.play();
       msg.textContent = 'Point the camera at the asset barcode or QR code…';
       timer = setInterval(async () => {
         const codes = await det.detect(video).catch(() => []);
@@ -3176,15 +3259,83 @@ function viewScan(el) {
     h('div', { class: 'scan-layout' },
       h('div', { class: 'card stack scan-input' },
         h('form', { class: 'toolbar', onsubmit: e => { e.preventDefault(); find(inp.value.trim()); } }, inp, h('button', { class: 'btn primary' }, 'Find')),
-        h('button', { class: 'btn scan-cam', onclick: camera }, '\u{1F4F7} Scan with camera'), video, msg),
+        h('button', { class: 'btn scan-cam', onclick: camera }, icon('scan', 18), ' ', translateUiText('Scan with camera')), frame, msg),
       result));
+}
+
+// Spoken status of a scanned device: what is happening with it now, read aloud by the browser's own voice.
+async function briefingCard(assetId) {
+  const lang = currentUiLanguage();
+  const b = await api('GET', `/api/assets/${assetId}/briefing?lang=${lang}`).catch(() => null);
+  if (!b) return { el: h('div'), start() {} };
+  const canSpeak = 'speechSynthesis' in window;
+  const speak = () => {
+    if (!canSpeak) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(b.text);
+    u.lang = lang === 'ar' ? 'ar-SA' : 'en-US';
+    speechSynthesis.speak(u);
+  };
+  const voiceOn = () => { try { return localStorage.getItem('medicore.voice') !== 'off'; } catch { return true; } };
+  const toggle = h('label', { class: 'small muted' }, h('input', { type: 'checkbox', checked: voiceOn() ? true : null,
+    onchange: e => { try { localStorage.setItem('medicore.voice', e.target.checked ? 'on' : 'off'); } catch { /* ignore */ } } }), ' ', translateUiText('Read it aloud automatically'));
+  const g = healthGauge(b.health, lang);
+  const el = h('div', { class: 'card briefing' },
+    h('div', { class: 'briefing-top' }, g.el, h('div', {}, h('h3', {}, translateUiText('Device briefing')),
+      h('p', { class: 'briefing-text', dir: 'auto' }, b.text))),
+    h('div', { class: 'toolbar' },
+      canSpeak ? h('button', { class: 'btn primary', type: 'button', onclick: speak }, translateUiText('Listen')) : h('span', { class: 'muted small' }, translateUiText('This browser cannot read aloud.')),
+      canSpeak ? h('button', { class: 'btn', type: 'button', onclick: () => speechSynthesis.cancel() }, translateUiText('Stop')) : null, toggle));
+  return { el, start() { g.start(); if (canSpeak && voiceOn()) { try { speak(); } catch { /* the browser may need a tap first */ } } } };
+}
+
+// Condition ring: counts up to the score; tapping it lists exactly what lowered the score.
+function healthGauge(hl, lang) {
+  const score = hl ? hl.score : 100, R = 52, C = 2 * Math.PI * R;
+  const tone = score >= 80 ? 'ok' : score >= 50 ? 'warn' : 'bad';
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 120 120'); svg.setAttribute('class', 'gauge-svg');
+  svg.innerHTML = `<circle cx="60" cy="60" r="${R}" class="g-bg"/><circle cx="60" cy="60" r="${R}" class="g-fg ${tone}" stroke-dasharray="${C}" stroke-dashoffset="${C}" transform="rotate(-90 60 60)"/>`;
+  const num = h('span', { class: 'g-num' }, '0');
+  const why = h('div', { class: 'g-why', hidden: true }, (hl && hl.factors.length ? hl.factors.map(f => h('div', {}, `${f.delta}  ${lang === 'ar' ? f.ar : f.en}`)) : [h('div', {}, lang === 'ar' ? 'لا توجد ملاحظات' : 'No issues recorded')]));
+  const el = h('button', { type: 'button', class: 'gauge', title: lang === 'ar' ? 'اضغط لمعرفة السبب' : 'Tap for the reason', onclick: () => { why.hidden = !why.hidden; } },
+    svg, h('span', { class: 'g-label' }, num, h('small', {}, lang === 'ar' ? 'سلامة الجهاز' : 'Condition')), why);
+  return { el, start() {
+    const fg = svg.querySelector('.g-fg'), t0 = performance.now(), dur = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1100;
+    const tick = t => { const k = dur ? Math.min(1, (t - t0) / dur) : 1, e = 1 - Math.pow(1 - k, 3);
+      num.textContent = Math.round(score * e); fg.setAttribute('stroke-dashoffset', C * (1 - (score / 100) * e)); if (k < 1) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  } };
+}
+
+// Sci-fi analysis screen shown for a moment while the device record is gathered.
+function scanHud() {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ar = currentUiLanguage() === 'ar';
+  const steps = ar ? ['تحديد الجهاز', 'قراءة سجل الصيانة', 'فحص أوامر العمل', 'تحليل الحالة'] : ['Identifying device', 'Reading maintenance history', 'Checking work orders', 'Analysing condition'];
+  const lines = steps.map(t => h('li', {}, h('span', { class: 'dot' }), t));
+  const el = h('div', { class: 'card hud' }, h('div', { class: 'hud-frame' }, h('div', { class: 'hud-beam' }), h('i', { class: 'c tl' }), h('i', { class: 'c tr' }), h('i', { class: 'c bl' }), h('i', { class: 'c br' }),
+    h('div', { class: 'hud-core' }, icon('scan', 56))), h('ul', { class: 'hud-steps' }, lines));
+  return { el, run: () => new Promise(res => {
+    const gap = reduce ? 0 : 380; let i = 0;
+    const next = () => { if (i > 0) lines[i - 1].classList.add('done'); if (i >= lines.length) return setTimeout(res, reduce ? 0 : 250); lines[i].classList.add('on'); i++; setTimeout(next, gap); };
+    next();
+  }) };
+}
+// Tiny WebAudio blip so the scan feels responsive; silent if the browser blocks audio.
+function beep(freq, len) {
+  try {
+    const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+    const c = beep.c || (beep.c = new A()), o = c.createOscillator(), g = c.createGain();
+    o.frequency.value = freq; g.gain.value = .04; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + len);
+  } catch { /* ignore */ }
 }
 
 // Asset card shown after a scan: identifies the equipment and gives the two employee actions.
 function assetSummaryCard(row) {
   const L = row._labels || {};
   return h('div', { class: 'card asset-found' },
-    h('div', { class: 'af-head' }, h('span', { class: 'af-ic', 'aria-hidden': 'true' }, '\u{1F3E5}'),
+    h('div', { class: 'af-head' }, h('span', { class: 'af-ic', 'aria-hidden': 'true' }, icon('hospital', 22)),
       h('div', {}, h('strong', {}, row.asset_tag || `#${row.id}`), h('div', { class: 'muted small' }, row.description || ''))),
     h('dl', { class: 'af-grid' },
       h('dt', {}, translateUiText('Status')), h('dd', {}, pill(row.status || '–')),
@@ -3368,7 +3519,7 @@ async function viewLabelRequests(el) {
 }
 
 function viewAbout(el) {
-  el.replaceChildren(h('div', { class: 'card', style: 'max-width:720px' }, h('h1', {}, 'MediCore CMMS'), h('p', { class: 'muted' }, 'Healthcare Technology Management · Biomedical Equipment Management'),
+  el.replaceChildren(h('div', { class: 'card', style: 'max-width:720px' }, h('h1', {}, 'MediCore'), h('p', { class: 'muted' }, 'Healthcare Technology Management · Biomedical Equipment Management'),
     h('p', {}, `Version ${S.meta.version}`),
     h('p', {}, 'MediCore provides a clear, branded workspace for healthcare technology management and medical equipment service.'),
     h('p', {}, 'This edition is based on Libre CMMS. Copyright © 2026 CreativeMed LLC. Licensed under the GNU Affero General Public License v3.0 or later. This program comes with ABSOLUTELY NO WARRANTY. The source code is available to all users of this server under the terms of the AGPL.'),

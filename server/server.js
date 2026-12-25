@@ -31,6 +31,7 @@ const passwordReset = require('./lib/password-reset');
 const whatsapp = require('./lib/whatsapp');
 const assistantChat = require('./lib/assistant-chat');
 const adminConsole = require('./lib/admin-console');
+const founder = require('./lib/founder');
 const downtime = require('./lib/downtime');
 const { HttpError } = crud;
 
@@ -574,6 +575,10 @@ route('GET', '/api/admin/console', (ctx) => {
   need(ctx.user.role === 'admin', 'Administrator role required');
   return adminConsole.snapshot({ db, dataDir: config.dataDir, backupDir: config.backup.dir, startedAt: STARTED_AT, version: VERSION });
 });
+route('GET', '/api/founder/overview', (ctx) => founder.overview(ctx));
+route('GET', '/api/founder/improvements', (ctx) => founder.improvements(ctx));
+route('POST', '/api/founder/improvements/:id', async (ctx, p) => founder.decide(ctx, decodeParam(p.id), (await jsonBody(ctx.req)).status));
+route('GET', '/api/founder/plan.md', (ctx) => ({ markdown: founder.planMarkdown(ctx) }));
 route('GET', '/api/whatsapp/status', (ctx) => { need(ctx.user.role === 'admin', 'Administrator role required'); return whatsapp.status(); });
 route('POST', '/api/whatsapp/digest', async (ctx) => {
   need(ctx.user.role === 'admin', 'Administrator role required');
@@ -653,6 +658,13 @@ route('GET', '/api/assets/:id/stop-status', (ctx, p) => {
   crud.get(ctx, 'assets', Number(p.id));
   const open = db.prepare("SELECT id, reason, stopped_at, stopped_by, work_order_id FROM asset_stops WHERE asset_id = ? AND status = 'Stopped' ORDER BY id DESC LIMIT 1").get(Number(p.id));
   return { open: open || null };
+});
+route('GET', '/api/assets/:id/briefing', (ctx, p) => {
+  crud.get(ctx, 'assets', Number(p.id));
+  const lang = ctx.query.lang === 'en' ? 'en' : 'ar';
+  const d = require('./lib/briefing').load(db, Number(p.id));
+  const B = require('./lib/briefing');
+  return { text: B.compose(d, lang), lang, health: B.health(d) };
 });
 route('POST', '/api/assets/:id/stop', async (ctx, p) => {
   need(['admin', 'supervisor', 'technician'].includes(ctx.user.role));
@@ -903,6 +915,10 @@ const PUBLIC_DIR = path.join(ROOT, 'public');
 function serveStatic(req, res, pathname) {
   if (pathname === '/' || pathname === '') pathname = '/index.html';
   if (pathname === '/portal' || pathname === '/request') pathname = '/portal.html';
+  // Separate interfaces: platform manager, founder / system owner, and the phone app.
+  if (pathname === '/admin' || pathname === '/admin/') pathname = '/admin.html';
+  if (pathname === '/founder' || pathname === '/founder/') pathname = '/founder.html';
+  if (pathname === '/m' || pathname === '/m/' || pathname === '/mobile') pathname = '/mobile.html';
   const file = path.normalize(path.join(PUBLIC_DIR, decodeParam(pathname)));
   if (!file.startsWith(PUBLIC_DIR + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
     return send(res, 404, 'Not found', 'text/plain');
