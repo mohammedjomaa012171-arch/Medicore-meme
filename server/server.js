@@ -910,6 +910,10 @@ const PUBLIC_DIR = path.join(ROOT, 'public');
 function serveStatic(req, res, pathname) {
   if (pathname === '/' || pathname === '') pathname = '/index.html';
   if (pathname === '/portal' || pathname === '/request') pathname = '/portal.html';
+  // Separate interfaces: platform manager, founder / system owner, and the phone app.
+  if (pathname === '/admin' || pathname === '/admin/') pathname = '/admin.html';
+  if (pathname === '/founder' || pathname === '/founder/') pathname = '/founder.html';
+  if (pathname === '/m' || pathname === '/m/' || pathname === '/mobile') pathname = '/mobile.html';
   const file = path.normalize(path.join(PUBLIC_DIR, decodeParam(pathname)));
   if (!file.startsWith(PUBLIC_DIR + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
     return send(res, 404, 'Not found', 'text/plain');
