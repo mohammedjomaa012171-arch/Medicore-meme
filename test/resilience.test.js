@@ -24,7 +24,11 @@ async function startServer(preload) {
   let log = ''; child.stdout.on('data', d => { log += d; }); child.stderr.on('data', d => { log += d; });
   const base = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 40; i++) { try { if ((await fetch(base + '/api/health')).ok) break; } catch { /* not up yet */ } await sleep(150); }
-  return { child, base, dir, log: () => log, stop: () => { child.kill(); fs.rmSync(dir, { recursive: true, force: true }); } };
+  return { child, base, dir, log: () => log, stop: async () => {
+    // On Windows the database file stays locked until the process has really exited.
+    if (child.exitCode === null) { const gone = new Promise(r => child.once('exit', r)); child.kill(); await gone; }
+    try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* temp dir: the OS cleans it up */ }
+  } };
 }
 
 test('a stray uncaught error is logged and the server keeps answering', async (t) => {
