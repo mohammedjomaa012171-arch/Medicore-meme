@@ -212,6 +212,7 @@ async function chat(ctx, body = {}, { complete = callModel, env = process.env, n
       catch (err) { local.reply = (/[\u0600-\u06FF]/.test(message) ? 'تعذر تجهيز التغيير: ' : 'Could not prepare that change: ') + err.message; }
     }
     crud.audit(ctx, 'assistant-chat', null, null, 'MediCore AI (built-in) conversation turn', { proposals: proposals.length });
+    if (local.unhandled) crud.audit(ctx, 'assistant-unhandled', null, null, message.slice(0, 200));
     return { reply: local.reply, actions: proposals, configured: false, mode: 'offline' };
   }
   if (!withinRate(String(ctx.user.id || ctx.user.username), now)) {

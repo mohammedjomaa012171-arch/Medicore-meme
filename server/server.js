@@ -31,6 +31,7 @@ const passwordReset = require('./lib/password-reset');
 const whatsapp = require('./lib/whatsapp');
 const assistantChat = require('./lib/assistant-chat');
 const adminConsole = require('./lib/admin-console');
+const founder = require('./lib/founder');
 const downtime = require('./lib/downtime');
 const { HttpError } = crud;
 
@@ -574,6 +575,10 @@ route('GET', '/api/admin/console', (ctx) => {
   need(ctx.user.role === 'admin', 'Administrator role required');
   return adminConsole.snapshot({ db, dataDir: config.dataDir, backupDir: config.backup.dir, startedAt: STARTED_AT, version: VERSION });
 });
+route('GET', '/api/founder/overview', (ctx) => founder.overview(ctx));
+route('GET', '/api/founder/improvements', (ctx) => founder.improvements(ctx));
+route('POST', '/api/founder/improvements/:id', async (ctx, p) => founder.decide(ctx, decodeParam(p.id), (await jsonBody(ctx.req)).status));
+route('GET', '/api/founder/plan.md', (ctx) => ({ markdown: founder.planMarkdown(ctx) }));
 route('GET', '/api/whatsapp/status', (ctx) => { need(ctx.user.role === 'admin', 'Administrator role required'); return whatsapp.status(); });
 route('POST', '/api/whatsapp/digest', async (ctx) => {
   need(ctx.user.role === 'admin', 'Administrator role required');

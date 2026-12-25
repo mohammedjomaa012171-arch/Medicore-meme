@@ -129,6 +129,7 @@ function interpret(ctx, message, snap) {
     return out;
   }
   out.reply = summary(snap, ar) + ' ' + (ar ? HELP_AR : HELP_EN);
+  out.unhandled = true;
   return out;
 }
 
