@@ -23,6 +23,7 @@ const medicoreAlerts = require('./lib/medicore-alerts');
 const medicoreReports = require('./lib/medicore-reports');
 const medicoreEngineeringReview = require('./lib/medicore-engineering-review');
 const medicoreAiAssistant = require('./lib/medicore-ai-assistant');
+const medicoreAiKnowledge = require('./lib/medicore-ai-knowledge');
 const deviceLookup = require('./lib/device-lookup');
 const pmPlanner = require('./lib/pm-planner');
 const emailReports = require('./lib/email-reports');
@@ -621,6 +622,18 @@ route('POST', '/api/device-lookup/recall', async (ctx) => deviceLookup.importRec
 route('GET', '/api/medicore/alerts', (ctx) => medicoreAlerts.list(ctx));
 route('GET', '/api/medicore/reports/rounds', (ctx) => medicoreReports.list(ctx, ctx.query));
 route('GET', '/api/medicore/ai/status', (ctx) => medicoreAiAssistant.status(ctx));
+route('GET', '/api/medicore/ai/domains', (ctx) => medicoreAiAssistant.domains(ctx));
+route('GET', '/api/medicore/ai/knowledge-sources', (ctx) => medicoreAiKnowledge.list(ctx, ctx.query));
+route('POST', '/api/medicore/ai/knowledge-sources', async (ctx) =>
+  medicoreAiKnowledge.submit(ctx, await jsonBody(ctx.req)));
+route('POST', '/api/medicore/ai/knowledge-sources/:id/chunks', async (ctx, p) =>
+  medicoreAiKnowledge.ingestChunks(ctx, Number(p.id), await jsonBody(ctx.req)));
+route('POST', '/api/medicore/ai/knowledge-search', async (ctx) => {
+  const body = await jsonBody(ctx.req);
+  return medicoreAiKnowledge.retrieve(ctx, body.question);
+});
+route('POST', '/api/medicore/ai/knowledge-sources/:id/review', async (ctx, p) =>
+  medicoreAiKnowledge.review(ctx, Number(p.id), await jsonBody(ctx.req)));
 route('POST', '/api/medicore/ai/ask', async (ctx) =>
   medicoreAiAssistant.ask(ctx, await jsonBody(ctx.req), medicoreEngineeringReview));
 route('GET', '/api/medicore/engineering-review/decisions', (ctx) => medicoreEngineeringReview.listDecisions(ctx, ctx.query));
