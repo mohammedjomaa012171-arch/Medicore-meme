@@ -41,6 +41,7 @@ On Windows you can double-click `start-libre.cmd`. To install as a Windows start
 | [docs/MEDICORE_PRODUCT_VISION.md](docs/MEDICORE_PRODUCT_VISION.md) | MediCore product scope and design principles |
 | [docs/MEDICORE_IMPLEMENTATION_ROADMAP.md](docs/MEDICORE_IMPLEMENTATION_ROADMAP.md) | Phased delivery plan and current progress |
 | [docs/MEDICORE-LANGUAGE-SUPPORT.md](docs/MEDICORE-LANGUAGE-SUPPORT.md) | Arabic/English support and known translation gaps |
+| [docs/MEDICORE_AI_EVOLUTION.md](docs/MEDICORE_AI_EVOLUTION.md) | Arabic AI, biomedical knowledge and supervised continuous-learning architecture |
 | [docs/FEATURES.md](docs/FEATURES.md) | Feature coverage and roadmap |
 | [docs/API.md](docs/API.md) | REST API for integrations |
 
