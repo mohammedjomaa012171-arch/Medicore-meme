@@ -8,7 +8,7 @@ MC.boot({
     const tabs = [['overview', 'home', t('نظرة عامة', 'Overview')], ['users', 'users', t('المستخدمون', 'Users')], ['backups', 'db', t('النسخ الاحتياطية', 'Backups')], ['ai', 'chat', t('المساعد الذكي', 'AI assistant')]];
     let cur = 'overview';
     const btns = tabs.map(([k, ic, label]) => h('button', { class: 'nav', 'data-k': k, onclick: () => go(k) }, icon(ic), label));
-    const nav = h('nav', { class: 'mc-side' }, h('img', { src: '/logo.jpg', alt: 'MediCore' }), h('div', { class: 'who' }, me.full_name), ...btns, h('div', { class: 'sp' }),
+    const nav = h('nav', { class: 'mc-side' }, h('img', { src: '/logo.svg', alt: 'MediCore' }), h('div', { class: 'who' }, me.full_name), ...btns, h('div', { class: 'sp' }),
       h('a', { class: 'nav', href: '/', style: 'color:inherit;padding:.65rem .8rem' }, t('تطبيق المستشفى', 'Hospital app')), h('button', { class: 'nav', onclick: logout }, icon('out'), t('خروج', 'Sign out')));
     const bar = h('div', { class: 'mc-bar', style: '--n:4' }, ...tabs.map(([k, ic, label]) => h('button', { 'data-k': k, onclick: () => go(k) }, icon(ic, 22), label)));
     root.append(h('div', { class: 'mc-layout' }, nav, main), bar);

@@ -6,6 +6,8 @@
 'use strict';
 
 const crud = require('./crud');
+const persona = require('./assistant-persona');
+const briefing = require('./briefing');
 
 const norm = s => String(s || '').toLowerCase()
   .replace(/[\u064B-\u0652\u0640]/g, '')       // Arabic diacritics and tatweel
@@ -50,6 +52,16 @@ function priorityOf(t) {
   return 'Normal';
 }
 
+
+const SEARCH_WORDS = ['ابحث', 'بحث', 'دور', 'معلومات', 'تفاصيل', 'اعطال', 'search', 'lookup', 'look up', 'info', 'details', 'faults', 'tell me about'];
+const FILLER = new Set(['ابحث', 'بحث', 'دور', 'عن', 'لي', 'لنا', 'معلومات', 'تفاصيل', 'اعطال', 'ماهي', 'ما', 'هي', 'الجهاز', 'جهاز', 'موديل', 'الموديل', 'كل', 'و', 'في', 'من', 'search', 'lookup', 'look', 'up', 'info', 'information', 'details', 'faults', 'about', 'for', 'the', 'device', 'model', 'on', 'me', 'tell', 'of', 'and', 'in', 'a', 'an', 'what', 'are', 'is', 'its', 'known']);
+function extractModel(message) {
+  const toks = String(message || '').replace(/[؟?!.,،:]/g, ' ').split(/\s+/).filter(Boolean);
+  const keep = toks.filter(w => !FILLER.has(norm(w)));
+  const m = keep.join(' ').trim().slice(0, 60);
+  return m.length >= 2 && /[\p{L}\p{N}]/u.test(m) ? m : '';
+}
+
 function summary(snap, ar) {
   const c = snap.counts;
   return ar
@@ -64,6 +76,8 @@ function interpret(ctx, message, snap) {
   const ar = /[\u0600-\u06FF]/.test(message);
   const t = norm(message);
   const out = { reply: '', actions: [] };
+  const tone = persona.detect(message);
+  if (tone.mood !== 'neutral' && message.trim().split(/\s+/).length <= 6) { out.reply = persona.smalltalk(tone, ctx.user); out.smalltalk = true; return out; }
   const asset = findAsset(ctx, message);
   const wo = findWorkOrder(snap, message);
   const writer = snap.user.can_change_records;
@@ -113,6 +127,18 @@ function interpret(ctx, message, snap) {
     return out;
   }
 
+  const wantsInfo = HAS(t, SEARCH_WORDS);
+  if (asset && wantsInfo) {
+    const d = briefing.load(ctx.db, asset.id, new Date());
+    out.reply = briefing.compose(d, ar ? 'ar' : 'en');
+    return out;
+  }
+  if (!asset && wantsInfo) {
+    const model = extractModel(message);
+    if (model) { out.search = { model }; out.reply = ar ? `سأبحث لك عن «${model}» خارج النظام…` : `Looking up "${model}" outside the system…`; return out; }
+    out.reply = ar ? 'عن أي جهاز تريد أن أبحث؟ اكتب الموديل، مثلاً: ابحث عن Puritan Bennett 840.' : 'Which device? Type the model, e.g. look up Puritan Bennett 840.';
+    return out;
+  }
   if (HAS(t, ['متاخر', 'overdue', 'وقائيه', 'pm'])) {
     const list = snap.overdue_pm_schedules.slice(0, 8).map(p => p.asset_tag).filter(Boolean).join('، ');
     out.reply = summary(snap, ar) + (list ? (ar ? ` المتأخرة: ${list}.` : ` Overdue: ${list}.`) : '');

@@ -73,7 +73,7 @@ const MC = (() => {
         catch (e) { err.textContent = e.message; }
       };
       root.replaceChildren(h('div', { class: 'mc-login' }, tools(),
-        h('form', { class: 'mc-card', onsubmit: go }, h('img', { src: '/logo.jpg', alt: 'MediCore', class: 'mc-logo' }),
+        h('form', { class: 'mc-card', onsubmit: go }, h('img', { src: '/logo.svg', alt: 'MediCore', class: 'mc-logo' }),
           h('h1', {}, title), h('p', { class: 'mc-muted' }, subtitle), u, p, err,
           h('button', { class: 'mc-btn primary', type: 'submit' }, t('دخول', 'Sign in')))));
     };
@@ -109,9 +109,13 @@ const MC = (() => {
         const r = await api('POST', '/api/assistant/chat', { message: text, history: history.slice(-16) });
         w.className = 'mc-bubble ai'; w.textContent = r.reply; history.push({ role: 'user', content: text }, { role: 'assistant', content: r.reply });
         (r.actions || []).forEach(proposal);
+        if (r.card) log.append(h('div', { class: 'ai-card' }, h('b', {}, `${r.card.name || ''} · ${r.card.manufacturer || ''} ${r.card.model || ''}`), ...[r.card.risk_class, r.card.criticality, r.card.pm_interval_months ? 'PM ' + r.card.pm_interval_months + t('ش', 'm') : null].filter(Boolean).map(x => h('span', { class: 'mc-badge' }, x)), r.card.recalls_total ? h('span', { class: 'mc-badge bad' }, r.card.recalls_total + t(' استدعاء', ' recalls')) : null));
+        log.querySelectorAll('.ai-chips').forEach(x => x.remove());
+        if ((r.suggestions || []).length) log.append(h('div', { class: 'ai-chips' }, r.suggestions.map(sg => h('button', { type: 'button', class: 'ai-chip', onclick: () => { input.value = sg.text; input.focus(); if (!sg.fill) send(); } }, sg.label))));
+        log.scrollTop = log.scrollHeight;
       } catch (e) { w.className = 'mc-bubble ai bad'; w.textContent = e.message; }
     };
-    bubble('ai', t('مرحباً، أنا MediCore AI. أنفّذ أوامرك بعد تأكيدك: إيقاف جهاز، إعادته للخدمة، فتح أمر عمل، بدء العمل أو الإسناد.', 'Hi, I am MediCore AI. I carry out your commands after you confirm: stop a device, restore it, open, start or assign work orders.'));
+    bubble('ai', t('مرحباً، أنا MediCore AI، رفيقك في ضمان جاهزية أجهزتك. اسألني، أو أعطني أمراً، أو اطلب مني البحث عن أي جهاز وأعطاله.', 'Hi, I am MediCore AI, your partner in keeping devices ready. Ask me, give me a command, or have me look up any device and its faults.'));
     return h('section', { class: 'mc-chat' }, log, h('form', { class: 'mc-row', onsubmit: send }, input, h('button', { class: 'mc-btn primary', type: 'submit', 'aria-label': t('إرسال', 'Send') }, icon('send', 18))),
       h('p', { class: 'mc-muted small' }, t('لا يتغير أي شيء حتى تؤكد كل تغيير.', 'Nothing changes until you confirm each change.')));
   }

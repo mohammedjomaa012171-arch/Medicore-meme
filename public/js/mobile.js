@@ -6,7 +6,7 @@ MC.boot({
     const main = h('main', { class: 'mc-main', style: 'padding:1rem 1rem 90px' });
     const tabs = [['home', 'home', t('الرئيسية', 'Home')], ['scan', 'scan', t('مسح', 'Scan')], ['work', 'orders', t('عملي', 'My work')], ['ai', 'chat', t('المساعد', 'AI')]];
     const bar = h('div', { class: 'mc-bar', style: '--n:4' }, ...tabs.map(([k, ic, l]) => h('button', { 'data-k': k, onclick: () => go(k) }, icon(ic, 24), l)));
-    root.append(h('div', { class: 'mm-top' }, h('img', { src: '/logo.jpg', alt: 'MediCore' }), h('div', { class: 'mc-row' }, MC.tools(), h('button', { class: 'mc-icon', onclick: logout, 'aria-label': t('خروج', 'Sign out') }, icon('out', 18)))), main, bar);
+    root.append(h('div', { class: 'mm-top' }, h('img', { src: '/logo.svg', alt: 'MediCore' }), h('div', { class: 'mc-row' }, MC.tools(), h('button', { class: 'mc-icon', onclick: logout, 'aria-label': t('خروج', 'Sign out') }, icon('out', 18)))), main, bar);
     let stream = null; const stopCam = () => { if (stream) { stream.getTracks().forEach(x => x.stop()); stream = null; } };
     async function showAsset(code) {
       const { id } = await api('GET', '/api/lookup/asset?code=' + encodeURIComponent(code));
@@ -23,8 +23,12 @@ MC.boot({
     }
     const views = {
       home: async () => {
-        const d = await api('GET', '/api/dashboard').catch(() => ({}));
-        return [h('h2', {}, t('مرحباً ', 'Hello ') + me.full_name.split(' ')[0]), h('div', { class: 'mm-big' },
+        const a = me.role === 'requester' ? null : await api('GET', '/api/assurance').catch(() => null);
+        const board = a ? h('div', { class: 'mm-card', style: 'background:linear-gradient(135deg,#0d1b2e,#14305a);color:#fff;border:0' },
+          h('div', { class: 'mc-row', style: 'justify-content:space-between' }, h('div', {}, h('b', { style: 'font-size:2rem' }, (a.availability.percent ?? 100) + '%'), h('div', { class: 'small', style: 'opacity:.8' }, t('الأجهزة العاملة', 'Devices working'))),
+            h('div', { style: 'text-align:end' }, h('b', { style: 'font-size:1.4rem;color:' + (a.down.length ? '#ffcc80' : '#80e0b0') }, a.down.length), h('div', { class: 'small', style: 'opacity:.8' }, t('متوقفة الآن', 'Stopped now')))),
+          ...a.down.slice(0, 3).map(x => h('div', { class: 'small' }, `${x.asset_tag} · ${x.days_down ?? 0} ${t('يوم', 'd')}`))) : null;
+        return [h('h2', {}, t('مرحباً ', 'Hello ') + me.full_name.split(' ')[0]), board, h('div', { class: 'mm-big' },
           h('button', { class: 'mm-action hot', onclick: () => go('scan') }, icon('scan', 28), t('امسح جهازاً', 'Scan a device')),
           h('button', { class: 'mm-action', onclick: () => go('work') }, icon('orders', 28), t('أوامر العمل الخاصة بي', 'My work orders')),
           h('button', { class: 'mm-action', onclick: () => go('ai') }, icon('chat', 28), t('اسأل MediCore AI', 'Ask MediCore AI')))];

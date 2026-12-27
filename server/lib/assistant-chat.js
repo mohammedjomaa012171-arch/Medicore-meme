@@ -12,6 +12,8 @@ const { aiKey, callModel } = require('./ai-client');
 const dataScope = require('./data-scope');
 const logic = require('./logic');
 const offline = require('./assistant-offline');
+const persona = require('./assistant-persona');
+const research = require('./assistant-research');
 
 const WRITER = u => !!u && ['admin', 'supervisor', 'technician'].includes(u.role);
 const MAX_MESSAGE = 1500;
@@ -194,7 +196,8 @@ function sanitizeHistory(history) {
   }));
 }
 
-async function chat(ctx, body = {}, { complete = callModel, env = process.env, now = Date.now() } = {}) {
+async function chat(ctx, body = {}, opts = {}) {
+  const { complete = callModel, env = process.env, now = Date.now() } = opts;
   if (!ctx.user) throw new HttpError(401, 'Please sign in');
   const message = String(body.message || '').trim();
   if (message.length < 2) throw new HttpError(400, 'Enter a question.');
@@ -205,22 +208,30 @@ async function chat(ctx, body = {}, { complete = callModel, env = process.env, n
   if (!aiKey(env)) {
     // No external model: the built-in rules understand common requests and propose changes.
     // Nothing leaves this server, and every proposal still needs the user's confirmation.
-    const local = offline.interpret(ctx, message, snapshot(ctx));
+    const snap0 = snapshot(ctx);
+    const tone = persona.detect(message);
+    const local = offline.interpret(ctx, message, snap0);
     const proposals = [];
     for (const a of local.actions.slice(0, MAX_ACTIONS)) {
-      try { proposals.push({ id: crypto.randomUUID(), ...validateAction(ctx, a, ARABIC.test(message) ? 'ar' : 'en') }); }
-      catch (err) { local.reply = (/[\u0600-\u06FF]/.test(message) ? 'تعذر تجهيز التغيير: ' : 'Could not prepare that change: ') + err.message; }
+      try { proposals.push({ id: crypto.randomUUID(), ...validateAction(ctx, a, tone.ar ? 'ar' : 'en') }); }
+      catch (err) { local.reply = (tone.ar ? 'تعذر تجهيز التغيير: ' : 'Could not prepare that change: ') + err.message; }
+    }
+    let card = null;
+    if (local.search) {
+      try { const r = await research.research(ctx, local.search.model, tone.ar, { lookup: opts.lookup, recalls: opts.recalls }); local.reply = r.reply; card = r.card; }
+      catch (err) { local.reply = (tone.ar ? 'تعذر البحث الآن: ' : 'Search is unavailable right now: ') + err.message; }
+      crud.audit(ctx, 'assistant-search', null, null, `Device lookup: ${local.search.model}`.slice(0, 200));
     }
     crud.audit(ctx, 'assistant-chat', null, null, 'MediCore AI (built-in) conversation turn', { proposals: proposals.length });
     if (local.unhandled) crud.audit(ctx, 'assistant-unhandled', null, null, message.slice(0, 200));
-    return { reply: local.reply, actions: proposals, configured: false, mode: 'offline' };
+    return { reply: persona.frame(local.reply, tone, { proposals: proposals.length }), actions: proposals, card, suggestions: persona.suggestions(snap0, tone), configured: false, mode: 'offline' };
   }
   if (!withinRate(String(ctx.user.id || ctx.user.username), now)) {
     throw new HttpError(429, 'Assistant limit reached. Try again later.');
   }
   const snap = snapshot(ctx);
   const messages = [
-    { role: 'system', content: SYSTEM_PROMPT },
+    { role: 'system', content: SYSTEM_PROMPT + '\n' + persona.styleHint(persona.detect(message), ctx.user) },
     ...sanitizeHistory(body.history),
     { role: 'user', content: JSON.stringify({ question: message, system_snapshot: snap }) },
   ];
@@ -240,7 +251,7 @@ async function chat(ctx, body = {}, { complete = callModel, env = process.env, n
     } catch { /* invalid proposals are dropped silently; the user never sees them */ }
   }
   crud.audit(ctx, 'assistant-chat', null, null, 'MediCore AI conversation turn', { proposals: actions.length });
-  return { reply: parsed.reply || 'No answer.', actions, configured: true };
+  return { reply: parsed.reply || 'No answer.', actions, suggestions: persona.suggestions(snap, persona.detect(message)), configured: true };
 }
 
 // ---------- execution (after the user confirms) ----------
