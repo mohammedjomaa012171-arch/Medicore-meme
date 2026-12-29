@@ -51,11 +51,12 @@ test('assistant built-in commands and extended actions', async (t) => {
     assert.match(r.reply, /reason/i);
   });
 
-  await t.test('restore command returns the device to service after confirmation', async () => {
+  await t.test('AI never returns a device to service; it points to the engineering path', async () => {
     const r = await ask(`Return device ${asset.asset_tag} to service`);
-    assert.equal(r.actions[0].type, 'restore_device');
-    assert.equal((await api('POST', '/api/assistant/execute', { action: r.actions[0] })).status, 200);
-    assert.equal(db.prepare('SELECT status FROM assets WHERE id = ?').get(asset.id).status, 'In Service');
+    assert.equal(r.actions.length, 0);
+    assert.match(r.reply, /verification|calibration|engineer|التحقق|معايرة/i);
+    assert.equal((await api('POST', '/api/assistant/execute', { action: { type: 'restore_device', params: { asset_id: asset.id } } })).status >= 400, true);
+    assert.equal(db.prepare('SELECT status FROM assets WHERE id = ?').get(asset.id).status, 'Out of Service');
   });
 
   await t.test('start and assign work orders; viewers are refused', async () => {

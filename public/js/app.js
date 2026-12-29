@@ -3825,6 +3825,8 @@ function viewMediCoreChat(el) {
       status);
     return card;
   };
+  const extBox = h('input', { type: 'checkbox', id: 'ext-ai' });
+  const extWrap = h('label', { class: 'muted small', hidden: true }, extBox, ' ', translateUiText('Allow sending this message to the external AI provider (otherwise answered locally)'));
   const ask = async () => {
     const text = input.value.trim();
     if (text.length < 2) return;
@@ -3833,7 +3835,8 @@ function viewMediCoreChat(el) {
     send.disabled = true;
     const thinking = bubble('assistant muted', translateUiText('Thinking…'));
     try {
-      const r = await api('POST', '/api/assistant/chat', { message: text, history: history.slice(-16) });
+      const r = await api('POST', '/api/assistant/chat', { message: text, history: history.slice(-16), external_ai_consent: !!(extBox && extBox.checked) });
+      if (extWrap) extWrap.hidden = !r.external_available;
       thinking.remove();
       bubble('assistant', r.reply);
       for (const a of r.actions || []) log.append(actionCard(a));
@@ -3857,7 +3860,7 @@ function viewMediCoreChat(el) {
   el.replaceChildren(
     h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, translateUiText('Chat with MediCore AI')),
       h('div', { class: 'muted small' }, translateUiText('Ask questions about your equipment and maintenance, in Arabic or English.')))),
-    h('div', { class: 'card chat-card' }, log,
+    h('div', { class: 'card chat-card' }, log, extWrap,
       h('div', { class: 'chat-compose' }, input, send),
       note));
   bubble('assistant', translateUiText('Hello. Ask me about open work orders, out-of-service equipment or overdue maintenance.'));

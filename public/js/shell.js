@@ -102,11 +102,14 @@ const MC = (() => {
       card.append(h('div', { class: 'mc-row' }, ok, h('button', { class: 'mc-btn', onclick: () => card.remove() }, t('تجاهل', 'Dismiss'))));
       log.append(card); log.scrollTop = log.scrollHeight;
     };
+    const extBox = h('input', { type: 'checkbox' });
+    const extWrap = h('label', { class: 'mc-muted small', hidden: true }, extBox, ' ', t('السماح بإرسال هذه الرسالة إلى مزوّد الذكاء الاصطناعي الخارجي (وإلا يُجاب محلياً)', 'Allow sending this message to the external AI provider (otherwise answered locally)'));
     const send = async (ev) => {
       ev && ev.preventDefault(); const text = input.value.trim(); if (text.length < 2) return; input.value = '';
       bubble('me', text); const w = bubble('ai muted', t('يفكر…', 'Thinking…'));
       try {
-        const r = await api('POST', '/api/assistant/chat', { message: text, history: history.slice(-16) });
+        const r = await api('POST', '/api/assistant/chat', { message: text, history: history.slice(-16), external_ai_consent: extBox.checked });
+        extWrap.hidden = !r.external_available;
         w.className = 'mc-bubble ai'; w.textContent = r.reply; history.push({ role: 'user', content: text }, { role: 'assistant', content: r.reply });
         (r.actions || []).forEach(proposal);
         if (r.card) log.append(h('div', { class: 'ai-card' }, h('b', {}, `${r.card.name || ''} · ${r.card.manufacturer || ''} ${r.card.model || ''}`), ...[r.card.risk_class, r.card.criticality, r.card.pm_interval_months ? 'PM ' + r.card.pm_interval_months + t('ش', 'm') : null].filter(Boolean).map(x => h('span', { class: 'mc-badge' }, x)), r.card.recalls_total ? h('span', { class: 'mc-badge bad' }, r.card.recalls_total + t(' استدعاء', ' recalls')) : null));
@@ -116,7 +119,7 @@ const MC = (() => {
       } catch (e) { w.className = 'mc-bubble ai bad'; w.textContent = e.message; }
     };
     bubble('ai', t('مرحباً، أنا MediCore AI، رفيقك في ضمان جاهزية أجهزتك. اسألني، أو أعطني أمراً، أو اطلب مني البحث عن أي جهاز وأعطاله.', 'Hi, I am MediCore AI, your partner in keeping devices ready. Ask me, give me a command, or have me look up any device and its faults.'));
-    return h('section', { class: 'mc-chat' }, log, h('form', { class: 'mc-row', onsubmit: send }, input, h('button', { class: 'mc-btn primary', type: 'submit', 'aria-label': t('إرسال', 'Send') }, icon('send', 18))),
+    return h('section', { class: 'mc-chat' }, log, extWrap, h('form', { class: 'mc-row', onsubmit: send }, input, h('button', { class: 'mc-btn primary', type: 'submit', 'aria-label': t('إرسال', 'Send') }, icon('send', 18))),
       h('p', { class: 'mc-muted small' }, t('لا يتغير أي شيء حتى تؤكد كل تغيير.', 'Nothing changes until you confirm each change.')));
   }
   return { t, h, icon, api, toast, boot, tools, assistant, get lang() { return lang; } };

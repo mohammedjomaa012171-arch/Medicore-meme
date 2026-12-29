@@ -112,10 +112,9 @@ function interpret(ctx, message, snap) {
     return out;
   }
   if (asset && wantsRestore) {
-    if (!writer) return needWriter();
-    const note = after(message, ['ملاحظة', 'note:', 'note']);
-    out.reply = ar ? `سأعيد ${asset.asset_tag} إلى الخدمة. تأكد أن مهندساً مؤهلاً تحقق منه قبل التأكيد.` : `I will return ${asset.asset_tag} to service. A qualified engineer must verify it first.`;
-    out.actions.push({ type: 'restore_device', params: { asset_id: asset.id, note } });
+    out.reply = ar
+      ? `لا أعيد الأجهزة إلى الخدمة بنفسي. إعادة ${asset.asset_tag} تحتاج تحققاً هندسياً موثّقاً (اختبار الوظيفة والسلامة والمعايرة وتوقيع مهندس مؤهل). افتح صفحة الجهاز واستخدم «إعادة للخدمة» بعد إتمامه.`
+      : `I do not return devices to service myself. Returning ${asset.asset_tag} needs a documented engineering verification (function and safety tests, calibration, a qualified engineer's sign-off). Open the device page and use "Return to service" after completing it.`;
     return out;
   }
   if (wantsWo) {
