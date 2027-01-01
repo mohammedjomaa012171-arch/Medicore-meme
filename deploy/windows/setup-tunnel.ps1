@@ -1,5 +1,5 @@
 <#
-MediCore CMMS - public HTTPS for the WhatsApp webhook from a LOCAL Windows server.
+MediCore CMMS - optional public HTTPS for a LOCAL Windows server.
 Installs Cloudflare Tunnel (cloudflared) as a Windows service. The tunnel makes an
 outbound connection to Cloudflare, so no inbound port needs to be opened on the router.
 
@@ -68,4 +68,4 @@ Restart-Service -Name cloudflared
 Start-Sleep -Seconds 3
 Write-Host ''
 Write-Host "Done. Test from any network:  https://$Hostname/api/health" -ForegroundColor Green
-Write-Host "Webhook callback URL for Meta:  https://$Hostname/api/whatsapp/webhook"
+Write-Host "Public address: https://$Hostname"

@@ -88,6 +88,7 @@ const MC = (() => {
 
   // AI assistant panel: chat + confirmable proposals (same server rules as the main app).
   function assistant(onChange) {
+    if (window.MCVoice) return MCVoice.copilot({ lang, api, onChange }).el; // voice + text engineer
     const log = h('div', { class: 'mc-chat-log' });
     const input = h('input', { placeholder: t('اكتب طلبك… مثال: أوقف الجهاز <الرقم> بسبب عطل', 'Ask or command… e.g. stop device <tag> because …') });
     const history = [];

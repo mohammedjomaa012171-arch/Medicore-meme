@@ -72,13 +72,16 @@ function summary(snap, ar) {
 const HELP_AR = 'أستطيع تنفيذ هذه الأوامر بعد تأكيدك: «أوقف الجهاز <الرقم> بسبب <السبب>»، «أعد الجهاز <الرقم> للخدمة»، «افتح أمر عمل للجهاز <الرقم> المشكلة: ...»، «ابدأ أمر العمل <رقمه>»، «أسند أمر العمل <رقمه> إلى <اسم الفني>». واسألني أيضاً عن الأجهزة المتوقفة والصيانة المتأخرة.';
 const HELP_EN = 'I can do these after you confirm: "stop device <tag> because <reason>", "return device <tag> to service", "open a work order for <tag>: <problem>", "start work order <number>", "assign work order <number> to <technician>". You can also ask about stopped devices and overdue maintenance.';
 
-function interpret(ctx, message, snap) {
+function interpret(ctx, message, snap, opts = {}) {
   const ar = /[\u0600-\u06FF]/.test(message);
   const t = norm(message);
   const out = { reply: '', actions: [] };
   const tone = persona.detect(message);
   if (tone.mood !== 'neutral' && message.trim().split(/\s+/).length <= 6) { out.reply = persona.smalltalk(tone, ctx.user); out.smalltalk = true; return out; }
-  const asset = findAsset(ctx, message);
+  const named = findAsset(ctx, message);
+  const GLOBAL = ['كل الاجهزه', 'جميع الاجهزه', 'كم جهاز', 'كم عدد', 'المستشفي', 'all devices', 'how many', 'whole hospital', 'every device'];
+  const focusMode = !!(opts.focus && !named && !HAS(t, GLOBAL));
+  const asset = named || (focusMode ? opts.focus : null);
   const wo = findWorkOrder(snap, message);
   const writer = snap.user.can_change_records;
   const needWriter = () => { out.reply = ar ? 'دورك الحالي لا يسمح بتغيير السجلات. يمكنني الإجابة عن الأسئلة فقط.' : 'Your role cannot change records. I can only answer questions.'; return out; };
@@ -126,9 +129,15 @@ function interpret(ctx, message, snap) {
     return out;
   }
 
+  if (focusMode) {
+    const d = briefing.load(ctx.db, asset.id, Date.now());
+    const lang = ar ? 'ar' : 'en';
+    out.reply = briefing.answer(t, d, lang, HAS) || (briefing.compose(d, lang) + ' ' + briefing.nextStep(d, lang));
+    return out;
+  }
   const wantsInfo = HAS(t, SEARCH_WORDS);
   if (asset && wantsInfo) {
-    const d = briefing.load(ctx.db, asset.id, new Date());
+    const d = briefing.load(ctx.db, asset.id, Date.now());
     out.reply = briefing.compose(d, ar ? 'ar' : 'en');
     return out;
   }

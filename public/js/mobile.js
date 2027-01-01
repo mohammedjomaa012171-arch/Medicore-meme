@@ -4,8 +4,8 @@ MC.boot({
   title: 'MediCore', subtitle: t('تطبيق الهاتف للعاملين', 'Field app for staff'), allow: () => true, denied: '',
   start(me, root, logout) {
     const main = h('main', { class: 'mc-main', style: 'padding:1rem 1rem 90px' });
-    const tabs = [['home', 'home', t('الرئيسية', 'Home')], ['scan', 'scan', t('مسح', 'Scan')], ['work', 'orders', t('عملي', 'My work')], ['ai', 'chat', t('المساعد', 'AI')]];
-    const bar = h('div', { class: 'mc-bar', style: '--n:4' }, ...tabs.map(([k, ic, l]) => h('button', { 'data-k': k, onclick: () => go(k) }, icon(ic, 24), l)));
+    const tabs = [['home', 'home', t('الرئيسية', 'Home')], ['scan', 'scan', t('مسح', 'Scan')], ['work', 'orders', t('عملي', 'My work')], ['round', 'pulse', t('جولة', 'Round')], ['ai', 'chat', t('المساعد', 'AI')]];
+    const bar = h('div', { class: 'mc-bar', style: '--n:5' }, ...tabs.map(([k, ic, l]) => h('button', { 'data-k': k, onclick: () => go(k) }, icon(ic, 24), l)));
     root.append(h('div', { class: 'mm-top' }, h('img', { src: '/logo.svg', alt: 'MediCore' }), h('div', { class: 'mc-row' }, MC.tools(), h('button', { class: 'mc-icon', onclick: logout, 'aria-label': t('خروج', 'Sign out') }, icon('out', 18)))), main, bar);
     let stream = null; const stopCam = () => { if (stream) { stream.getTracks().forEach(x => x.stop()); stream = null; } };
     async function showAsset(code) {
@@ -16,10 +16,13 @@ MC.boot({
       const reason = h('input', { placeholder: t('سبب الإيقاف / العطل', 'Fault / stop reason') });
       const report = h('button', { class: 'mc-btn danger', onclick: async () => {
         try { await api('POST', `/api/assets/${id}/stop`, { reason: reason.value, create_work_order: true }); toast(t('تم إيقاف الجهاز وفتح أمر عمل', 'Device stopped, work order opened')); showAsset(code); } catch (e) { toast(e.message, true); } } }, t('إيقاف وإبلاغ عن عطل', 'Stop and report fault'));
-      const restore = h('button', { class: 'mc-btn primary', onclick: async () => { try { await api('POST', `/api/assets/${id}/restore`, {}); toast(t('أُعيد للخدمة', 'Returned to service')); showAsset(code); } catch (e) { toast(e.message, true); } } }, t('إعادة للخدمة', 'Return to service'));
+      const vnote = h('input', { placeholder: t('ما الذي تم التحقق منه قبل الإعادة للخدمة؟ (اختبار، معايرة…)', 'What was verified before return to service? (tests, calibration…)') });
+      const restore = h('button', { class: 'mc-btn primary', onclick: async () => { try { await api('POST', `/api/assets/${id}/restore`, { note: vnote.value }); toast(t('أُعيد للخدمة', 'Returned to service')); showAsset(code); } catch (e) { toast(e.message, true); } } }, t('إعادة للخدمة', 'Return to service'));
       main.replaceChildren(h('div', { class: 'mm-card' }, h('b', {}, `${row.asset_tag} — ${row.description || ''}`), h('span', { class: 'mc-badge ' + (stopped ? 'bad' : 'ok') }, row.status), h('p', {}, b.text), say),
-        ['admin', 'supervisor', 'technician'].includes(me.role) ? h('div', { class: 'mm-card' }, stopped ? restore : [reason, report]) : null,
+        ['admin', 'supervisor', 'technician'].includes(me.role) ? h('div', { class: 'mm-card' }, stopped ? [vnote, restore] : [reason, report]) : null,
+        window.MCVoice ? MCVoice.copilot({ lang: MC.lang, api, assetId: id, assetName: `${row.asset_tag} · ${row.description || ''}`, title: t('المهندس معك', 'Engineer with you'), onChange: () => showAsset(code) }).el : null,
         h('button', { class: 'mc-btn', onclick: () => go('scan') }, t('مسح جهاز آخر', 'Scan another')));
+      if (window.MCVoice && MCVoice.enabled()) MCVoice.speak(b.short + ' ' + (b.health.score < 80 ? b.next_step : ''), MC.lang);
     }
     const views = {
       home: async () => {
@@ -54,10 +57,11 @@ MC.boot({
         return [h('h2', {}, t('أوامر العمل المفتوحة', 'Open work orders')), h('div', { class: 'mm-big' }, ...(mine.length ? mine.slice(0, 30).map(w => h('div', { class: 'mm-card' }, h('b', {}, w.wo_number), h('span', {}, `${w.type} · ${w.priority}`), h('span', { class: 'mc-muted' }, (w.problem || '').slice(0, 90)), h('span', { class: 'mc-badge' }, w.status),
           ['admin', 'supervisor', 'technician'].includes(me.role) && ['Open', 'Assigned', 'On Hold', 'Awaiting Parts'].includes(w.status) ? h('button', { class: 'mc-btn primary', onclick: async () => { try { await api('POST', `/api/wo/${w.id}/start`, {}); toast(t('بدأ العمل', 'Work started')); go('work'); } catch (e) { toast(e.message, true); } } }, t('ابدأ العمل', 'Start work')) : null)) : [h('p', { class: 'mc-muted' }, t('لا توجد أوامر مفتوحة.', 'Nothing open.'))]))];
       },
+      round: async () => [MCVoice.patrol({ lang: MC.lang, api, onOpenDevice: (id, tag) => showAsset(tag).catch(e => toast(e.message, true)) }).el],
       ai: async () => [MC.assistant()],
     };
     async function go(k) {
-      stopCam(); [...bar.children].forEach(b => b.classList.toggle('on', b.dataset.k === k)); main.replaceChildren();
+      stopCam(); if (window.MCVoice) MCVoice.stopSpeaking(); [...bar.children].forEach(b => b.classList.toggle('on', b.dataset.k === k)); main.replaceChildren();
       try { main.append(...(await views[k]()).filter(Boolean)); } catch (e) { main.append(h('p', { class: 'mc-err' }, e.message)); }
     }
     go('home');

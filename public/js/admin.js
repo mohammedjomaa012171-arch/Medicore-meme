@@ -30,7 +30,6 @@ MC.boot({
             h('div', { class: 'mc-row' }, stopped ? null : reason, sw)),
           h('section', { class: 'mc-panel' }, h('h2', {}, t('التكاملات والصحة', 'Integrations and health')),
             h('p', {}, t('الذكاء الاصطناعي الخارجي: ', 'External AI: '), h('span', { class: 'mc-badge ' + (c.integrations.ai_assistant_configured ? 'ok' : '') }, c.integrations.ai_assistant_configured ? t('مفعّل', 'On') : t('غير مفعّل (المساعد المدمج يعمل)', 'Off (built-in assistant works)'))),
-            h('p', {}, t('واتساب: ', 'WhatsApp: '), h('span', { class: 'mc-badge ' + (c.integrations.whatsapp_configured ? 'ok' : '') }, c.integrations.whatsapp_configured ? t('مفعّل', 'On') : t('غير مفعّل', 'Off'))),
             h('p', {}, `${t('قاعدة البيانات', 'Database')}: ${c.system.database_integrity} · v${c.system.version}`)),
           h('section', { class: 'mc-panel' }, h('h2', {}, t('آخر النشاطات', 'Recent activity')), h('div', { class: 'tw' }, h('table', {}, h('tbody', {}, ...c.recent_activity.slice(0, 10).map(a => h('tr', {}, h('td', {}, date(a.ts)), h('td', {}, a.user_name), h('td', {}, a.action), h('td', {}, a.summary)))))))];
       },

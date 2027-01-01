@@ -152,6 +152,8 @@ function restoreAsset(ctx, assetId, note) {
   if (!a) throw new HttpError(404, 'Asset not found');
   const open = db.prepare("SELECT id FROM asset_stops WHERE asset_id = ? AND status = 'Stopped' ORDER BY id DESC LIMIT 1").get(a.id);
   if (!open) throw new HttpError(409, 'This device is not stopped.');
+  // Returning a device to clinical service needs a written record of what was verified (tests, calibration, who checked).
+  if (String(note || '').trim().length < 10) throw new HttpError(400, 'Describe the verification done before returning the device to service (at least 10 characters).');
   db.prepare("UPDATE asset_stops SET status = 'Restored', restored_at = ?, restored_by = ?, restore_note = ? WHERE id = ?")
     .run(nowIso(), ctx.user?.full_name || ctx.user?.username || 'system', String(note || '').trim() || null, open.id);
   crud.update(sys(ctx), 'assets', a.id, { status: 'In Service' });
@@ -624,7 +626,7 @@ function generatePMs(ctx) {
     const wo = tx(db, () => crud.create(sys(ctx), 'work_orders', {
       type: s.wo_type || 'Preventive', asset_id: s.asset_id, priority: 'Normal', due_date: s.next_due, assigned_to: s.assigned_to, team_id: s.team_id,
       pm_schedule_id: s.id, requested_by: 'PM Scheduler',
-      problem: `Scheduled ${s.program || ''} maintenance every ${s.interval_months} month(s)${p ? `\nProcedure: ${p.code} ${p.name} v${p.version}` : ''}`,
+      problem: `Scheduled ${s.program || ''} maintenance${s.interval_months ? ` every ${s.interval_months} month(s)` : ''}${p ? `\nProcedure: ${p.code} ${p.name} v${p.version}` : ''}`,
     }));
     created.push(wo.wo_number);
   }

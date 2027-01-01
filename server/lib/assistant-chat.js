@@ -208,7 +208,9 @@ async function chat(ctx, body = {}, opts = {}) {
     // Nothing leaves this server, and every proposal still needs the user's confirmation.
     const snap0 = snapshot(ctx);
     const tone = persona.detect(message);
-    const local = offline.interpret(ctx, message, snap0);
+    let focus = null;
+    if (body.asset_id) { crud.get(ctx, 'assets', Number(body.asset_id)); focus = crud.getRaw(ctx.db, 'assets', Number(body.asset_id)); } // scoped: throws if not visible
+    const local = offline.interpret(ctx, message, snap0, { focus });
     const proposals = [];
     for (const a of local.actions.slice(0, MAX_ACTIONS)) {
       try { proposals.push({ id: crypto.randomUUID(), ...validateAction(ctx, a, tone.ar ? 'ar' : 'en') }); }

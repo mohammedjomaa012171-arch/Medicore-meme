@@ -8,7 +8,7 @@ const has = (t, words) => words.some(w => t.includes(norm(w)));
 
 const SUDANESE = ['شنو', 'دحين', 'هسه', 'كدا', 'كده', 'ياخ', 'يا زول', 'زول', 'عايز', 'عاوز', 'شوية', 'اها', 'ياخي', 'ماشي', 'بتاع', 'ديل', 'دي ', 'برضو', 'خلاص', 'تمام'];
 const FORMAL = ['حضرتك', 'من فضلك', 'لو سمحت', 'please', 'kindly', 'could you', 'would you', 'دكتور', 'مهندس', 'استاذ'];
-const URGENT = ['عاجل', 'طارئ', 'urgent', 'emergency', 'حالا', 'الان', 'فورا', 'asap', 'خطر', 'مريض'];
+const URGENT = ['عاجل', 'طارئ', 'urgent', 'emergency', 'حالا', 'فورا', 'asap', 'خطر', 'مريض'];
 const FRUSTRATED = ['ما شغال', 'مش شغال', 'معطل', 'عطلان', 'خربان', 'تعبان', 'مشكله', 'مشكلة', 'ما بشتغل', 'لا يعمل', 'not working', 'broken', 'problem', 'failed', 'تعبت'];
 
 function detect(message) {

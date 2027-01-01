@@ -1,5 +1,5 @@
 <#
-MediCore CMMS - store WhatsApp and AI secrets as machine environment variables.
+MediCore CMMS - store AI secrets as machine environment variables.
 The MediCore scheduled task starts Node with these variables. Values are typed at a
 hidden prompt, so they never appear in the terminal, the repository or the chat.
 Press Enter at a prompt to keep the current value.
@@ -11,8 +11,8 @@ $ErrorActionPreference = 'Stop'
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $isAdmin) { Write-Host 'Please run this script in an Administrator PowerShell window.' -ForegroundColor Red; exit 1 }
 
-$secretNames = 'WHATSAPP_VERIFY_TOKEN', 'WHATSAPP_APP_SECRET', 'WHATSAPP_ACCESS_TOKEN', 'OPENAI_API_KEY'
-$plainNames  = 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_ALLOWED_NUMBERS', 'WHATSAPP_DIGEST_TEMPLATE', 'WHATSAPP_TEMPLATE_LANG', 'WHATSAPP_DIGEST_HOUR', 'MEDICORE_AI_MODEL'
+$secretNames = 'OPENAI_API_KEY', 'MEDICORE_AI_API_KEY'
+$plainNames  = 'MEDICORE_AI_MODEL'
 
 function Read-Plain($secure) {
   $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)

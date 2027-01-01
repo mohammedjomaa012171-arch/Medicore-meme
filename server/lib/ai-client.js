@@ -1,5 +1,5 @@
 // MediCore CMMS - shared client for the optional external language model.
-// Used by the web assistant and the WhatsApp channel. Never logs message content.
+// Used by the web assistant. Never logs message content.
 //
 // Providers (MEDICORE_AI_PROVIDER):
 //   openai     (default) OpenAI chat completions        key: MEDICORE_AI_API_KEY or OPENAI_API_KEY
