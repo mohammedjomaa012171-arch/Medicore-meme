@@ -3250,8 +3250,7 @@ function viewScan(el) {
   const startRound = () => {
     stop(); if (window.MCVoice) MCVoice.stopSpeaking();
     round = MCVoice.patrol({ lang: currentUiLanguage(), api, onOpenDevice: (id) => { round.stop(); location.hash = `#/assets/${id}`; } });
-    el.replaceChildren(h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, translateUiText('Device round')),
-      h('div', { class: 'muted small' }, translateUiText('Walk between devices. Each one is recognised and announced.')))), round.el);
+    el.replaceChildren(round.el);
     window.addEventListener('hashchange', () => round && round.stop(), { once: true });
   };
   const find = async code => {
