@@ -89,7 +89,7 @@ test('PM Planner', async (t) => {
     assert.equal(sched(schedules[0].id).next_due, day(1, 10), 'dry run rolled back');
 
     // Moving a month later exceeds the 30-day grace: supervisor + reason required.
-    assert.equal((await api('POST', '/api/pm/reschedule', { items, target_month: ym(2), day_mode: 'keep' })).status, 400);
+    assert.equal((await api('POST', '/api/pm/reschedule', { items, target_month: ym(2), day_mode: 'date', date: day(2, 25) })).status, 400);
     const tech = (await api('POST', '/api/e/users', { username: 'tech', full_name: 'Tech One', role: 'technician', email: 'tech@example.org', facility_id: fac.id })).data.row;
     assert.equal((await api('POST', '/api/e/user_departments', { user_id: tech.id, department_id: ed.id, active: 1 })).status, 200);
     await api('POST', `/api/users/${tech.id}/password`, { password: 'TechPass123' });
@@ -105,10 +105,10 @@ test('PM Planner', async (t) => {
     assert.equal(sched(schedules[4].id).next_due, day(2, 12));
     cookie = adminCookie;
 
-    const real = await api('POST', '/api/pm/reschedule', { items, target_month: ym(2), day_mode: 'keep', reason: 'Biomed staffing for ICU expansion' });
+    const real = await api('POST', '/api/pm/reschedule', { items, target_month: ym(2), day_mode: 'date', date: day(2, 25), reason: 'Biomed staffing for ICU expansion' });
     assert.equal(real.status, 200, JSON.stringify(real.data));
     assert.equal(real.data.moved, 2);
-    assert.equal(sched(schedules[0].id).next_due, day(2, 10));
+    assert.equal(sched(schedules[0].id).next_due, day(2, 25));
     assert.match(sched(schedules[0].id).deferral_reason, /staffing/);
     const audit = db.prepare("SELECT summary FROM audit_log WHERE action = 'pm-reschedule' ORDER BY id DESC").get();
     assert.match(audit.summary, /moved 2/);

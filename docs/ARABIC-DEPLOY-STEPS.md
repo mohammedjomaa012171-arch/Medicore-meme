@@ -35,7 +35,6 @@ powershell -ExecutionPolicy Bypass -File deploy\windows\set-secrets.ps1
 ## الخطوة 4: التحقق
 1. افتح `https://medicore.example.org/api/health` في المتصفح، ويجب أن يظهر `"ok": true`.
 2. سجّل الدخول إلى النظام وتأكد من فتح لوحة النظام من القائمة الجانبية.
-3. في واتساب: أضف رابط الـ webhook `https://medicore.example.org/api/whatsapp/webhook` في إعدادات Meta، وأدخل رمز التحقق نفسه المحفوظ في الخطوة 3.
 
 ## إيقاف أو إزالة
 - إيقاف النظام: من جدولة المهام "MediCore CMMS".

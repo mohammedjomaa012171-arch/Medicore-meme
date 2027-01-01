@@ -8,7 +8,7 @@ MC.boot({
     const tabs = [['overview', 'home', t('نظرة عامة', 'Overview')], ['users', 'users', t('المستخدمون', 'Users')], ['backups', 'db', t('النسخ الاحتياطية', 'Backups')], ['ai', 'chat', t('المساعد الذكي', 'AI assistant')]];
     let cur = 'overview';
     const btns = tabs.map(([k, ic, label]) => h('button', { class: 'nav', 'data-k': k, onclick: () => go(k) }, icon(ic), label));
-    const nav = h('nav', { class: 'mc-side' }, h('img', { src: '/logo.jpg', alt: 'MediCore' }), h('div', { class: 'who' }, me.full_name), ...btns, h('div', { class: 'sp' }),
+    const nav = h('nav', { class: 'mc-side' }, h('img', { src: '/logo.svg', alt: 'MediCore' }), h('div', { class: 'who' }, me.full_name), ...btns, h('div', { class: 'sp' }),
       h('a', { class: 'nav', href: '/', style: 'color:inherit;padding:.65rem .8rem' }, t('تطبيق المستشفى', 'Hospital app')), h('button', { class: 'nav', onclick: logout }, icon('out'), t('خروج', 'Sign out')));
     const bar = h('div', { class: 'mc-bar', style: '--n:4' }, ...tabs.map(([k, ic, label]) => h('button', { 'data-k': k, onclick: () => go(k) }, icon(ic, 22), label)));
     root.append(h('div', { class: 'mc-layout' }, nav, main), bar);
@@ -30,7 +30,6 @@ MC.boot({
             h('div', { class: 'mc-row' }, stopped ? null : reason, sw)),
           h('section', { class: 'mc-panel' }, h('h2', {}, t('التكاملات والصحة', 'Integrations and health')),
             h('p', {}, t('الذكاء الاصطناعي الخارجي: ', 'External AI: '), h('span', { class: 'mc-badge ' + (c.integrations.ai_assistant_configured ? 'ok' : '') }, c.integrations.ai_assistant_configured ? t('مفعّل', 'On') : t('غير مفعّل (المساعد المدمج يعمل)', 'Off (built-in assistant works)'))),
-            h('p', {}, t('واتساب: ', 'WhatsApp: '), h('span', { class: 'mc-badge ' + (c.integrations.whatsapp_configured ? 'ok' : '') }, c.integrations.whatsapp_configured ? t('مفعّل', 'On') : t('غير مفعّل', 'Off'))),
             h('p', {}, `${t('قاعدة البيانات', 'Database')}: ${c.system.database_integrity} · v${c.system.version}`)),
           h('section', { class: 'mc-panel' }, h('h2', {}, t('آخر النشاطات', 'Recent activity')), h('div', { class: 'tw' }, h('table', {}, h('tbody', {}, ...c.recent_activity.slice(0, 10).map(a => h('tr', {}, h('td', {}, date(a.ts)), h('td', {}, a.user_name), h('td', {}, a.action), h('td', {}, a.summary)))))))];
       },

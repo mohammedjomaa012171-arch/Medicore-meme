@@ -36,3 +36,17 @@ table{width:100%;border-collapse:collapse;font-size:.9rem}th,td{padding:.55rem .
 .mm-action.hot{background:linear-gradient(135deg,#f47a1f,#e0580a);color:#fff;border:0}.mm-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:.9rem;display:grid;gap:.4rem}
 
 .mc-layout>*,.mc-main{min-width:0}.mc-grid{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+
+/* Sign-in (platform, founder, phone): same dark animated look */
+.mc-login{position:relative;overflow:hidden;background:radial-gradient(900px 500px at 85% -10%,rgba(244,122,31,.30),transparent 60%),radial-gradient(700px 500px at 0% 110%,rgba(30,110,255,.28),transparent 60%),linear-gradient(160deg,#08111f,#0d1f3a 60%,#0a1730)}
+canvas.aurora{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.mc-login .mc-card{position:relative;z-index:1;background:rgba(255,255,255,.08);backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);border:1px solid rgba(255,255,255,.18);color:#eaf1fc;box-shadow:0 30px 80px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.2);animation:authIn .7s cubic-bezier(.2,.8,.2,1) both}
+.mc-login .mc-muted{color:#c4d3ea}.mc-login input{background:rgba(6,14,28,.55);border:1px solid rgba(255,255,255,.18);color:#fff}.mc-login input:focus{outline:2px solid #f47a1f}
+.mc-login .mc-btn.primary{background:linear-gradient(135deg,#ffa14a,#e8590c);border:0;box-shadow:0 8px 24px rgba(232,89,12,.45)}
+.mc-login .mc-tools{z-index:2}.mc-login .mc-icon,.mc-login .mc-pill{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.2)}
+.mc-logo{width:140px!important;filter:drop-shadow(0 10px 30px rgba(244,122,31,.45));animation:logoFloat 5s ease-in-out infinite}
+@keyframes authIn{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:none}}@keyframes logoFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@media(prefers-reduced-motion:reduce){.mc-login .mc-card,.mc-logo{animation:none}}
+
+.ai-chips{display:flex;flex-wrap:wrap;gap:.4rem;margin:.3rem 0}.ai-chip{border:1px solid #f47a1f;color:#e8590c;background:transparent;border-radius:999px;padding:.35rem .8rem;font:inherit;font-size:.85rem;cursor:pointer;transition:.15s}.ai-chip:hover{background:#f47a1f;color:#fff}
+.ai-card{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;border:1px solid var(--line,#e1e8f1);border-radius:14px;padding:.6rem .8rem;background:rgba(244,122,31,.06);margin:.3rem 0}

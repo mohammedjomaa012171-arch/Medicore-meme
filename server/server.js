@@ -28,10 +28,10 @@ const pmPlanner = require('./lib/pm-planner');
 const emailReports = require('./lib/email-reports');
 const mailer = require('./lib/mailer');
 const passwordReset = require('./lib/password-reset');
-const whatsapp = require('./lib/whatsapp');
 const assistantChat = require('./lib/assistant-chat');
 const adminConsole = require('./lib/admin-console');
 const founder = require('./lib/founder');
+const assurance = require('./lib/assurance');
 const downtime = require('./lib/downtime');
 const { HttpError } = crud;
 
@@ -557,33 +557,27 @@ route('POST', '/api/import/:entity', async (ctx, p) => {
 
 // Workflows
 // Email: Unable To Locate reports to department managers, PM progress reports
-// WhatsApp Cloud API webhook (Meta cannot send the x-libre header; authenticity is
-// proven by the HMAC signature over the raw body instead).
-route('GET', '/api/whatsapp/webhook', (ctx) => {
-  rateLimit('wa:' + ctx.ip, 60, 60e3);
-  return { __text: whatsapp.verifyChallenge(ctx.query, whatsapp.config().verifyToken) };
-}, { public: true, webhook: true });
-route('POST', '/api/whatsapp/webhook', async (ctx) => {
-  rateLimit('wa:' + ctx.ip, 600, 60e3);
-  const raw = await readBody(ctx.req, 1024 * 1024);
-  const results = await whatsapp.handleDelivery({ db, rawBody: raw, signature: ctx.req.headers['x-hub-signature-256'], ip: ctx.ip });
-  return { ok: true, processed: results.length };
-}, { public: true, webhook: true });
 route('POST', '/api/assistant/chat', async (ctx) => assistantChat.chat(ctx, await jsonBody(ctx.req)));
+route('POST', '/api/patrol', async (ctx) => {
+  // A finished walking round: who walked, which devices, which ones need attention. Kept in the activity log.
+  notRequester(ctx);
+  const b = await jsonBody(ctx.req);
+  const ids = [...new Set((Array.isArray(b.visited) ? b.visited : []).map(Number).filter(Number.isInteger))].slice(0, 500);
+  const seen = ids.filter(id => { try { crud.get(ctx, 'assets', id); return true; } catch { return false; } });
+  const attention = seen.filter(id => { const d = require('./lib/briefing').load(db, id); return d.openStop || d.openWos.length; });
+  crud.audit(ctx, 'patrol', null, null, `Round: ${seen.length} device(s) checked, ${attention.length} need attention`.slice(0, 200), { visited: seen, attention });
+  return { ok: true, visited: seen.length, attention: attention.length };
+});
 route('POST', '/api/assistant/execute', async (ctx) => assistantChat.execute(ctx, await jsonBody(ctx.req)));
 route('GET', '/api/admin/console', (ctx) => {
   need(ctx.user.role === 'admin', 'Administrator role required');
   return adminConsole.snapshot({ db, dataDir: config.dataDir, backupDir: config.backup.dir, startedAt: STARTED_AT, version: VERSION });
 });
+route('GET', '/api/assurance', (ctx) => { notRequester(ctx); return assurance.board(ctx); });
 route('GET', '/api/founder/overview', (ctx) => founder.overview(ctx));
 route('GET', '/api/founder/improvements', (ctx) => founder.improvements(ctx));
 route('POST', '/api/founder/improvements/:id', async (ctx, p) => founder.decide(ctx, decodeParam(p.id), (await jsonBody(ctx.req)).status));
 route('GET', '/api/founder/plan.md', (ctx) => ({ markdown: founder.planMarkdown(ctx) }));
-route('GET', '/api/whatsapp/status', (ctx) => { need(ctx.user.role === 'admin', 'Administrator role required'); return whatsapp.status(); });
-route('POST', '/api/whatsapp/digest', async (ctx) => {
-  need(ctx.user.role === 'admin', 'Administrator role required');
-  return whatsapp.sendDigest({ db, source: 'user:' + ctx.user.username });
-});
 
 const pdfResult = (r) => ({ __raw: r.buf, type: 'application/pdf', filename: r.name });
 route('GET', '/api/utl/open', (ctx) => emailReports.utlList(ctx, ctx.query));
@@ -664,7 +658,7 @@ route('GET', '/api/assets/:id/briefing', (ctx, p) => {
   const lang = ctx.query.lang === 'en' ? 'en' : 'ar';
   const d = require('./lib/briefing').load(db, Number(p.id));
   const B = require('./lib/briefing');
-  return { text: B.compose(d, lang), lang, health: B.health(d) };
+  return { text: B.compose(d, lang), short: B.brief(d, lang), next_step: B.nextStep(d, lang), lang, health: B.health(d), asset: { id: d.asset.id, tag: d.asset.asset_tag, name: d.asset.description, status: d.asset.status } };
 });
 route('POST', '/api/assets/:id/stop', async (ctx, p) => {
   need(['admin', 'supervisor', 'technician'].includes(ctx.user.role));
@@ -1004,11 +998,6 @@ function jobs() {
     logic.runAlerts(ctx);
     emailReports.autoMonthly(db).then(r => { if (r) console.log(`[email] monthly PM progress: ${r.sent} sent, ${r.failed} failed`); }).catch(e => console.error('[email]', e.message));
     db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(new Date().toISOString());
-    if (whatsapp.digestDue(db)) {
-      // Mark the day first so a failing send cannot repeat every hour.
-      dbm.setSetting(db, 'whatsapp_digest_day', new Date().toISOString().slice(0, 10));
-      whatsapp.sendDigest({ db, source: 'scheduled' }).then(r => console.log(`[whatsapp] daily summary: ${r.sent} sent, ${r.failed} failed`)).catch(e => console.error('[whatsapp]', e.message));
-    }
     passwordReset.cleanup(db);
     if (config.backup.enabled && new Date().getHours() >= config.backup.hour) {
       const last = dbm.getSetting(db, 'last_auto_backup', '');

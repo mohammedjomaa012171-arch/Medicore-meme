@@ -6,6 +6,8 @@
 'use strict';
 
 const crud = require('./crud');
+const persona = require('./assistant-persona');
+const briefing = require('./briefing');
 
 const norm = s => String(s || '').toLowerCase()
   .replace(/[\u064B-\u0652\u0640]/g, '')       // Arabic diacritics and tatweel
@@ -50,6 +52,16 @@ function priorityOf(t) {
   return 'Normal';
 }
 
+
+const SEARCH_WORDS = ['ابحث', 'بحث', 'دور', 'معلومات', 'تفاصيل', 'اعطال', 'search', 'lookup', 'look up', 'info', 'details', 'faults', 'tell me about'];
+const FILLER = new Set(['ابحث', 'بحث', 'دور', 'عن', 'لي', 'لنا', 'معلومات', 'تفاصيل', 'اعطال', 'ماهي', 'ما', 'هي', 'الجهاز', 'جهاز', 'موديل', 'الموديل', 'كل', 'و', 'في', 'من', 'search', 'lookup', 'look', 'up', 'info', 'information', 'details', 'faults', 'about', 'for', 'the', 'device', 'model', 'on', 'me', 'tell', 'of', 'and', 'in', 'a', 'an', 'what', 'are', 'is', 'its', 'known']);
+function extractModel(message) {
+  const toks = String(message || '').replace(/[؟?!.,،:]/g, ' ').split(/\s+/).filter(Boolean);
+  const keep = toks.filter(w => !FILLER.has(norm(w)));
+  const m = keep.join(' ').trim().slice(0, 60);
+  return m.length >= 2 && /[\p{L}\p{N}]/u.test(m) ? m : '';
+}
+
 function summary(snap, ar) {
   const c = snap.counts;
   return ar
@@ -60,11 +72,16 @@ function summary(snap, ar) {
 const HELP_AR = 'أستطيع تنفيذ هذه الأوامر بعد تأكيدك: «أوقف الجهاز <الرقم> بسبب <السبب>»، «أعد الجهاز <الرقم> للخدمة»، «افتح أمر عمل للجهاز <الرقم> المشكلة: ...»، «ابدأ أمر العمل <رقمه>»، «أسند أمر العمل <رقمه> إلى <اسم الفني>». واسألني أيضاً عن الأجهزة المتوقفة والصيانة المتأخرة.';
 const HELP_EN = 'I can do these after you confirm: "stop device <tag> because <reason>", "return device <tag> to service", "open a work order for <tag>: <problem>", "start work order <number>", "assign work order <number> to <technician>". You can also ask about stopped devices and overdue maintenance.';
 
-function interpret(ctx, message, snap) {
+function interpret(ctx, message, snap, opts = {}) {
   const ar = /[\u0600-\u06FF]/.test(message);
   const t = norm(message);
   const out = { reply: '', actions: [] };
-  const asset = findAsset(ctx, message);
+  const tone = persona.detect(message);
+  if (tone.mood !== 'neutral' && message.trim().split(/\s+/).length <= 6) { out.reply = persona.smalltalk(tone, ctx.user); out.smalltalk = true; return out; }
+  const named = findAsset(ctx, message);
+  const GLOBAL = ['كل الاجهزه', 'جميع الاجهزه', 'كم جهاز', 'كم عدد', 'المستشفي', 'all devices', 'how many', 'whole hospital', 'every device'];
+  const focusMode = !!(opts.focus && !named && !HAS(t, GLOBAL));
+  const asset = named || (focusMode ? opts.focus : null);
   const wo = findWorkOrder(snap, message);
   const writer = snap.user.can_change_records;
   const needWriter = () => { out.reply = ar ? 'دورك الحالي لا يسمح بتغيير السجلات. يمكنني الإجابة عن الأسئلة فقط.' : 'Your role cannot change records. I can only answer questions.'; return out; };
@@ -98,10 +115,9 @@ function interpret(ctx, message, snap) {
     return out;
   }
   if (asset && wantsRestore) {
-    if (!writer) return needWriter();
-    const note = after(message, ['ملاحظة', 'note:', 'note']);
-    out.reply = ar ? `سأعيد ${asset.asset_tag} إلى الخدمة. تأكد أن مهندساً مؤهلاً تحقق منه قبل التأكيد.` : `I will return ${asset.asset_tag} to service. A qualified engineer must verify it first.`;
-    out.actions.push({ type: 'restore_device', params: { asset_id: asset.id, note } });
+    out.reply = ar
+      ? `لا أعيد الأجهزة إلى الخدمة بنفسي. إعادة ${asset.asset_tag} تحتاج تحققاً هندسياً موثّقاً (اختبار الوظيفة والسلامة والمعايرة وتوقيع مهندس مؤهل). افتح صفحة الجهاز واستخدم «إعادة للخدمة» بعد إتمامه.`
+      : `I do not return devices to service myself. Returning ${asset.asset_tag} needs a documented engineering verification (function and safety tests, calibration, a qualified engineer's sign-off). Open the device page and use "Return to service" after completing it.`;
     return out;
   }
   if (wantsWo) {
@@ -113,6 +129,24 @@ function interpret(ctx, message, snap) {
     return out;
   }
 
+  if (focusMode) {
+    const d = briefing.load(ctx.db, asset.id, Date.now());
+    const lang = ar ? 'ar' : 'en';
+    out.reply = briefing.answer(t, d, lang, HAS) || (briefing.compose(d, lang) + ' ' + briefing.nextStep(d, lang));
+    return out;
+  }
+  const wantsInfo = HAS(t, SEARCH_WORDS);
+  if (asset && wantsInfo) {
+    const d = briefing.load(ctx.db, asset.id, Date.now());
+    out.reply = briefing.compose(d, ar ? 'ar' : 'en');
+    return out;
+  }
+  if (!asset && wantsInfo) {
+    const model = extractModel(message);
+    if (model) { out.search = { model }; out.reply = ar ? `سأبحث لك عن «${model}» خارج النظام…` : `Looking up "${model}" outside the system…`; return out; }
+    out.reply = ar ? 'عن أي جهاز تريد أن أبحث؟ اكتب الموديل، مثلاً: ابحث عن Puritan Bennett 840.' : 'Which device? Type the model, e.g. look up Puritan Bennett 840.';
+    return out;
+  }
   if (HAS(t, ['متاخر', 'overdue', 'وقائيه', 'pm'])) {
     const list = snap.overdue_pm_schedules.slice(0, 8).map(p => p.asset_tag).filter(Boolean).join('، ');
     out.reply = summary(snap, ar) + (list ? (ar ? ` المتأخرة: ${list}.` : ` Overdue: ${list}.`) : '');

@@ -4,7 +4,6 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const whatsapp = require('./whatsapp');
 const { aiKey } = require('./ai-client');
 
 const OPEN_WO_SQL = "status NOT IN ('Closed','Completed','Cancelled')";
@@ -31,8 +30,6 @@ function snapshot({ db, env = process.env, dataDir, backupDir, startedAt, versio
     'SELECT ts, user_name, action, entity, summary FROM audit_log ORDER BY id DESC LIMIT 15'
   ).all();
 
-  const digest = db.prepare("SELECT value FROM settings WHERE key = 'whatsapp_digest_day'").get();
-  const wa = whatsapp.status(env);
 
   return {
     generated_at: now.toISOString(),
@@ -57,9 +54,6 @@ function snapshot({ db, env = process.env, dataDir, backupDir, startedAt, versio
     integrations: {
       ai_assistant_configured: Boolean(aiKey(env)),
       ai_model: env.MEDICORE_AI_MODEL || 'gpt-4.1-mini',
-      whatsapp_configured: wa.configured,
-      whatsapp_allowed_numbers: wa.allowed_numbers,
-      whatsapp_last_digest_day: digest ? digest.value : null,
     },
     backups,
     recent_activity: recentAudit,

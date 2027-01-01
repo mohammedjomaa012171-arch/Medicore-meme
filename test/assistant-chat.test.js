@@ -65,7 +65,7 @@ test('web assistant: snapshot, proposals and confirmed execution', async (t) => 
   });
 
   await t.test('valid proposals are kept with server-written summaries; invalid ones are dropped', async () => {
-    const r = await assistant.chat(ctx, { message: 'Open a corrective work order for this device, it is making noise' }, {
+    const r = await assistant.chat(ctx, { message: 'Open a corrective work order for this device, it is making noise', external_ai_consent: true }, {
       env: KEYED,
       complete: replyWith({
         reply: 'I can open a work order for you.',
@@ -85,7 +85,7 @@ test('web assistant: snapshot, proposals and confirmed execution', async (t) => 
   });
 
   await t.test('a plain-text model answer is returned as the reply with no proposals', async () => {
-    const r = await assistant.chat(ctx, { message: 'How many devices are out of service?' }, { env: KEYED, complete: replyWith('Two devices are out of service.') });
+    const r = await assistant.chat(ctx, { message: 'How many devices are out of service?', external_ai_consent: true }, { env: KEYED, complete: replyWith('Two devices are out of service.') });
     assert.equal(r.reply, 'Two devices are out of service.');
     assert.deepEqual(r.actions, []);
   });
@@ -93,7 +93,7 @@ test('web assistant: snapshot, proposals and confirmed execution', async (t) => 
   await t.test('patient identifiers are refused before any model call', async () => {
     let called = false;
     await assert.rejects(
-      assistant.chat(ctx, { message: 'Patient MRN 12345678 monitor fault?' }, { env: KEYED, complete: async () => { called = true; return '{}'; } }),
+      assistant.chat(ctx, { message: 'Patient MRN 12345678 monitor fault?', external_ai_consent: true }, { env: KEYED, complete: async () => { called = true; return '{}'; } }),
       { status: 400 },
     );
     assert.equal(called, false);
@@ -101,13 +101,13 @@ test('web assistant: snapshot, proposals and confirmed execution', async (t) => 
 
   await t.test('a model failure becomes a polite error, not a crash', async () => {
     await assert.rejects(
-      assistant.chat(ctx, { message: 'Anything overdue today?' }, { env: KEYED, complete: async () => { throw new Error('down'); } }),
+      assistant.chat(ctx, { message: 'Anything overdue today?', external_ai_consent: true }, { env: KEYED, complete: async () => { throw new Error('down'); } }),
       { status: 502 },
     );
   });
 
   await t.test('viewers get no proposals and cannot execute changes', async () => {
-    const r = await assistant.chat(viewerCtx, { message: 'Open a work order please' }, {
+    const r = await assistant.chat(viewerCtx, { message: 'Open a work order please', external_ai_consent: true }, {
       env: KEYED,
       complete: replyWith({ reply: 'ok', actions: [{ type: 'create_work_order', params: { asset_id: asset.id, type: 'Corrective', priority: 'Normal', problem: 'Noise' } }] }),
     });

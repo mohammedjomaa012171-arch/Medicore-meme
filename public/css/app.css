@@ -749,3 +749,33 @@ html[data-theme="dark"] .more-list a, html[data-theme="dark"] .more-list .btn { 
 .g-why[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .hud-beam, .hud-core, .hud-steps .dot { animation: none !important; } .reveal > * { animation: none !important; } }
 .side .brand img, .logo img { max-width: 150px; }
+
+/* Device assurance board */
+.assure{display:grid;gap:1rem;margin-bottom:1rem}
+.as-head{display:grid;grid-template-columns:auto 1fr;gap:1.2rem;align-items:center;background:linear-gradient(135deg,#0d1b2e,#14305a);color:#fff;border-radius:20px;padding:1.2rem}
+.as-gauge{--p:100;width:130px;height:130px;border-radius:50%;background:conic-gradient(#f47a1f calc(var(--p)*1%),rgba(255,255,255,.14) 0);display:grid;place-items:center;position:relative}
+.as-gauge::before{content:"";position:absolute;inset:11px;border-radius:50%;background:#0d1b2e}.as-gauge b,.as-gauge span{position:relative;grid-area:1/1}.as-gauge b{font-size:1.7rem;margin-top:-.5rem}.as-gauge span{font-size:.7rem;opacity:.75;margin-top:2.3rem}
+.as-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.7rem}
+.as-stat{background:rgba(255,255,255,.08);border-radius:14px;padding:.8rem;color:#fff;text-decoration:none;display:grid;gap:.1rem}.as-stat b{font-size:1.6rem}.as-stat span{font-size:.8rem;opacity:.8}
+.as-stat.bad b{color:#ff8a80}.as-stat.warn b{color:#ffcc80}.as-stat.ok b{color:#80e0b0}
+.as-body{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1rem}
+.as-row{display:flex;gap:.6rem;align-items:center;padding:.55rem 0;border-bottom:1px solid var(--line,#e1e8f1);text-decoration:none;color:inherit}.as-desc{flex:1;color:#64748b;font-size:.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.as-chip{font-size:.75rem;padding:.15rem .6rem;border-radius:999px;background:#eef2f7;white-space:nowrap}.as-chip.bad{background:#fde7e7;color:#b42318}
+.as-risk{margin:.3rem 0}.as-risk summary{cursor:pointer;font-weight:600;padding:.4rem 0}
+html[data-theme=dark] .as-chip{background:#1d2c47;color:#dbe6f7}html[data-theme=dark] .as-chip.bad{background:#4a1f1f;color:#ffb4ab}
+@media(max-width:700px){.as-head{grid-template-columns:1fr;justify-items:center}}
+
+/* Sign-in: dark, animated, glass card */
+.auth{position:relative;overflow:hidden;background:radial-gradient(900px 500px at 85% -10%,rgba(244,122,31,.30),transparent 60%),radial-gradient(700px 500px at 0% 110%,rgba(30,110,255,.28),transparent 60%),linear-gradient(160deg,#08111f,#0d1f3a 60%,#0a1730)}
+canvas.aurora{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.auth>.card{position:relative;z-index:1;background:rgba(255,255,255,.08);backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);border:1px solid rgba(255,255,255,.18);color:#eaf1fc;box-shadow:0 30px 80px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.2);animation:authIn .7s cubic-bezier(.2,.8,.2,1) both}
+.auth .card label,.auth .card .muted,.auth .card .small,.auth .auth-title{color:#c4d3ea}.auth .card a{color:#ffb37a}
+.auth .card input{background:rgba(6,14,28,.55);border:1px solid rgba(255,255,255,.18);color:#fff;border-radius:12px}.auth .card input:focus{outline:2px solid #f47a1f;border-color:#f47a1f}
+.auth .card .btn.primary{background:linear-gradient(135deg,#ffa14a,#e8590c);border:0;color:#fff;font-weight:700;border-radius:12px;box-shadow:0 8px 24px rgba(232,89,12,.45);transition:transform .15s,box-shadow .15s}.auth .card .btn.primary:hover{transform:translateY(-1px);box-shadow:0 12px 30px rgba(232,89,12,.55)}
+.auth .logo img,.mc-logo{filter:drop-shadow(0 10px 30px rgba(244,122,31,.45));animation:logoFloat 5s ease-in-out infinite}
+@keyframes authIn{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes logoFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@media(prefers-reduced-motion:reduce){.auth>.card,.auth .logo img,.mc-logo{animation:none}}
+
+.ai-chips{display:flex;flex-wrap:wrap;gap:.4rem;margin:.3rem 0}.ai-chip{border:1px solid #f47a1f;color:#e8590c;background:transparent;border-radius:999px;padding:.35rem .8rem;font:inherit;font-size:.85rem;cursor:pointer;transition:.15s}.ai-chip:hover{background:#f47a1f;color:#fff}
+.ai-card{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;border:1px solid var(--line,#e1e8f1);border-radius:14px;padding:.6rem .8rem;background:rgba(244,122,31,.06);margin:.3rem 0}

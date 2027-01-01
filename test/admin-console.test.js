@@ -46,7 +46,6 @@ test('system console: admin sees the snapshot, others are refused, no secrets le
   assert.equal(r.data.system.database_integrity, 'ok');
   assert.ok(r.data.people.active_users_by_role.admin >= 1);
   assert.equal(typeof r.data.integrations.ai_assistant_configured, 'boolean');
-  assert.equal(typeof r.data.integrations.whatsapp_configured, 'boolean');
   assert.ok(Array.isArray(r.data.recent_activity));
   const text = JSON.stringify(r.data);
   assert.ok(!/password_hash|Password123|token/i.test(text), 'snapshot must not contain secrets');

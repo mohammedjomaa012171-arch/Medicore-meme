@@ -12,6 +12,8 @@ const { aiKey, callModel } = require('./ai-client');
 const dataScope = require('./data-scope');
 const logic = require('./logic');
 const offline = require('./assistant-offline');
+const persona = require('./assistant-persona');
+const research = require('./assistant-research');
 
 const WRITER = u => !!u && ['admin', 'supervisor', 'technician'].includes(u.role);
 const MAX_MESSAGE = 1500;
@@ -42,10 +44,10 @@ const SYSTEM_PROMPT = [
   '  create_work_order: params {asset_id (number from the snapshot), type (one of: ' + WO_TYPES.join(', ') + '), priority (one of: ' + PRIORITIES.join(', ') + '), problem (short text)}',
   '  set_asset_status: params {asset_id (number from the snapshot), status (one of: ' + ASSET_STATUSES.join(', ') + ')}',
   '  stop_device: params {asset_id (number), reason (text written from the user request), create_work_order (true or false)}',
-  '  restore_device: params {asset_id (number), note (short text)}',
   '  start_work_order: params {wo_id (number from the snapshot)}',
   '  assign_work_order: params {wo_id (number from the snapshot), user_id (number from technicians in the snapshot)}',
   'Propose a change only when the user asks for it or clearly needs it. Never propose completing, closing or deleting records, or changing users, settings or signatures.',
+  'You cannot return a device to service: that needs a documented engineering verification by a person. If asked, explain this.',
   'For device safety, say that a qualified biomedical engineer must verify using the OEM manual. Never certify a device as safe or authorize its return to clinical service.',
   'Reply in the language of the user (Arabic or English). Keep replies concise.',
   'Respond with a single JSON object: {"reply": "<text for the user>", "actions": [ {"type": "...", "params": {...}} ]}. Use an empty array when there are no proposals.',
@@ -73,8 +75,12 @@ function snapshot(ctx) {
     }));
   const technicians = MANAGER_LIKE(u) ? ctx.db.prepare(
     "SELECT id, full_name, role FROM users WHERE active = 1 AND role IN ('technician','supervisor') AND (? IS NULL OR facility_id = ?) ORDER BY full_name LIMIT 40").all(u.facility_id ?? null, u.facility_id ?? null) : undefined;
-  const activity = MANAGER_LIKE(u) ? ctx.db.prepare(
-    'SELECT ts, user_name, action, entity, summary FROM audit_log ORDER BY id DESC LIMIT ?').all(SNAPSHOT_LIMITS.activity) : undefined;
+  // Activity is limited to the user's own hospital: rows are matched through the person who acted.
+  // Only a global-scope administrator sees every hospital. System rows (no person) are never shown to others.
+  const activity = MANAGER_LIKE(u) ? (dataScope.globalFacilityAdmin(u)
+    ? ctx.db.prepare('SELECT ts, user_name, action, entity, summary FROM audit_log ORDER BY id DESC LIMIT ?').all(SNAPSHOT_LIMITS.activity)
+    : ctx.db.prepare('SELECT a.ts, a.user_name, a.action, a.entity, a.summary FROM audit_log a JOIN users x ON x.id = a.user_id WHERE x.facility_id = ? ORDER BY a.id DESC LIMIT ?')
+      .all(Number(u.facility_id), SNAPSHOT_LIMITS.activity)) : undefined;
   return {
     generated_at: new Date().toISOString(),
     user: { role: u.role, can_change_records: WRITER(u) },
@@ -102,7 +108,6 @@ const AR_SUMMARY = {
   create_work_order: (p, l) => `فتح أمر عمل (${p.type}، ${p.priority}) للجهاز ${l}: ${p.problem}`,
   set_asset_status: (p, l) => `تغيير حالة ${l} إلى ${p.status}`,
   stop_device: (p, l) => `إيقاف الجهاز ${l} بسبب: ${p.reason}${p.create_work_order ? ' (مع فتح أمر عمل)' : ''}`,
-  restore_device: (p, l) => `إعادة الجهاز ${l} إلى الخدمة${p.note ? ': ' + p.note : ''}`,
   start_work_order: (p, l) => `بدء العمل على أمر العمل ${l}`,
   assign_work_order: (p, l) => `إسناد أمر العمل ${l} إلى ${p.assignee}`,
 };
@@ -113,7 +118,6 @@ function describeAction(type, p, label, lang) {
       return `Create a ${p.type} work order (${p.priority}) for ${label}${p.problem ? ': ' + p.problem : ''}`;
     case 'set_asset_status': return `Change status of ${label} to ${p.status}`;
     case 'stop_device': return `Stop ${label}: ${p.reason}${p.create_work_order ? ' (and open a work order)' : ''}`;
-    case 'restore_device': return `Return ${label} to service${p.note ? ': ' + p.note : ''}`;
     case 'start_work_order': return `Start work on ${label}`;
     case 'assign_work_order': return `Assign ${label} to ${p.assignee}`;
     default: return type;
@@ -163,11 +167,6 @@ function validateAction(ctx, action, lang) {
       if (reason.length < 3) throw new HttpError(400, 'Write the reason for stopping this device (at least 3 characters).');
       return make('stop_device', { asset_id: asset.id, reason, create_work_order: p.create_work_order === true }, asset.asset_tag);
     }
-    case 'restore_device': {
-      const asset = assetFor(ctx, p);
-      const note = String(p.note || '').trim().slice(0, 500);
-      return make('restore_device', { asset_id: asset.id, note }, asset.asset_tag);
-    }
     case 'start_work_order': {
       const wo = workOrderFor(ctx, p);
       return make('start_work_order', { wo_id: wo.id }, wo.wo_number);
@@ -194,7 +193,8 @@ function sanitizeHistory(history) {
   }));
 }
 
-async function chat(ctx, body = {}, { complete = callModel, env = process.env, now = Date.now() } = {}) {
+async function chat(ctx, body = {}, opts = {}) {
+  const { complete = callModel, env = process.env, now = Date.now() } = opts;
   if (!ctx.user) throw new HttpError(401, 'Please sign in');
   const message = String(body.message || '').trim();
   if (message.length < 2) throw new HttpError(400, 'Enter a question.');
@@ -202,25 +202,36 @@ async function chat(ctx, body = {}, { complete = callModel, env = process.env, n
   if (ai.questionHasPatientIdentifiers(message)) {
     throw new HttpError(400, 'Remove patient names, medical record numbers or contact details before asking.');
   }
-  if (!aiKey(env)) {
-    // No external model: the built-in rules understand common requests and propose changes.
+  const external = !!aiKey(env) && body.external_ai_consent === true;
+  if (!external) {
+    // No external model (or no consent for this message): the built-in rules understand common requests and propose changes.
     // Nothing leaves this server, and every proposal still needs the user's confirmation.
-    const local = offline.interpret(ctx, message, snapshot(ctx));
+    const snap0 = snapshot(ctx);
+    const tone = persona.detect(message);
+    let focus = null;
+    if (body.asset_id) { crud.get(ctx, 'assets', Number(body.asset_id)); focus = crud.getRaw(ctx.db, 'assets', Number(body.asset_id)); } // scoped: throws if not visible
+    const local = offline.interpret(ctx, message, snap0, { focus });
     const proposals = [];
     for (const a of local.actions.slice(0, MAX_ACTIONS)) {
-      try { proposals.push({ id: crypto.randomUUID(), ...validateAction(ctx, a, ARABIC.test(message) ? 'ar' : 'en') }); }
-      catch (err) { local.reply = (/[\u0600-\u06FF]/.test(message) ? 'تعذر تجهيز التغيير: ' : 'Could not prepare that change: ') + err.message; }
+      try { proposals.push({ id: crypto.randomUUID(), ...validateAction(ctx, a, tone.ar ? 'ar' : 'en') }); }
+      catch (err) { local.reply = (tone.ar ? 'تعذر تجهيز التغيير: ' : 'Could not prepare that change: ') + err.message; }
+    }
+    let card = null;
+    if (local.search) {
+      try { const r = await research.research(ctx, local.search.model, tone.ar, { lookup: opts.lookup, recalls: opts.recalls }); local.reply = r.reply; card = r.card; }
+      catch (err) { local.reply = (tone.ar ? 'تعذر البحث الآن: ' : 'Search is unavailable right now: ') + err.message; }
+      crud.audit(ctx, 'assistant-search', null, null, `Device lookup: ${local.search.model}`.slice(0, 200));
     }
     crud.audit(ctx, 'assistant-chat', null, null, 'MediCore AI (built-in) conversation turn', { proposals: proposals.length });
     if (local.unhandled) crud.audit(ctx, 'assistant-unhandled', null, null, message.slice(0, 200));
-    return { reply: local.reply, actions: proposals, configured: false, mode: 'offline' };
+    return { reply: persona.frame(local.reply, tone, { proposals: proposals.length }), actions: proposals, card, suggestions: persona.suggestions(snap0, tone), configured: !!aiKey(env), external_available: !!aiKey(env), mode: 'offline' };
   }
   if (!withinRate(String(ctx.user.id || ctx.user.username), now)) {
     throw new HttpError(429, 'Assistant limit reached. Try again later.');
   }
   const snap = snapshot(ctx);
   const messages = [
-    { role: 'system', content: SYSTEM_PROMPT },
+    { role: 'system', content: SYSTEM_PROMPT + '\n' + persona.styleHint(persona.detect(message), ctx.user) },
     ...sanitizeHistory(body.history),
     { role: 'user', content: JSON.stringify({ question: message, system_snapshot: snap }) },
   ];
@@ -240,7 +251,7 @@ async function chat(ctx, body = {}, { complete = callModel, env = process.env, n
     } catch { /* invalid proposals are dropped silently; the user never sees them */ }
   }
   crud.audit(ctx, 'assistant-chat', null, null, 'MediCore AI conversation turn', { proposals: actions.length });
-  return { reply: parsed.reply || 'No answer.', actions, configured: true };
+  return { reply: parsed.reply || 'No answer.', actions, suggestions: persona.suggestions(snap, persona.detect(message)), configured: true, external_available: true, mode: 'external' };
 }
 
 // ---------- execution (after the user confirms) ----------
@@ -267,10 +278,6 @@ function execute(ctx, body = {}) {
       result = { entity: 'assets', id: p.asset_id, message: 'Device stopped.', work_order_id: out?.work_order_id ?? null };
       break;
     }
-    case 'restore_device':
-      db_tx(ctx, () => logic.restoreAsset(ctx, p.asset_id, p.note));
-      result = { entity: 'assets', id: p.asset_id, message: 'Device returned to service.' };
-      break;
     case 'start_work_order':
       logic.woAction(ctx, p.wo_id, 'start', {});
       result = { entity: 'work_orders', id: p.wo_id, message: 'Work started.' };
